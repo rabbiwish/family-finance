@@ -12,6 +12,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
 import 'transactions_repository.dart';
 
 /// Presents [child] inside a dimmed, Gaussian-blurred (`sigma=6`) bottom sheet.
@@ -726,6 +727,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(transactionsListProvider);
       ref.invalidate(familyLedgerMetadataProvider);
+      ref.invalidate(monthlyReportProvider);
 
       if (mounted) {
         Navigator.of(context).pop(true);

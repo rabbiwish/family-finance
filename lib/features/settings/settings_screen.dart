@@ -13,6 +13,7 @@ import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'qr_invite_sheet.dart';
@@ -660,6 +661,7 @@ class _MembersManagementSheetState
           .removeFamilyMember(member.id);
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(monthlyReportProvider);
       if (mounted) {
         setState(() => _removingMemberId = null);
       }
@@ -1116,6 +1118,7 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
           );
       ref.invalidate(currentMembershipProvider);
       ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(monthlyReportProvider);
       if (mounted) {
         Navigator.of(context).pop();
       }

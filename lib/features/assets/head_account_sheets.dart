@@ -10,6 +10,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'assets_repository.dart';
@@ -74,12 +75,13 @@ String mapHeadAdminError(Object error, AppStrings strings) {
   return strings.genericError;
 }
 
-/// Invalidates ledger metadata, dashboard summaries, and transaction lists
-/// after any account creation, update, or asset revaluation.
+/// Invalidates ledger metadata, dashboard summaries, transaction lists, and
+/// monthly reports after any account creation, update, or asset revaluation.
 void invalidateAfterAccountMutation(WidgetRef ref) {
   ref.invalidate(familyLedgerMetadataProvider);
   ref.invalidate(dashboardSummaryProvider);
   ref.invalidate(transactionsListProvider);
+  ref.invalidate(monthlyReportProvider);
 }
 
 /// Returns localized display label for an [AccountSubtype].

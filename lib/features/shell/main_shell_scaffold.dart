@@ -6,6 +6,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../assets/assets_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../reports/reports_screen.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_screen.dart';
 
@@ -39,15 +40,15 @@ final Provider<QuickEntryLauncher?> quickEntryLauncherProvider =
   },
 );
 
-/// Pluggable builders for the 4 shell tabs so Tasks 8–10 can swap in screens
-/// without modifying [MainShellScaffold].
+/// Pluggable builders for the 4 shell tabs (`Home`, `Transactions`, `Assets`,
+/// `Reports`) with zero placeholder tabs remaining.
 final Provider<List<WidgetBuilder>> shellTabBuildersProvider =
     Provider<List<WidgetBuilder>>(
   (Ref ref) => <WidgetBuilder>[
     (BuildContext _) => const DashboardScreen(),
     (BuildContext _) => const TransactionsScreen(),
     (BuildContext _) => const AssetsScreen(),
-    (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 3),
+    (BuildContext _) => const ReportsScreen(),
   ],
 );
 
@@ -315,70 +316,6 @@ class _CenterQuickEntryFab extends StatelessWidget {
               Icons.add_rounded,
               color: Colors.white,
               size: 30,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderTabScreen extends ConsumerWidget {
-  const _PlaceholderTabScreen({required this.tabIndex});
-
-  final int tabIndex;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppStrings strings = AppStrings.of(ref.watch(appLocaleProvider));
-    final String title;
-    final IconData icon;
-
-    switch (tabIndex) {
-      case 1:
-        title = strings.navTransactions;
-        icon = Icons.receipt_long_rounded;
-      case 2:
-        title = strings.navAssets;
-        icon = Icons.account_balance_wallet_rounded;
-      default:
-        title = strings.navReports;
-        icon = Icons.bar_chart_rounded;
-    }
-
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 108),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: AppTheme.elevatedCardDecoration(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.indigoStart.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(icon, color: AppColors.indigoStart, size: 26),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  strings.isBengali
-                      ? 'এই ট্যাবটি পরবর্তী ধাপে যুক্ত হবে'
-                      : 'This section will be connected next',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
             ),
           ),
         ),
