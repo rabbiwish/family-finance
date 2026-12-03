@@ -1,0 +1,1285 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../assets/assets_repository.dart';
+import '../assets/head_account_sheets.dart';
+import '../auth/auth_repository.dart';
+import '../auth/login_screen.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import '../transactions/quick_entry_sheet.dart';
+import '../transactions/transactions_repository.dart';
+import 'qr_invite_sheet.dart';
+
+final FutureProvider<int> _currentMonthEntriesCountProvider =
+    FutureProvider<int>(
+  (Ref ref) async {
+    final ActiveFamilyContext? membership =
+        await ref.watch(currentMembershipProvider.future);
+    if (membership == null) {
+      return 0;
+    }
+    final DateTime now = DateTime.now();
+    final String currentYm =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+    final List<JournalEntrySummary> entries = await ref
+        .watch(transactionsRepositoryProvider)
+        .listTransactions(
+          membership.family.id,
+          TransactionFilter(yearMonth: currentYm),
+        );
+    return entries.length;
+  },
+  retry: (int _, Object _) => null,
+);
+
+/// Family & Settings screen featuring the dark-navy family profile header,
+/// Head-only admin controls (QR invite, members, categories, sequential month
+/// lock, family currency), and shared app preferences (language, privacy, logout).
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final bool hideBalances = ref.watch(privacyHideBalancesProvider);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final FamilyLedgerMetadata? metadata =
+        ref.watch(familyLedgerMetadataProvider).value;
+    final int? monthEntriesCount =
+        ref.watch(_currentMonthEntriesCountProvider).value;
+
+    final bool isHead = membership?.member.role == MemberRole.head;
+    final int activeMembersCount = metadata != null
+        ? metadata.members.where((FamilyMember m) => m.isActive).length
+        : (membership != null ? 1 : 0);
+    final int activeAccountsCount = metadata != null
+        ? metadata.accounts
+            .where(
+              (FamilyAccount a) =>
+                  !a.isSystem &&
+                  !a.isArchived &&
+                  (a.accountType == AccountType.asset ||
+                      a.accountType == AccountType.liability),
+            )
+            .length
+        : 0;
+    final int entriesCount = monthEntriesCount ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(strings.settingsTitle)),
+      body: Container(
+        decoration: AppTheme.canvasBackgroundDecoration,
+        child: SafeArea(
+          child: RefreshIndicator(
+            color: AppColors.indigoStart,
+            onRefresh: () => Future.wait<void>(<Future<void>>[
+              ref.refresh(_currentMonthEntriesCountProvider.future),
+              ref.refresh(familyLedgerMetadataProvider.future),
+            ]),
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _NavyFamilyProfileCard(
+                    familyName: membership?.family.name ?? strings.appTitle,
+                    memberName: membership?.member.displayName ?? '',
+                    isHead: isHead,
+                    activeMembersCount: activeMembersCount,
+                    activeAccountsCount: activeAccountsCount,
+                    monthlyEntriesCount: entriesCount,
+                    locale: locale,
+                    strings: strings,
+                  ),
+                  if (isHead) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        strings.isBengali
+                            ? 'পরিবার ও অ্যাডমিন নিয়ন্ত্রণ'
+                            : 'Family & Admin',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                      ),
+                    ),
+                    Container(
+                      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                      child: Column(
+                        children: <Widget>[
+                          _SettingsActionTile(
+                            key: const Key('settings_qr_invite_tile'),
+                            icon: Icons.qr_code_2_rounded,
+                            iconBg: AppColors.transferSoft,
+                            iconFg: AppColors.indigoStart,
+                            title: strings.isBengali
+                                ? 'QR কোড দেখান (সদস্য যোগ করুন)'
+                                : 'Show QR Code (Add Member)',
+                            subtitle: strings.isBengali
+                                ? '১৫ মিনিটের নিরাপদ আমন্ত্রণ লিংক'
+                                : '15-minute secure family invite',
+                            onTap: () => showQrInviteSheet(context),
+                          ),
+                          const Divider(height: 1),
+                          _SettingsActionTile(
+                            key: const Key('settings_members_tile'),
+                            icon: Icons.group_outlined,
+                            iconBg: AppColors.incomeSoft,
+                            iconFg: AppColors.incomeGreen,
+                            title: strings.isBengali
+                                ? 'সদস্য তালিকা ও ম্যানেজমেন্ট'
+                                : 'Members & Management',
+                            subtitle: strings.isBengali
+                                ? 'সদস্য দেখুন বা অপসারণ করুন'
+                                : 'View active or former members',
+                            onTap: () => showBlurredModalSheet<void>(
+                              context,
+                              child: const _MembersManagementSheet(),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          _SettingsActionTile(
+                            key: const Key('settings_categories_tile'),
+                            icon: Icons.category_outlined,
+                            iconBg: const Color(0xFFEDE9FE),
+                            iconFg: AppColors.indigoStart,
+                            title: strings.categoryManagerTitle,
+                            subtitle: strings.isBengali
+                                ? 'আয় ও খরচের ক্যাটাগরি যোগ বা পরিবর্তন'
+                                : 'Add, rename, or archive categories',
+                            onTap: () => context.push('/settings/categories'),
+                          ),
+                          const Divider(height: 1),
+                          _SettingsActionTile(
+                            key: const Key('settings_month_lock_tile'),
+                            icon: Icons.lock_clock_outlined,
+                            iconBg: const Color(0xFFFEF3C7),
+                            iconFg: const Color(0xFFD97706),
+                            title: strings.monthLockTitle,
+                            subtitle: strings.isBengali
+                                ? 'ধারাবাহিকভাবে মাসিক হিসাব লক করুন'
+                                : 'Sequentially lock or unlock months',
+                            onTap: () => showBlurredModalSheet<void>(
+                              context,
+                              child: const _MonthLockSheet(),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          _SettingsActionTile(
+                            key: const Key('settings_family_currency_tile'),
+                            icon: Icons.tune_rounded,
+                            iconBg: AppColors.transferSoft,
+                            iconFg: AppColors.royalBlue,
+                            title: strings.isBengali
+                                ? 'পরিবারের নাম ও কারেন্সি'
+                                : 'Family Name & Currency',
+                            subtitle:
+                                '${membership?.family.name ?? ''} · ${membership?.family.currencyCode ?? 'BDT'} (${membership?.family.currencySymbol ?? '৳'})',
+                            onTap: () => showBlurredModalSheet<void>(
+                              context,
+                              child: const _FamilyCurrencySheet(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                    child: Text(
+                      strings.isBengali
+                          ? 'অ্যাপ পছন্দসমূহ'
+                          : 'App Preferences',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                    child: Column(
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: <Widget>[
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: AppColors.transferSoft,
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: const Icon(
+                                  Icons.language_rounded,
+                                  color: AppColors.indigoStart,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  strings.isBengali
+                                      ? 'ভাষা (বাংলা / English)'
+                                      : 'Language (বাংলা / English)',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                              ),
+                              const LanguageTogglePill(
+                                key: Key('settings_language_toggle'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: <Widget>[
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEDE9FE),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: const Icon(
+                                  Icons.visibility_off_outlined,
+                                  color: AppColors.indigoStart,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  strings.isBengali
+                                      ? 'ব্যালেন্স লুকান (Privacy Mode)'
+                                      : 'Hide Balances (Privacy Mode)',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                              ),
+                              Switch(
+                                key: const Key('settings_privacy_switch'),
+                                value: hideBalances,
+                                onChanged: (bool val) => ref
+                                    .read(privacyHideBalancesProvider.notifier)
+                                    .setHidden(val),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    key: const Key('settings_logout_button'),
+                    onPressed: () =>
+                        ref.read(authRepositoryProvider).signOut(),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 52),
+                      foregroundColor: AppColors.expenseRed,
+                      side: BorderSide(
+                        color: AppColors.expenseRed.withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.logout_rounded),
+                    label: Text(strings.logout),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavyFamilyProfileCard extends StatelessWidget {
+  const _NavyFamilyProfileCard({
+    required this.familyName,
+    required this.memberName,
+    required this.isHead,
+    required this.activeMembersCount,
+    required this.activeAccountsCount,
+    required this.monthlyEntriesCount,
+    required this.locale,
+    required this.strings,
+  });
+
+  final String familyName;
+  final String memberName;
+  final bool isHead;
+  final int activeMembersCount;
+  final int activeAccountsCount;
+  final int monthlyEntriesCount;
+  final AppLocale locale;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final String roleLabel = strings.isBengali
+        ? (isHead ? 'পরিবার প্রধান' : 'সদস্য')
+        : (isHead ? 'Family Head' : 'Member');
+
+    return Container(
+      key: const Key('settings_navy_header'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.navyHeader,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.navyHeader.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.home_work_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      familyName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        if (memberName.isNotEmpty)
+                          Text(
+                            memberName,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isHead
+                                ? AppColors.indigoStart
+                                : Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            roleLabel,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _NavyStatTile(
+                  label: strings.statsMembers,
+                  value: PaisaFormatter.toLocalizedDigits(
+                    activeMembersCount.toString(),
+                    locale,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _NavyStatTile(
+                  label: strings.statsAccounts,
+                  value: PaisaFormatter.toLocalizedDigits(
+                    activeAccountsCount.toString(),
+                    locale,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _NavyStatTile(
+                  label: strings.isBengali
+                      ? 'এই মাসের এন্ট্রি'
+                      : 'Monthly Entries',
+                  value: PaisaFormatter.toLocalizedDigits(
+                    monthlyEntriesCount.toString(),
+                    locale,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavyStatTile extends StatelessWidget {
+  const _NavyStatTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.72),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsActionTile extends StatelessWidget {
+  const _SettingsActionTile({
+    super.key,
+    required this.icon,
+    required this.iconBg,
+    required this.iconFg,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBg;
+  final Color iconFg;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconFg, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MembersManagementSheet extends ConsumerStatefulWidget {
+  const _MembersManagementSheet();
+
+  @override
+  ConsumerState<_MembersManagementSheet> createState() =>
+      _MembersManagementSheetState();
+}
+
+class _MembersManagementSheetState
+    extends ConsumerState<_MembersManagementSheet> {
+  String? _removingMemberId;
+  String? _errorMessage;
+
+  Future<void> _confirmRemove(
+    FamilyMember member,
+    AppStrings strings,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Text(strings.removeMember),
+          content: Text(
+            strings.isBengali
+                ? '${member.displayName}-কে পরিবার থেকে অপসারণ করবেন? তার পূর্বের হিসাব ও অ্যাকাউন্টগুলো সংরক্ষিত থাকবে।'
+                : 'Remove ${member.displayName} from the family? Their historical entries and accounts will remain intact.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: const Key('confirm_remove_member_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.expenseRed,
+                minimumSize: const Size(100, 42),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.confirm),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _removingMemberId = member.id;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .removeFamilyMember(member.id);
+      ref.invalidate(familyLedgerMetadataProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      if (mounted) {
+        setState(() => _removingMemberId = null);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _removingMemberId = null;
+        _errorMessage = mapHeadAdminError(error, strings);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
+        ref.watch(familyLedgerMetadataProvider);
+
+    final List<FamilyMember> members =
+        metadataAsync.value?.members ?? const <FamilyMember>[];
+    final List<FamilyMember> active =
+        members.where((FamilyMember m) => m.isActive).toList();
+    final List<FamilyMember> former =
+        members.where((FamilyMember m) => !m.isActive).toList();
+
+    return _AdminModalContainer(
+      title: strings.membersListTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (_errorMessage != null) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.expenseRed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          if (metadataAsync.isLoading && !metadataAsync.hasValue)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.indigoStart),
+              ),
+            )
+          else ...<Widget>[
+            ...active.map((FamilyMember m) {
+              final bool canRemove = membership != null &&
+                  membership.member.isHead &&
+                  m.id != membership.member.id &&
+                  m.role == MemberRole.member;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: <Widget>[
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: AppColors.transferSoft,
+                      child: Text(
+                        m.displayName.isNotEmpty
+                            ? m.displayName.characters.first
+                            : '?',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.indigoStart,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            m.displayName,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            strings.isBengali
+                                ? (m.isHead ? 'পরিবার প্রধান' : 'সদস্য')
+                                : (m.isHead ? 'Family Head' : 'Member'),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canRemove)
+                      TextButton(
+                        key: Key('remove_member_${m.id}'),
+                        onPressed: _removingMemberId != null
+                            ? null
+                            : () => _confirmRemove(m, strings),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.expenseRed,
+                        ),
+                        child: Text(strings.removeMember),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            if (former.isNotEmpty) ...<Widget>[
+              const Divider(height: 20),
+              Text(
+                strings.isBengali ? 'প্রাক্তন সদস্য' : 'Former Members',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+              const SizedBox(height: 6),
+              ...former.map(
+                (FamilyMember m) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          '${m.displayName} ${strings.formerMemberTag}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthLockSheet extends ConsumerStatefulWidget {
+  const _MonthLockSheet();
+
+  @override
+  ConsumerState<_MonthLockSheet> createState() => _MonthLockSheetState();
+}
+
+class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
+  late String _firstLockCandidate;
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    final DateTime now = DateTime.now();
+    _firstLockCandidate =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  void _shiftCandidate(int delta) {
+    final List<String> parts = _firstLockCandidate.split('-');
+    final int y = int.tryParse(parts[0]) ?? DateTime.now().year;
+    final int m = int.tryParse(parts[1]) ?? DateTime.now().month;
+    final DateTime shifted = DateTime(y, m + delta, 1);
+    setState(() {
+      _firstLockCandidate =
+          '${shifted.year.toString().padLeft(4, '0')}-${shifted.month.toString().padLeft(2, '0')}';
+    });
+  }
+
+  Future<void> _toggleLock({
+    required String familyId,
+    required String yearMonth,
+    required bool lock,
+    required AppStrings strings,
+  }) async {
+    if (_isSubmitting) {
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(assetsAndSettingsRepositoryProvider).toggleMonthLock(
+            familyId: familyId,
+            yearMonth: yearMonth,
+            lock: lock,
+          );
+      ref.invalidate(lockedMonthsProvider);
+      invalidateAfterAccountMutation(ref);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = mapHeadAdminError(error, strings);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLockSummary> locksAsync =
+        ref.watch(lockedMonthsProvider);
+
+    return _AdminModalContainer(
+      title: strings.monthLockTitle,
+      child: membership == null
+          ? Text(strings.genericError)
+          : locksAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.indigoStart,
+                  ),
+                ),
+              ),
+              error: (Object err, StackTrace _) => Column(
+                children: <Widget>[
+                  Text(mapHeadAdminError(err, strings)),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => ref.invalidate(lockedMonthsProvider),
+                    child: Text(strings.retry),
+                  ),
+                ],
+              ),
+              data: (FamilyLockSummary summary) {
+                final String? latest = summary.latestLockedYearMonth;
+                final String targetLockMonth =
+                    summary.nextSequentialYearMonth ?? _firstLockCandidate;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.canvasTop,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.borderSubtle),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          const Icon(
+                            Icons.lock_outline_rounded,
+                            color: AppColors.indigoStart,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  strings.isBengali
+                                      ? 'সর্বশেষ লক করা মাস'
+                                      : 'Latest Locked Month',
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  latest != null
+                                      ? strings.formatMonthYear(latest)
+                                      : (strings.isBengali
+                                          ? 'এখনো কোনো মাস লক করা হয়নি'
+                                          : 'No months locked yet'),
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (latest == null) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          IconButton(
+                            key: const Key('lock_month_prev'),
+                            onPressed:
+                                _isSubmitting ? null : () => _shiftCandidate(-1),
+                            icon: const Icon(Icons.chevron_left_rounded),
+                          ),
+                          Text(
+                            strings.formatMonthYear(_firstLockCandidate),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          IconButton(
+                            key: const Key('lock_month_next'),
+                            onPressed:
+                                _isSubmitting ? null : () => _shiftCandidate(1),
+                            icon: const Icon(Icons.chevron_right_rounded),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_errorMessage != null) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.expenseRed,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      key: const Key('lock_next_month_button'),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => _toggleLock(
+                                familyId: membership.family.id,
+                                yearMonth: targetLockMonth,
+                                lock: true,
+                                strings: strings,
+                              ),
+                      icon: const Icon(Icons.lock_rounded, size: 18),
+                      label: Text(
+                        strings.isBengali
+                            ? '${strings.formatMonthYear(targetLockMonth)} লক করুন'
+                            : 'Lock ${strings.formatMonthYear(targetLockMonth)}',
+                      ),
+                    ),
+                    if (latest != null) ...<Widget>[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        key: const Key('unlock_latest_month_button'),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => _toggleLock(
+                                  familyId: membership.family.id,
+                                  yearMonth: latest,
+                                  lock: false,
+                                  strings: strings,
+                                ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                          foregroundColor: AppColors.expenseRed,
+                          side: BorderSide(
+                            color:
+                                AppColors.expenseRed.withValues(alpha: 0.45),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(Icons.lock_open_rounded, size: 18),
+                        label: Text(
+                          strings.isBengali
+                              ? 'সর্বশেষ লক খুলুন (${strings.formatMonthYear(latest)})'
+                              : 'Unlock Latest (${strings.formatMonthYear(latest)})',
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+    );
+  }
+}
+
+class _FamilyCurrencySheet extends ConsumerStatefulWidget {
+  const _FamilyCurrencySheet();
+
+  @override
+  ConsumerState<_FamilyCurrencySheet> createState() =>
+      _FamilyCurrencySheetState();
+}
+
+class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
+  static const List<({String code, String symbol})> _presets =
+      <({String code, String symbol})>[
+    (code: 'BDT', symbol: '৳'),
+    (code: 'USD', symbol: '\$'),
+    (code: 'EUR', symbol: '€'),
+    (code: 'GBP', symbol: '£'),
+    (code: 'INR', symbol: '₹'),
+  ];
+
+  late final TextEditingController _nameController;
+  late final TextEditingController _codeController;
+  late final TextEditingController _symbolController;
+  bool _initialized = false;
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController();
+    _codeController = TextEditingController();
+    _symbolController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _codeController.dispose();
+    _symbolController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(Family family, AppStrings strings) async {
+    if (_isSubmitting) {
+      return;
+    }
+    final String name = _nameController.text.trim();
+    final String code = _codeController.text.trim();
+    final String symbol = _symbolController.text.trim();
+    if (name.isEmpty || code.isEmpty || symbol.isEmpty) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'পরিবারের নাম, কারেন্সি কোড ও চিহ্ন লিখুন'
+            : 'Family name, currency code, and symbol are required';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(assetsAndSettingsRepositoryProvider).updateFamilySettings(
+            familyId: family.id,
+            name: name,
+            currencyCode: code,
+            currencySymbol: symbol,
+          );
+      ref.invalidate(currentMembershipProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = mapHeadAdminError(error, strings);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+
+    if (!_initialized && membership != null) {
+      _initialized = true;
+      _nameController.text = membership.family.name;
+      _codeController.text = membership.family.currencyCode;
+      _symbolController.text = membership.family.currencySymbol;
+    }
+
+    return _AdminModalContainer(
+      title: strings.familyCurrencyTitle,
+      child: membership == null
+          ? Text(strings.genericError)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TextField(
+                  key: const Key('family_name_edit_input'),
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: strings.familyNameLabel,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _presets.map((({String code, String symbol}) p) {
+                    final bool selected =
+                        _codeController.text.trim().toUpperCase() == p.code;
+                    return ChoiceChip(
+                      label: Text('${p.code} (${p.symbol})'),
+                      selected: selected,
+                      onSelected: _isSubmitting
+                          ? null
+                          : (_) => setState(() {
+                                _codeController.text = p.code;
+                                _symbolController.text = p.symbol;
+                              }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        key: const Key('currency_code_input'),
+                        controller: _codeController,
+                        decoration: InputDecoration(
+                          labelText: strings.isBengali
+                              ? 'কারেন্সি কোড'
+                              : 'Currency Code',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('currency_symbol_input'),
+                        controller: _symbolController,
+                        decoration: InputDecoration(
+                          labelText:
+                              strings.isBengali ? 'চিহ্ন' : 'Symbol',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_errorMessage != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.expenseRed,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  key: const Key('save_family_settings_button'),
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => _submit(membership.family, strings),
+                  child: Text(strings.save),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _AdminModalContainer extends StatelessWidget {
+  const _AdminModalContainer({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+
+    return Material(
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.cardWhite,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  child,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

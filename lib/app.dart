@@ -10,6 +10,8 @@ import 'features/auth/login_screen.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
+import 'features/settings/category_manager_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -99,7 +101,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/settings',
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderSettingsScreen(),
+            const SettingsScreen(),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'categories',
+            builder: (BuildContext context, GoRouterState state) =>
+                const CategoryManagerScreen(),
+          ),
+        ],
       ),
     ],
   );
@@ -120,59 +129,6 @@ class FamilyFinanceApp extends ConsumerWidget {
       title: strings.appTitle,
       theme: AppTheme.lightTheme(),
       routerConfig: router,
-    );
-  }
-}
-
-/// Temporary settings route replaced in Task 9 by `SettingsScreen`.
-class _PlaceholderSettingsScreen extends ConsumerWidget {
-  const _PlaceholderSettingsScreen();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppLocale locale = ref.watch(appLocaleProvider);
-    final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.settingsTitle)),
-      body: Container(
-        decoration: AppTheme.canvasBackgroundDecoration,
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: AppTheme.elevatedCardDecoration(),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      membership?.family.name ?? strings.appTitle,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    if (membership != null)
-                      Text(
-                        '${membership.member.displayName} • ${membership.member.role.dbValue}',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    const SizedBox(height: 20),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          ref.read(authRepositoryProvider).signOut(),
-                      icon: const Icon(Icons.logout_rounded),
-                      label: Text(strings.logout),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

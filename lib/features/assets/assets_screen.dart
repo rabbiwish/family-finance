@@ -1,0 +1,850 @@
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import '../transactions/transactions_repository.dart';
+import 'head_account_sheets.dart';
+
+/// Assets & Liabilities overview tab displaying Net Worth ratio, grouped
+/// elevated account cards, former-member tags, and Head-only controls.
+class AssetsScreen extends ConsumerStatefulWidget {
+  const AssetsScreen({super.key});
+
+  @override
+  ConsumerState<AssetsScreen> createState() => _AssetsScreenState();
+}
+
+class _AssetsScreenState extends ConsumerState<AssetsScreen> {
+  bool _showArchived = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final bool hideBalances = ref.watch(privacyHideBalancesProvider);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
+        ref.watch(familyLedgerMetadataProvider);
+
+    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final bool isHead = membership?.member.role == MemberRole.head;
+
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppColors.indigoStart,
+        onRefresh: () => ref.refresh(familyLedgerMetadataProvider.future),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _AssetsHeader(
+                title: strings.assetsAndLiabilitiesTitle,
+                hideBalances: hideBalances,
+                onTogglePrivacy: () =>
+                    ref.read(privacyHideBalancesProvider.notifier).toggle(),
+                isBengali: strings.isBengali,
+              ),
+              const SizedBox(height: 14),
+              ..._buildBody(
+                context: context,
+                metadataAsync: metadataAsync,
+                strings: strings,
+                locale: locale,
+                currencySymbol: currencySymbol,
+                hideBalances: hideBalances,
+                isHead: isHead,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildBody({
+    required BuildContext context,
+    required AsyncValue<FamilyLedgerMetadata> metadataAsync,
+    required AppStrings strings,
+    required AppLocale locale,
+    required String currencySymbol,
+    required bool hideBalances,
+    required bool isHead,
+  }) {
+    if (metadataAsync.hasValue) {
+      final FamilyLedgerMetadata metadata = metadataAsync.value!;
+      final List<FamilyAccount> balanceAccounts = metadata.accounts
+          .where(
+            (FamilyAccount a) =>
+                !a.isSystem &&
+                (a.accountType == AccountType.asset ||
+                    a.accountType == AccountType.liability),
+          )
+          .toList();
+
+      final int totalAssetsPaisa = balanceAccounts
+          .where((FamilyAccount a) => a.accountType == AccountType.asset)
+          .fold<int>(0, (int sum, FamilyAccount a) => sum + a.balancePaisa);
+      final int totalLiabilitiesPaisa = balanceAccounts
+          .where((FamilyAccount a) => a.accountType == AccountType.liability)
+          .fold<int>(0, (int sum, FamilyAccount a) => sum + a.balancePaisa);
+      final int netWorthPaisa = totalAssetsPaisa - totalLiabilitiesPaisa;
+
+      final bool hasHiddenArchived = balanceAccounts.any(
+        (FamilyAccount a) => a.isArchived && a.balancePaisa == 0,
+      );
+
+      final List<FamilyAccount> visibleAccounts = balanceAccounts
+          .where(
+            (FamilyAccount a) =>
+                _showArchived || !a.isArchived || a.balancePaisa != 0,
+          )
+          .toList();
+
+      final List<FamilyAccount> liquidAccounts = visibleAccounts
+          .where(
+            (FamilyAccount a) =>
+                a.accountType == AccountType.asset &&
+                (a.subtype == AccountSubtype.cash ||
+                    a.subtype == AccountSubtype.bank ||
+                    a.subtype == AccountSubtype.mfs),
+          )
+          .toList();
+      final List<FamilyAccount> savingsAndFixedAccounts = visibleAccounts
+          .where(
+            (FamilyAccount a) =>
+                a.accountType == AccountType.asset &&
+                (a.subtype == AccountSubtype.savings ||
+                    a.subtype == AccountSubtype.fixedAsset),
+          )
+          .toList();
+      final List<FamilyAccount> liabilityAccounts = visibleAccounts
+          .where(
+            (FamilyAccount a) =>
+                a.accountType == AccountType.liability &&
+                (a.subtype == AccountSubtype.loan ||
+                    a.subtype == AccountSubtype.creditCard),
+          )
+          .toList();
+
+      return <Widget>[
+        _NetWorthRatioCard(
+          netWorthPaisa: netWorthPaisa,
+          totalAssetsPaisa: totalAssetsPaisa,
+          totalLiabilitiesPaisa: totalLiabilitiesPaisa,
+          currencySymbol: currencySymbol,
+          locale: locale,
+          strings: strings,
+          hideBalances: hideBalances,
+        ),
+        if (isHead) ...<Widget>[
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const Key('add_account_button'),
+            onPressed: () => showAddAccountSheet(context),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            child: Text(strings.addAccountButton),
+          ),
+        ],
+        if (hasHiddenArchived && isHead) ...<Widget>[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilterChip(
+              selected: _showArchived,
+              label: Text(
+                strings.isBengali
+                    ? 'আর্কাইভ করা অ্যাকাউন্ট দেখান'
+                    : 'Show archived accounts',
+              ),
+              onSelected: (bool value) =>
+                  setState(() => _showArchived = value),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        _AccountGroupCard(
+          title: strings.liquidMoneyGroup,
+          icon: Icons.account_balance_wallet_rounded,
+          accentColor: AppColors.royalBlue,
+          accentSoftColor: AppColors.transferSoft,
+          accounts: liquidAccounts,
+          currencySymbol: currencySymbol,
+          locale: locale,
+          strings: strings,
+          hideBalances: hideBalances,
+          isHead: isHead,
+        ),
+        const SizedBox(height: 16),
+        _AccountGroupCard(
+          title: strings.savingsAndFixedGroup,
+          icon: Icons.savings_rounded,
+          accentColor: AppColors.incomeGreen,
+          accentSoftColor: AppColors.incomeSoft,
+          accounts: savingsAndFixedAccounts,
+          currencySymbol: currencySymbol,
+          locale: locale,
+          strings: strings,
+          hideBalances: hideBalances,
+          isHead: isHead,
+        ),
+        const SizedBox(height: 16),
+        _AccountGroupCard(
+          title: strings.loansAndDebtGroup,
+          icon: Icons.credit_card_rounded,
+          accentColor: AppColors.expenseRed,
+          accentSoftColor: AppColors.expenseSoft,
+          accounts: liabilityAccounts,
+          currencySymbol: currencySymbol,
+          locale: locale,
+          strings: strings,
+          hideBalances: hideBalances,
+          isHead: isHead,
+          isLiabilityGroup: true,
+        ),
+      ];
+    }
+
+    if (metadataAsync.hasError) {
+      return <Widget>[
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: AppTheme.elevatedCardDecoration(radius: 22),
+          child: Column(
+            children: <Widget>[
+              const Icon(
+                Icons.cloud_off_rounded,
+                color: AppColors.expenseRed,
+                size: 32,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                strings.genericError,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(140, 44),
+                ),
+                onPressed: () => ref.invalidate(familyLedgerMetadataProvider),
+                child: Text(strings.retry),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+
+    return <Widget>[
+      Container(
+        padding: const EdgeInsets.all(28),
+        decoration: AppTheme.elevatedCardDecoration(radius: 22),
+        child: Column(
+          children: <Widget>[
+            const CircularProgressIndicator(color: AppColors.indigoStart),
+            const SizedBox(height: 12),
+            Text(strings.loading, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+class _AssetsHeader extends StatelessWidget {
+  const _AssetsHeader({
+    required this.title,
+    required this.hideBalances,
+    required this.onTogglePrivacy,
+    required this.isBengali,
+  });
+
+  final String title;
+  final bool hideBalances;
+  final VoidCallback onTogglePrivacy;
+  final bool isBengali;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.cardWhite,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.borderSubtle),
+          ),
+          child: IconButton(
+            key: const Key('assets_privacy_toggle'),
+            onPressed: onTogglePrivacy,
+            tooltip: isBengali
+                ? 'ব্যালেন্স দেখান/লুকান'
+                : 'Toggle balance visibility',
+            icon: Icon(
+              hideBalances
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NetWorthRatioCard extends StatelessWidget {
+  const _NetWorthRatioCard({
+    required this.netWorthPaisa,
+    required this.totalAssetsPaisa,
+    required this.totalLiabilitiesPaisa,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideBalances,
+  });
+
+  final int netWorthPaisa;
+  final int totalAssetsPaisa;
+  final int totalLiabilitiesPaisa;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideBalances;
+
+  @override
+  Widget build(BuildContext context) {
+    final int assetWeight = math.max(0, totalAssetsPaisa);
+    final int liabilityWeight = math.max(0, totalLiabilitiesPaisa);
+    final int totalWeight = assetWeight + liabilityWeight;
+
+    final double assetRatio =
+        totalWeight > 0 ? assetWeight / totalWeight : 0.0;
+    final double liabilityRatio =
+        totalWeight > 0 ? liabilityWeight / totalWeight : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            strings.netWorthLabel,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              PaisaFormatter.format(
+                netWorthPaisa,
+                symbol: currencySymbol,
+                locale: locale,
+                hideAmount: hideBalances,
+              ),
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontSize: 28,
+                    color: AppColors.textPrimary,
+                  ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _SummaryMetricTile(
+                  label: strings.totalAssetsLabel,
+                  value: PaisaFormatter.format(
+                    totalAssetsPaisa,
+                    symbol: currencySymbol,
+                    locale: locale,
+                    hideAmount: hideBalances,
+                  ),
+                  dotColor: AppColors.incomeGreen,
+                  valueColor: hideBalances
+                      ? AppColors.textSecondary
+                      : AppColors.incomeGreen,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SummaryMetricTile(
+                  label: strings.totalLiabilitiesLabel,
+                  value: PaisaFormatter.format(
+                    totalLiabilitiesPaisa,
+                    symbol: currencySymbol,
+                    locale: locale,
+                    hideAmount: hideBalances,
+                  ),
+                  dotColor: AppColors.expenseRed,
+                  valueColor: hideBalances
+                      ? AppColors.textSecondary
+                      : AppColors.expenseRed,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: SizedBox(
+              height: 10,
+              width: double.infinity,
+              child: totalWeight == 0
+                  ? const ColoredBox(color: AppColors.borderSubtle)
+                  : LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) {
+                        final double totalW = box.maxWidth;
+                        final double assetW = totalW * assetRatio;
+                        final double liabW = totalW * liabilityRatio;
+                        return Row(
+                          children: <Widget>[
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              width: assetW,
+                              height: 10,
+                              color: AppColors.incomeGreen,
+                            ),
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              width: liabW,
+                              height: 10,
+                              color: AppColors.expenseRed,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ),
+          if (totalWeight > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Text(
+                  '${strings.totalAssetsLabel}: ${PaisaFormatter.toLocalizedDigits(PaisaFormatter.safeSharePercent(assetWeight, totalWeight).toStringAsFixed(0), locale)}%',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                Text(
+                  '${strings.totalLiabilitiesLabel}: ${PaisaFormatter.toLocalizedDigits(PaisaFormatter.safeSharePercent(liabilityWeight, totalWeight).toStringAsFixed(0), locale)}%',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryMetricTile extends StatelessWidget {
+  const _SummaryMetricTile({
+    required this.label,
+    required this.value,
+    required this.dotColor,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color dotColor;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.canvasTop,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: valueColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountGroupCard extends StatelessWidget {
+  const _AccountGroupCard({
+    required this.title,
+    required this.icon,
+    required this.accentColor,
+    required this.accentSoftColor,
+    required this.accounts,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideBalances,
+    required this.isHead,
+    this.isLiabilityGroup = false,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color accentColor;
+  final Color accentSoftColor;
+  final List<FamilyAccount> accounts;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideBalances;
+  final bool isHead;
+  final bool isLiabilityGroup;
+
+  @override
+  Widget build(BuildContext context) {
+    final int groupTotalPaisa = accounts.fold<int>(
+      0,
+      (int sum, FamilyAccount a) => sum + a.balancePaisa,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: accentSoftColor,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: accentColor, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                PaisaFormatter.format(
+                  groupTotalPaisa,
+                  symbol: currencySymbol,
+                  locale: locale,
+                  hideAmount: hideBalances,
+                ),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: hideBalances
+                      ? AppColors.textSecondary
+                      : (isLiabilityGroup && groupTotalPaisa > 0
+                          ? AppColors.expenseRed
+                          : AppColors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (accounts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                strings.isBengali
+                    ? 'এই বিভাগে কোনো অ্যাকাউন্ট নেই'
+                    : 'No accounts in this group',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            )
+          else
+            Column(
+              children: List<Widget>.generate(
+                accounts.length,
+                (int index) {
+                  final FamilyAccount account = accounts[index];
+                  return Column(
+                    children: <Widget>[
+                      _AccountRow(
+                        account: account,
+                        currencySymbol: currencySymbol,
+                        locale: locale,
+                        strings: strings,
+                        hideBalances: hideBalances,
+                        isHead: isHead,
+                        isLiability: isLiabilityGroup,
+                      ),
+                      if (index < accounts.length - 1)
+                        const Divider(height: 1),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
+    required this.account,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideBalances,
+    required this.isHead,
+    required this.isLiability,
+  });
+
+  final FamilyAccount account;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideBalances;
+  final bool isHead;
+  final bool isLiability;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isRevaluable = isHead &&
+        !account.isArchived &&
+        account.accountType == AccountType.asset &&
+        (account.subtype == AccountSubtype.savings ||
+            account.subtype == AccountSubtype.fixedAsset);
+
+    final String subtypeLabel = subtypeDisplayLabel(account.subtype, strings);
+    final String ownerLabel = account.isJoint
+        ? strings.jointAccountTag
+        : (account.ownerDisplayName?.trim() ?? '');
+    final bool showFormerBadge =
+        account.ownerMemberId != null && !account.ownerIsActive;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            account.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (account.isArchived) ...<Widget>[
+                          const SizedBox(width: 6),
+                          _SubtleBadge(
+                            label: strings.isBengali
+                                ? 'আর্কাইভড'
+                                : 'Archived',
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          ownerLabel.isNotEmpty
+                              ? '$subtypeLabel · $ownerLabel'
+                              : subtypeLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (showFormerBadge)
+                          _SubtleBadge(label: strings.formerMemberTag),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                PaisaFormatter.format(
+                  account.balancePaisa,
+                  symbol: currencySymbol,
+                  locale: locale,
+                  hideAmount: hideBalances,
+                ),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: hideBalances
+                      ? AppColors.textSecondary
+                      : (isLiability && account.balancePaisa > 0
+                          ? AppColors.expenseRed
+                          : AppColors.textPrimary),
+                ),
+              ),
+              if (isHead) ...<Widget>[
+                const SizedBox(width: 2),
+                IconButton(
+                  key: Key('edit_account_${account.id}'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  tooltip: strings.edit,
+                  onPressed: () =>
+                      showEditAccountSheet(context, account: account),
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (isRevaluable) ...<Widget>[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                key: Key('revalue_asset_${account.id}'),
+                onPressed: () =>
+                    showRevalueAssetSheet(context, account: account),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  side: BorderSide(
+                    color: AppColors.indigoStart.withValues(alpha: 0.45),
+                  ),
+                  foregroundColor: AppColors.indigoStart,
+                ),
+                icon: const Icon(Icons.trending_up_rounded, size: 16),
+                label: Text(
+                  strings.updateValueButton,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SubtleBadge extends StatelessWidget {
+  const _SubtleBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.canvasBottom,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}

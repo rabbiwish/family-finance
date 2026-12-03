@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../assets/assets_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_screen.dart';
@@ -45,7 +46,7 @@ final Provider<List<WidgetBuilder>> shellTabBuildersProvider =
   (Ref ref) => <WidgetBuilder>[
     (BuildContext _) => const DashboardScreen(),
     (BuildContext _) => const TransactionsScreen(),
-    (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 2),
+    (BuildContext _) => const AssetsScreen(),
     (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 3),
   ],
 );
