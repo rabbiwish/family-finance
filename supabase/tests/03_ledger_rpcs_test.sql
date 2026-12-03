@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path TO public, extensions;
 
-SELECT plan(83);
+SELECT plan(87);
 
 -- ---------------------------------------------------------------------------
 -- 1. RPC metadata and privilege hardening
@@ -554,6 +554,14 @@ SELECT throws_like(
 
 SELECT throws_like(
   $sql$
+  SELECT public.update_account(current_setting('app_test.opening_eq_a_id')::uuid, 'Renamed Equity', false);
+  $sql$,
+  '%CANNOT_RENAME_SYSTEM_ACCOUNT%',
+  'update_account blocks renaming system equity account'
+);
+
+SELECT throws_like(
+  $sql$
   SELECT public.update_account(current_setting('app_test.head_a_bank_id')::uuid, 'প্রাইম ব্যাংক', true);
   $sql$,
   '%CANNOT_ARCHIVE_NONZERO_ACCOUNT%',
@@ -734,11 +742,11 @@ SELECT is(
 );
 
 -- MEMBER can transfer from Joint Cash -> Head Bank (MEMBER_TRANSFER)
-SELECT is(
-  (
-    SELECT je.transfer_subtype::text
-    FROM public.journal_entries AS je
-    WHERE je.id = public.post_transaction(
+SELECT lives_ok(
+  $sql$
+  SELECT set_config(
+    'app_test.joint_member_transfer_id',
+    public.post_transaction(
       current_setting('app_test.family_a_id')::uuid,
       '44444444-4444-4444-4444-000000000204'::uuid,
       DATE '2026-12-02',
@@ -747,10 +755,21 @@ SELECT is(
       current_setting('app_test.joint_cash_id')::uuid,
       current_setting('app_test.head_a_bank_id')::uuid,
       'যৌথ ক্যাশ থেকে ব্যাংকে'
-    )
+    )::text,
+    true
+  );
+  $sql$,
+  'MEMBER transfers from Joint Cash to Head Bank cleanly'
+);
+
+SELECT is(
+  (
+    SELECT je.transfer_subtype::text
+    FROM public.journal_entries AS je
+    WHERE je.id = current_setting('app_test.joint_member_transfer_id')::uuid
   ),
   'MEMBER_TRANSFER',
-  'MEMBER can transfer from Joint Cash to Head Bank with auto-derived MEMBER_TRANSFER'
+  'MEMBER transfer from Joint Cash to Head Bank auto-derives MEMBER_TRANSFER'
 );
 
 -- Switch back to Head A for remaining transfer subtype & validation tests
@@ -759,10 +778,12 @@ SELECT set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444001
 SELECT set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444001","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 
-SELECT results_eq(
+SELECT lives_ok(
   $sql$
-  WITH ids AS (
-    SELECT
+  DO $do$
+  BEGIN
+    PERFORM set_config(
+      'app_test.self_tx_id',
       public.post_transaction(
         current_setting('app_test.family_a_id')::uuid,
         '44444444-4444-4444-4444-000000000205'::uuid,
@@ -772,7 +793,11 @@ SELECT results_eq(
         current_setting('app_test.head_a_bank_id')::uuid,
         current_setting('app_test.head_a_cash_id')::uuid,
         'নিজের ব্যাংক থেকে ক্যাশ'
-      ) AS self_id,
+      )::text,
+      true
+    );
+    PERFORM set_config(
+      'app_test.dps_in_tx_id',
       public.post_transaction(
         current_setting('app_test.family_a_id')::uuid,
         '44444444-4444-4444-4444-000000000206'::uuid,
@@ -782,7 +807,11 @@ SELECT results_eq(
         current_setting('app_test.head_a_bank_id')::uuid,
         current_setting('app_test.dps_a_id')::uuid,
         'মাসিক DPS জমা'
-      ) AS dps_in_id,
+      )::text,
+      true
+    );
+    PERFORM set_config(
+      'app_test.dps_out_tx_id',
       public.post_transaction(
         current_setting('app_test.family_a_id')::uuid,
         '44444444-4444-4444-4444-000000000207'::uuid,
@@ -792,7 +821,11 @@ SELECT results_eq(
         current_setting('app_test.dps_a_id')::uuid,
         current_setting('app_test.head_a_bank_id')::uuid,
         'DPS ম্যাচিউরিটি আসল ফেরত'
-      ) AS dps_out_id,
+      )::text,
+      true
+    );
+    PERFORM set_config(
+      'app_test.asset_buy_tx_id',
       public.post_transaction(
         current_setting('app_test.family_a_id')::uuid,
         '44444444-4444-4444-4444-000000000208'::uuid,
@@ -802,14 +835,22 @@ SELECT results_eq(
         current_setting('app_test.head_a_bank_id')::uuid,
         current_setting('app_test.gold_a_id')::uuid,
         'স্বর্ণ ক্রয় ৳৮০,০০০'
-      ) AS asset_id
-  )
+      )::text,
+      true
+    );
+  END;
+  $do$;
+  $sql$,
+  'HEAD posts SELF_TRANSFER, SAVINGS_CONTRIBUTION (both directions), and ASSET_PURCHASE transfers'
+);
+
+SELECT results_eq(
+  $sql$
   SELECT
-    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = ids.self_id),
-    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = ids.dps_in_id),
-    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = ids.dps_out_id),
-    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = ids.asset_id)
-  FROM ids
+    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = current_setting('app_test.self_tx_id')::uuid),
+    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = current_setting('app_test.dps_in_tx_id')::uuid),
+    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = current_setting('app_test.dps_out_tx_id')::uuid),
+    (SELECT transfer_subtype::text FROM public.journal_entries WHERE id = current_setting('app_test.asset_buy_tx_id')::uuid)
   $sql$,
   $$VALUES ('SELF_TRANSFER'::text, 'SAVINGS_CONTRIBUTION'::text, 'SAVINGS_CONTRIBUTION'::text, 'ASSET_PURCHASE'::text)$$,
   'TRANSFER auto-derives SELF_TRANSFER, SAVINGS_CONTRIBUTION (both directions), and ASSET_PURCHASE'
@@ -1797,20 +1838,28 @@ SELECT throws_like(
 );
 
 -- Downward revaluation: 9,500,000 -> 9,000,000 (Dr Reserve 500,000, Cr Gold 500,000)
-SELECT results_eq(
+SELECT lives_ok(
   $sql$
-  WITH reval_down AS (
-    SELECT public.revalue_asset(
+  SELECT set_config(
+    'app_test.reval_down_entry_id',
+    public.revalue_asset(
       current_setting('app_test.gold_a_id')::uuid,
       '44444444-4444-4444-4444-000000000806'::uuid,
       DATE '2026-12-16',
       9000000,
       'স্বর্ণের দর হ্রাস'
-    ) AS entry_id
-  )
+    )::text,
+    true
+  );
+  $sql$,
+  'revalue_asset posts downward revaluation (9,500,000 -> 9,000,000)'
+);
+
+SELECT results_eq(
+  $sql$
   SELECT jl.account_id, jl.debit_paisa, jl.credit_paisa
-  FROM public.journal_lines AS jl, reval_down
-  WHERE jl.journal_entry_id = reval_down.entry_id
+  FROM public.journal_lines AS jl
+  WHERE jl.journal_entry_id = current_setting('app_test.reval_down_entry_id')::uuid
   ORDER BY jl.debit_paisa DESC
   $sql$,
   format(

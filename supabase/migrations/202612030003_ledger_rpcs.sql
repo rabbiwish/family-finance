@@ -548,6 +548,10 @@ BEGIN
     RAISE EXCEPTION 'CANNOT_ARCHIVE_SYSTEM_ACCOUNT: System equity accounts cannot be archived';
   END IF;
 
+  IF v_account.is_system AND v_name <> v_account.name THEN
+    RAISE EXCEPTION 'CANNOT_RENAME_SYSTEM_ACCOUNT: System equity accounts cannot be renamed';
+  END IF;
+
   IF p_is_archived AND v_account.account_type IN ('ASSET', 'LIABILITY') THEN
     SELECT COALESCE(
       SUM(
