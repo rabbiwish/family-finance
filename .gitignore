@@ -1,0 +1,9 @@
+﻿.superpowers/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.env
+*.jks
+*.keystore
+android/key.properties
