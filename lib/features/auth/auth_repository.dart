@@ -1,0 +1,227 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/supabase/supabase_client_provider.dart';
+
+/// Minimal authenticated user snapshot decoupled from Supabase's [User] type.
+@immutable
+class AuthUserSnapshot {
+  const AuthUserSnapshot({
+    required this.id,
+    this.email,
+    this.displayName,
+  });
+
+  final String id;
+  final String? email;
+  final String? displayName;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AuthUserSnapshot &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          email == other.email &&
+          displayName == other.displayName;
+
+  @override
+  int get hashCode => Object.hash(id, email, displayName);
+
+  @override
+  String toString() =>
+      'AuthUserSnapshot(id: $id, email: $email, displayName: $displayName)';
+}
+
+/// Domain exception for user-facing authentication errors or cancellations.
+class AuthActionException implements Exception {
+  const AuthActionException(this.message, {this.isCancellation = false});
+
+  final String message;
+  final bool isCancellation;
+
+  @override
+  String toString() => message;
+}
+
+/// Contract for authentication operations and reactive auth state.
+abstract class AuthRepository {
+  Stream<AuthUserSnapshot?> authStateChanges();
+  AuthUserSnapshot? get currentUser;
+  Future<void> signInWithGoogle();
+  Future<void> signInWithEmail(String email, String password);
+  Future<void> signUpWithEmail(
+    String email,
+    String password, {
+    String? displayName,
+  });
+  Future<void> signOut();
+}
+
+/// Supabase-backed implementation supporting Google Sign-In and Email/Password.
+class SupabaseAuthRepository implements AuthRepository {
+  SupabaseAuthRepository(this._client, this._config);
+
+  final SupabaseClient? _client;
+  final SupabaseConfig _config;
+  Future<void>? _googleInitFuture;
+  bool _googleInitialized = false;
+
+  SupabaseClient _requireClient() {
+    final SupabaseClient? client = _client;
+    if (client == null) {
+      throw const AuthActionException('SUPABASE_NOT_CONFIGURED');
+    }
+    return client;
+  }
+
+  AuthUserSnapshot? _toSnapshot(User? user) {
+    if (user == null) {
+      return null;
+    }
+    final Map<String, dynamic>? meta = user.userMetadata;
+    final String? rawName = (meta?['display_name'] as String?) ??
+        (meta?['full_name'] as String?) ??
+        (meta?['name'] as String?);
+    final String? trimmedName =
+        (rawName != null && rawName.trim().isNotEmpty) ? rawName.trim() : null;
+    return AuthUserSnapshot(
+      id: user.id,
+      email: user.email,
+      displayName: trimmedName,
+    );
+  }
+
+  Future<void> _ensureGoogleInitialized() {
+    return _googleInitFuture ??= _initializeGoogle();
+  }
+
+  Future<void> _initializeGoogle() async {
+    final String webClientId = _config.googleWebClientId.trim();
+    await GoogleSignIn.instance.initialize(
+      serverClientId: webClientId.isEmpty ? null : webClientId,
+    );
+    _googleInitialized = true;
+  }
+
+  @override
+  AuthUserSnapshot? get currentUser => _toSnapshot(_client?.auth.currentUser);
+
+  @override
+  Stream<AuthUserSnapshot?> authStateChanges() {
+    final SupabaseClient? client = _client;
+    if (client == null) {
+      return Stream<AuthUserSnapshot?>.value(null);
+    }
+    return Stream<AuthUserSnapshot?>.multi((
+      StreamController<AuthUserSnapshot?> controller,
+    ) {
+      controller.add(currentUser);
+      final StreamSubscription<AuthState> subscription =
+          client.auth.onAuthStateChange.listen(
+        (AuthState data) {
+          controller.add(_toSnapshot(data.session?.user));
+        },
+        onError: (Object _, StackTrace _) {
+          // Keep current session state on transient offline token refresh failures.
+        },
+      );
+      controller.onCancel = subscription.cancel;
+    });
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    final SupabaseClient client = _requireClient();
+    await _ensureGoogleInitialized();
+
+    if (!GoogleSignIn.instance.supportsAuthenticate()) {
+      throw const AuthActionException(
+        'Google Sign-In is not supported on this device.',
+      );
+    }
+
+    try {
+      final GoogleSignInAccount account =
+          await GoogleSignIn.instance.authenticate();
+      final String? idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const AuthActionException('Missing Google ID token.');
+      }
+
+      await client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const AuthActionException(
+          'Google Sign-In canceled',
+          isCancellation: true,
+        );
+      }
+      throw AuthActionException(
+        error.description ?? 'Google Sign-In failed (${error.code.name}).',
+      );
+    }
+  }
+
+  @override
+  Future<void> signInWithEmail(String email, String password) async {
+    final SupabaseClient client = _requireClient();
+    await client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  @override
+  Future<void> signUpWithEmail(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {
+    final SupabaseClient client = _requireClient();
+    final String? trimmedName = displayName?.trim();
+    await client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: (trimmedName != null && trimmedName.isNotEmpty)
+          ? <String, dynamic>{'display_name': trimmedName}
+          : null,
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    final SupabaseClient? client = _client;
+    if (client != null) {
+      await client.auth.signOut();
+    }
+    if (_googleInitialized) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Ignore Google SDK sign-out errors after clearing Supabase session.
+      }
+    }
+  }
+}
+
+/// Provides the active [AuthRepository].
+final Provider<AuthRepository> authRepositoryProvider = Provider<AuthRepository>(
+  (Ref ref) => SupabaseAuthRepository(
+    ref.watch(supabaseClientProvider),
+    ref.watch(supabaseConfigProvider),
+  ),
+);
+
+/// Reactive stream of the signed-in user (or `null` when signed out).
+final StreamProvider<AuthUserSnapshot?> authStateProvider =
+    StreamProvider<AuthUserSnapshot?>(
+  (Ref ref) => ref.watch(authRepositoryProvider).authStateChanges(),
+);
