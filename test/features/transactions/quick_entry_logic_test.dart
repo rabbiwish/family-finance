@@ -1013,6 +1013,104 @@ void main() {
         expect(txRepo.postedRequests.single.amountPaisa, 50000);
       },
     );
+
+    testWidgets(
+      'triggers soft duplicate warning dialog even when transactionFilterProvider is filtered to TxKind.income',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache();
+        final DateTime now = DateTime.now();
+        final DateTime today = DateTime(now.year, now.month, now.day);
+        final String currentYm =
+            '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}';
+
+        final _FakeTransactionsRepository txRepo = _FakeTransactionsRepository(
+          metadata: FamilyLedgerMetadata(
+            accounts: _sampleAccounts(),
+            members: const <FamilyMember>[_headMember, _regularMember],
+            maxLockedMonthEnd: null,
+          ),
+          entries: <JournalEntrySummary>[
+            JournalEntrySummary(
+              id: 'je-recent-exp',
+              entryDate: today,
+              txKind: TxKind.expense,
+              description: 'চা-নাস্তা',
+              amountPaisa: 50000,
+              primaryAccountName: 'বাজার ও খাবার',
+              secondaryAccountName: 'হাতের টাকা - রকিব',
+              attributedMemberId: 'mem-head',
+              attributedMemberName: 'রকিব',
+              createdByMemberId: 'mem-head',
+              createdAt: DateTime.now().toUtc().subtract(
+                    const Duration(minutes: 2),
+                  ),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            cache: cache,
+            activeMember: _headMember,
+            txRepo: txRepo,
+            yearMonth: currentYm,
+            child: Consumer(
+              builder: (BuildContext context, WidgetRef ref, Widget? _) {
+                // Keep TransactionsScreen's filter actively pinned to INCOME.
+                ref.watch(transactionsListProvider);
+                return Scaffold(
+                  body: Column(
+                    children: <Widget>[
+                      ElevatedButton(
+                        onPressed: () => ref
+                            .read(transactionFilterProvider.notifier)
+                            .setTxKind(TxKind.income),
+                        child: const Text('FilterIncome'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => showQuickEntrySheet(context),
+                        child: const Text('Open'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Filter ledger to INCOME so transactionsListProvider excludes the EXPENSE entry.
+        await tester.tap(find.text('FilterIncome'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('quick_chip_500')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('quick_entry_save_button')),
+        );
+        await tester.tap(find.byKey(const Key('quick_entry_save_button')));
+        await tester.pumpAndSettle();
+
+        // Must STILL detect the unfiltered EXPENSE duplicate and show warning dialog.
+        expect(
+          find.text(AppStrings.of(AppLocale.bn).softDuplicateWarningTitle),
+          findsOneWidget,
+        );
+        expect(txRepo.postedRequests, isEmpty);
+
+        await tester.tap(find.byKey(const Key('duplicate_proceed_button')));
+        await tester.pumpAndSettle();
+
+        expect(txRepo.postedRequests, hasLength(1));
+        expect(txRepo.postedRequests.single.txKind, TxKind.expense);
+        expect(txRepo.postedRequests.single.amountPaisa, 50000);
+      },
+    );
   });
 
   group('TransactionsScreen, TransactionDetailSheet & Shell wiring', () {

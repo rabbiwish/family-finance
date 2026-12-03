@@ -89,6 +89,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _attributedMemberId;
 
   bool _initializedDefaults = false;
+  bool _isPreflighting = false;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -549,7 +550,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required FamilyLedgerMetadata metadata,
     required AppStrings strings,
   }) async {
-    if (_isSubmitting) {
+    if (_isPreflighting || _isSubmitting) {
       return;
     }
 
@@ -646,8 +647,21 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       }
     }
 
-    // Soft Warning 2: Duplicate detection within 5 minutes.
-    final List<JournalEntrySummary> recentEntries = _collectRecentEntries();
+    // Soft Warning 2: Duplicate detection against unfiltered entries for target month.
+    setState(() {
+      _isPreflighting = true;
+      _errorMessage = null;
+    });
+    final List<JournalEntrySummary> recentEntries =
+        await _fetchRecentEntriesForDuplicateCheck(
+      familyId: membership.family.id,
+      entryDate: _entryDate,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isPreflighting = false);
+
     final String categoryOrToName = _categoryOrToNameForDuplicate(
       fromAccount: fromAccount,
       toAccount: toAccount,
@@ -727,22 +741,42 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
   }
 
-  List<JournalEntrySummary> _collectRecentEntries() {
+  Future<List<JournalEntrySummary>> _fetchRecentEntriesForDuplicateCheck({
+    required String familyId,
+    required DateTime entryDate,
+  }) async {
     final Map<String, JournalEntrySummary> byId =
         <String, JournalEntrySummary>{};
+    final String targetYearMonth =
+        '${entryDate.year.toString().padLeft(4, '0')}-${entryDate.month.toString().padLeft(2, '0')}';
+
+    try {
+      final List<JournalEntrySummary> unfiltered = await ref
+          .read(transactionsRepositoryProvider)
+          .listTransactions(
+            familyId,
+            TransactionFilter(yearMonth: targetYearMonth),
+          );
+      for (final JournalEntrySummary entry in unfiltered) {
+        byId[entry.id] = entry;
+      }
+    } catch (_) {
+      // Fall back to already-loaded cache/state entries if live lookup fails.
+    }
+
     final List<JournalEntrySummary>? listEntries =
         ref.read(transactionsListProvider).value;
     if (listEntries != null) {
-      for (final JournalEntrySummary e in listEntries) {
-        byId[e.id] = e;
+      for (final JournalEntrySummary entry in listEntries) {
+        byId[entry.id] = entry;
       }
     }
-    final String ym = ref.read(selectedYearMonthProvider);
+    final String dashYm = ref.read(selectedYearMonthProvider);
     final DashboardFetchResult? dash =
-        ref.read(dashboardSummaryProvider(ym)).value;
+        ref.read(dashboardSummaryProvider(dashYm)).value;
     if (dash != null) {
-      for (final JournalEntrySummary e in dash.summary.recentEntries) {
-        byId[e.id] = e;
+      for (final JournalEntrySummary entry in dash.summary.recentEntries) {
+        byId[entry.id] = entry;
       }
     }
     return byId.values.toList();
@@ -818,8 +852,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ref.watch(currentMembershipProvider).value;
     final AsyncValue<FamilyLedgerMetadata> metadataAsync =
         ref.watch(familyLedgerMetadataProvider);
-    // Warm up recent entries for soft duplicate checks without blocking render.
-    ref.watch(transactionsListProvider);
 
     final double viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     final double maxHeight = MediaQuery.sizeOf(context).height * 0.92;
@@ -1037,7 +1069,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         const SizedBox(height: 16),
         FilledButton(
           key: const Key('quick_entry_save_button'),
-          onPressed: _isSubmitting
+          onPressed: (_isPreflighting || _isSubmitting)
               ? null
               : () => _submit(
                     membership: membership,

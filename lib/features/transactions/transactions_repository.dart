@@ -432,6 +432,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
           )
           .eq('journal_entries.family_id', familyId)
           .eq('journal_entries.status', 'POSTED')
+          .order('id', ascending: true)
           .range(offset, offset + pageSize - 1);
 
       for (final dynamic raw in lineRows) {
