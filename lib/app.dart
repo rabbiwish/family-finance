@@ -10,6 +10,7 @@ import 'features/auth/login_screen.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
+import 'features/shell/main_shell_scaffold.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
@@ -93,7 +94,12 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/home',
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderHomeScreen(),
+            const MainShellScaffold(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (BuildContext context, GoRouterState state) =>
+            const _PlaceholderSettingsScreen(),
       ),
     ],
   );
@@ -118,9 +124,9 @@ class FamilyFinanceApp extends ConsumerWidget {
   }
 }
 
-/// Temporary home shell route replaced in Task 7 by `MainShellScaffold`.
-class _PlaceholderHomeScreen extends ConsumerWidget {
-  const _PlaceholderHomeScreen();
+/// Temporary settings route replaced in Task 9 by `SettingsScreen`.
+class _PlaceholderSettingsScreen extends ConsumerWidget {
+  const _PlaceholderSettingsScreen();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,6 +136,7 @@ class _PlaceholderHomeScreen extends ConsumerWidget {
         ref.watch(currentMembershipProvider).value;
 
     return Scaffold(
+      appBar: AppBar(title: Text(strings.settingsTitle)),
       body: Container(
         decoration: AppTheme.canvasBackgroundDecoration,
         child: SafeArea(
