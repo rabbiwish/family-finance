@@ -1,0 +1,739 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import 'transaction_detail_sheet.dart';
+import 'transactions_repository.dart';
+
+/// Date-grouped Transactions ledger screen with segmented type filters,
+/// search, month picker, member filter chips, and detail/edit/void sheet.
+class TransactionsScreen extends ConsumerStatefulWidget {
+  const TransactionsScreen({super.key});
+
+  @override
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(
+      text: ref.read(transactionFilterProvider).searchQuery,
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _formatDateHeader(
+    DateTime date,
+    AppStrings strings,
+    AppLocale locale,
+  ) {
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime yesterday = today.subtract(const Duration(days: 1));
+    final DateTime target = DateTime(date.year, date.month, date.day);
+
+    if (target == today) {
+      return strings.today;
+    }
+    if (target == yesterday) {
+      return strings.yesterday;
+    }
+    final String day =
+        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
+    final String year =
+        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    return '$day ${strings.monthName(date.month)} $year';
+  }
+
+  List<_DateGroup> _groupByDate(List<JournalEntrySummary> entries) {
+    final Map<DateTime, List<JournalEntrySummary>> buckets =
+        <DateTime, List<JournalEntrySummary>>{};
+    final List<DateTime> orderedDays = <DateTime>[];
+
+    for (final JournalEntrySummary entry in entries) {
+      final DateTime day = DateTime(
+        entry.entryDate.year,
+        entry.entryDate.month,
+        entry.entryDate.day,
+      );
+      final List<JournalEntrySummary>? existing = buckets[day];
+      if (existing == null) {
+        buckets[day] = <JournalEntrySummary>[entry];
+        orderedDays.add(day);
+      } else {
+        existing.add(entry);
+      }
+    }
+
+    orderedDays.sort((DateTime a, DateTime b) => b.compareTo(a));
+    return orderedDays
+        .map((DateTime d) => _DateGroup(date: d, entries: buckets[d]!))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final TransactionFilter filter = ref.watch(transactionFilterProvider);
+    final bool hideBalances = ref.watch(privacyHideBalancesProvider);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
+        ref.watch(familyLedgerMetadataProvider);
+    final AsyncValue<List<JournalEntrySummary>> entriesAsync =
+        ref.watch(transactionsListProvider);
+
+    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final List<FamilyMember> members =
+        metadataAsync.value?.members ?? const <FamilyMember>[];
+
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppColors.indigoStart,
+        onRefresh: () => Future.wait<void>(<Future<void>>[
+          ref.refresh(familyLedgerMetadataProvider.future),
+          ref.refresh(transactionsListProvider.future),
+        ]),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _TransactionsHeader(
+                title: strings.navTransactions,
+                monthLabel: strings.formatMonthYear(filter.yearMonth),
+                onPreviousMonth: () =>
+                    ref.read(transactionFilterProvider.notifier).previousMonth(),
+                onNextMonth: () =>
+                    ref.read(transactionFilterProvider.notifier).nextMonth(),
+                isBengali: strings.isBengali,
+              ),
+              const SizedBox(height: 12),
+              _SegmentedTypeFilterBar(
+                selectedKind: filter.txKind,
+                strings: strings,
+                onChanged: (TxKind? kind) =>
+                    ref.read(transactionFilterProvider.notifier).setTxKind(kind),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('tx_search_input'),
+                controller: _searchController,
+                onChanged: (String value) => ref
+                    .read(transactionFilterProvider.notifier)
+                    .setSearchQuery(value),
+                decoration: InputDecoration(
+                  hintText: strings.searchHint,
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  suffixIcon: filter.searchQuery.isNotEmpty
+                      ? IconButton(
+                          key: const Key('tx_search_clear'),
+                          onPressed: () {
+                            _searchController.clear();
+                            ref
+                                .read(transactionFilterProvider.notifier)
+                                .setSearchQuery('');
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        )
+                      : null,
+                ),
+              ),
+              if (members.length > 1) ...<Widget>[
+                const SizedBox(height: 10),
+                _MemberFilterStrip(
+                  members: members,
+                  selectedMemberId: filter.memberId,
+                  strings: strings,
+                  onSelected: (String? id) => ref
+                      .read(transactionFilterProvider.notifier)
+                      .setMemberId(id),
+                ),
+              ],
+              const SizedBox(height: 16),
+              ..._buildBody(
+                context: context,
+                entriesAsync: entriesAsync,
+                strings: strings,
+                locale: locale,
+                currencySymbol: currencySymbol,
+                hideAmount: hideBalances,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildBody({
+    required BuildContext context,
+    required AsyncValue<List<JournalEntrySummary>> entriesAsync,
+    required AppStrings strings,
+    required AppLocale locale,
+    required String currencySymbol,
+    required bool hideAmount,
+  }) {
+    if (entriesAsync.hasValue) {
+      final List<JournalEntrySummary> entries = entriesAsync.value!;
+      if (entries.isEmpty) {
+        return <Widget>[
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: AppTheme.elevatedCardDecoration(radius: 22),
+            child: Column(
+              children: <Widget>[
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: AppColors.indigoStart.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.receipt_long_rounded,
+                    color: AppColors.indigoStart,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  strings.noEntriesYet,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
+          ),
+        ];
+      }
+
+      final List<_DateGroup> groups = _groupByDate(entries);
+      return List<Widget>.generate(groups.length, (int groupIndex) {
+        final _DateGroup group = groups[groupIndex];
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: groupIndex < groups.length - 1 ? 16 : 0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(
+                  _formatDateHeader(group.date, strings, locale),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                child: Column(
+                  children: List<Widget>.generate(
+                    group.entries.length,
+                    (int index) {
+                      final JournalEntrySummary entry = group.entries[index];
+                      return Column(
+                        children: <Widget>[
+                          _TransactionLedgerRow(
+                            entry: entry,
+                            currencySymbol: currencySymbol,
+                            locale: locale,
+                            hideAmount: hideAmount,
+                            onTap: () => showTransactionDetailSheet(
+                              context,
+                              entry: entry,
+                            ),
+                          ),
+                          if (index < group.entries.length - 1)
+                            const Divider(height: 1),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      });
+    }
+
+    if (entriesAsync.hasError) {
+      return <Widget>[
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: AppTheme.elevatedCardDecoration(radius: 22),
+          child: Column(
+            children: <Widget>[
+              const Icon(
+                Icons.cloud_off_rounded,
+                color: AppColors.expenseRed,
+                size: 32,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                strings.genericError,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () => ref.invalidate(transactionsListProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(strings.retry),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+
+    return <Widget>[
+      Container(
+        padding: const EdgeInsets.all(24),
+        decoration: AppTheme.elevatedCardDecoration(radius: 22),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              strings.loading,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+class _DateGroup {
+  const _DateGroup({required this.date, required this.entries});
+
+  final DateTime date;
+  final List<JournalEntrySummary> entries;
+}
+
+class _TransactionsHeader extends StatelessWidget {
+  const _TransactionsHeader({
+    required this.title,
+    required this.monthLabel,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.isBengali,
+  });
+
+  final String title;
+  final String monthLabel;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback onNextMonth;
+  final bool isBengali;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.cardWhite,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.borderSubtle),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              IconButton(
+                key: const Key('tx_prev_month_button'),
+                onPressed: onPreviousMonth,
+                tooltip: isBengali ? 'আগের মাস' : 'Previous month',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  monthLabel,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('tx_next_month_button'),
+                onPressed: onNextMonth,
+                tooltip: isBengali ? 'পরের মাস' : 'Next month',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: const Icon(Icons.chevron_right_rounded, size: 20),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SegmentedTypeFilterBar extends StatelessWidget {
+  const _SegmentedTypeFilterBar({
+    required this.selectedKind,
+    required this.strings,
+    required this.onChanged,
+  });
+
+  final TxKind? selectedKind;
+  final AppStrings strings;
+  final ValueChanged<TxKind?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        children: <Widget>[
+          _TypeFilterPill(
+            key: const Key('tx_filter_all'),
+            label: strings.filterAll,
+            selected: selectedKind == null,
+            onTap: () => onChanged(null),
+          ),
+          _TypeFilterPill(
+            key: const Key('tx_filter_income'),
+            label: strings.filterIncome,
+            selected: selectedKind == TxKind.income,
+            onTap: () => onChanged(TxKind.income),
+          ),
+          _TypeFilterPill(
+            key: const Key('tx_filter_expense'),
+            label: strings.filterExpense,
+            selected: selectedKind == TxKind.expense,
+            onTap: () => onChanged(TxKind.expense),
+          ),
+          _TypeFilterPill(
+            key: const Key('tx_filter_transfer'),
+            label: strings.filterTransfer,
+            selected: selectedKind == TxKind.transfer,
+            onTap: () => onChanged(TxKind.transfer),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeFilterPill extends StatelessWidget {
+  const _TypeFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.indigoStart : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MemberFilterStrip extends StatelessWidget {
+  const _MemberFilterStrip({
+    required this.members,
+    required this.selectedMemberId,
+    required this.strings,
+    required this.onSelected,
+  });
+
+  final List<FamilyMember> members;
+  final String? selectedMemberId;
+  final AppStrings strings;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          _MemberFilterChip(
+            label: strings.isBengali ? 'সব সদস্য' : 'All Members',
+            selected: selectedMemberId == null,
+            onTap: () => onSelected(null),
+          ),
+          const SizedBox(width: 8),
+          ...members.map((FamilyMember member) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _MemberFilterChip(
+                label: member.isActive
+                    ? member.displayName
+                    : '${member.displayName} ${strings.formerMemberTag}',
+                selected: selectedMemberId == member.id,
+                onTap: () => onSelected(member.id),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberFilterChip extends StatelessWidget {
+  const _MemberFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TransactionLedgerRow extends StatelessWidget {
+  const _TransactionLedgerRow({
+    required this.entry,
+    required this.currencySymbol,
+    required this.locale,
+    required this.hideAmount,
+    required this.onTap,
+  });
+
+  final JournalEntrySummary entry;
+  final String currencySymbol;
+  final AppLocale locale;
+  final bool hideAmount;
+  final VoidCallback onTap;
+
+  String _title() {
+    if ((entry.txKind == TxKind.transfer ||
+            entry.txKind == TxKind.loanBorrow ||
+            entry.txKind == TxKind.loanRepayment) &&
+        entry.primaryAccountName.isNotEmpty &&
+        entry.secondaryAccountName.isNotEmpty) {
+      return '${entry.primaryAccountName} → ${entry.secondaryAccountName}';
+    }
+    if (entry.primaryAccountName.isNotEmpty) {
+      return entry.primaryAccountName;
+    }
+    return entry.description;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = txKindVisualStyle(entry.txKind);
+    final amountDisplay = formatTransactionAmount(
+      entry,
+      symbol: currencySymbol,
+      locale: locale,
+      hideAmount: hideAmount,
+    );
+    final String desc = entry.description.trim();
+    final String accountHint = (entry.txKind == TxKind.expense ||
+                entry.txKind == TxKind.income) &&
+            entry.secondaryAccountName.isNotEmpty
+        ? entry.secondaryAccountName
+        : '';
+    final String detailText = <String>[
+      if (accountHint.isNotEmpty) accountHint,
+      if (desc.isNotEmpty) desc,
+    ].join(' · ');
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: style.bg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(style.icon, color: style.fg, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _title(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: <Widget>[
+                      if (entry.attributedMemberName.trim().isNotEmpty) ...<Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.indigoStart.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            entry.attributedMemberName.trim(),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.indigoStart,
+                            ),
+                          ),
+                        ),
+                        if (detailText.isNotEmpty) const SizedBox(width: 6),
+                      ],
+                      if (detailText.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            detailText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              amountDisplay.text,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: amountDisplay.color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

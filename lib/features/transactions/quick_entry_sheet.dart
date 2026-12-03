@@ -1,0 +1,1672 @@
+import 'dart:ui';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import 'transactions_repository.dart';
+
+/// Presents [child] inside a dimmed, Gaussian-blurred (`sigma=6`) bottom sheet.
+Future<T?> showBlurredModalSheet<T>(
+  BuildContext context, {
+  required Widget child,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: AppColors.navyHeader.withValues(alpha: 0.28),
+    builder: (BuildContext sheetContext) {
+      return Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(sheetContext).pop(),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: child,
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Opens the blurred rounded Quick Entry modal sheet for creating or replacing
+/// a ledger entry. Returns `true` if a transaction was posted/replaced.
+Future<bool?> showQuickEntrySheet(
+  BuildContext context, {
+  JournalEntrySummary? editingEntry,
+}) {
+  return showBlurredModalSheet<bool>(
+    context,
+    child: QuickEntrySheet(editingEntry: editingEntry),
+  );
+}
+
+/// Modal bottom sheet for fast daily transactions (Expense, Income, Transfer)
+/// and Head-only Loan Borrow / Repayment entries.
+class QuickEntrySheet extends ConsumerStatefulWidget {
+  const QuickEntrySheet({super.key, this.editingEntry});
+
+  final JournalEntrySummary? editingEntry;
+
+  @override
+  ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
+}
+
+class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
+  static const Uuid _uuid = Uuid();
+  static const List<int> _quickChipTakas = <int>[100, 500, 1000, 5000];
+
+  late final String _clientTxId;
+  late final TextEditingController _amountController;
+  late final TextEditingController _interestController;
+  late final TextEditingController _noteController;
+
+  late TxKind _txKind;
+  late DateTime _entryDate;
+
+  String? _fromAccountId;
+  String? _toAccountId;
+  String? _interestExpenseAccountId;
+  String? _attributedMemberId;
+
+  bool _initializedDefaults = false;
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _clientTxId = _uuid.v4();
+
+    final JournalEntrySummary? editing = widget.editingEntry;
+    _txKind = _initialTxKind(editing);
+    _entryDate = editing?.entryDate ?? DateTime.now();
+    _attributedMemberId = editing?.attributedMemberId;
+
+    _amountController = TextEditingController(
+      text: editing != null ? _formatEditableAmount(editing.amountPaisa) : '',
+    );
+    _interestController = TextEditingController();
+    _noteController = TextEditingController(text: editing?.description ?? '');
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _interestController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  TxKind _initialTxKind(JournalEntrySummary? editing) {
+    if (editing == null) {
+      return TxKind.expense;
+    }
+    switch (editing.txKind) {
+      case TxKind.expense:
+      case TxKind.income:
+      case TxKind.transfer:
+      case TxKind.loanBorrow:
+      case TxKind.loanRepayment:
+        return editing.txKind;
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return TxKind.expense;
+    }
+  }
+
+  String _formatEditableAmount(int paisa) {
+    final int whole = paisa ~/ 100;
+    final int rem = paisa % 100;
+    if (rem == 0) {
+      return whole.toString();
+    }
+    return '$whole.${rem.toString().padLeft(2, '0')}';
+  }
+
+  void _syncDefaultsIfNeeded(
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    if (!_initializedDefaults) {
+      _initializedDefaults = true;
+      _attributedMemberId ??= me.id;
+      _applySelectionDefaults(
+        metadata: metadata,
+        me: me,
+        editing: widget.editingEntry,
+      );
+      return;
+    }
+
+    _ensureSelectionsValid(metadata: metadata, me: me);
+  }
+
+  void _applySelectionDefaults({
+    required FamilyLedgerMetadata metadata,
+    required FamilyMember me,
+    JournalEntrySummary? editing,
+  }) {
+    final List<FamilyAccount> all = metadata.accounts;
+    final List<FamilyAccount> allowedSources =
+        filterAllowedSourceAccounts(all, me);
+    final List<FamilyAccount> expenseCats = _activeCategories(
+      all,
+      AccountType.expense,
+    );
+    final List<FamilyAccount> incomeCats = _activeCategories(
+      all,
+      AccountType.income,
+    );
+    final List<FamilyAccount> liquidSources =
+        allowedSources.where((FamilyAccount a) => a.isLiquid).toList();
+    final List<FamilyAccount> loanAccounts = allowedSources
+        .where(
+          (FamilyAccount a) =>
+              a.accountType == AccountType.liability &&
+              a.subtype == AccountSubtype.loan,
+        )
+        .toList();
+
+    _interestExpenseAccountId ??= _pickInterestCategory(expenseCats)?.id;
+
+    switch (_txKind) {
+      case TxKind.expense:
+        final List<FamilyAccount> expenseSources = allowedSources
+            .where(
+              (FamilyAccount a) =>
+                  a.isLiquid ||
+                  (a.accountType == AccountType.liability &&
+                      a.subtype == AccountSubtype.creditCard),
+            )
+            .toList();
+        _fromAccountId = _findByName(
+              expenseSources,
+              editing?.secondaryAccountName,
+            )?.id ??
+            _pickDefaultLiquidAccount(expenseSources, me)?.id;
+        _toAccountId = _findByName(
+              expenseCats,
+              editing?.primaryAccountName,
+            )?.id ??
+            expenseCats.firstOrNull?.id;
+
+      case TxKind.income:
+        _fromAccountId = _findByName(
+              incomeCats,
+              editing?.primaryAccountName,
+            )?.id ??
+            incomeCats.firstOrNull?.id;
+        _toAccountId = _findByName(
+              liquidSources,
+              editing?.secondaryAccountName,
+            )?.id ??
+            _pickDefaultLiquidAccount(liquidSources, me)?.id;
+
+      case TxKind.transfer:
+        final List<FamilyAccount> transferSources = allowedSources
+            .where((FamilyAccount a) => a.accountType == AccountType.asset)
+            .toList();
+        _fromAccountId = _findByName(
+              transferSources,
+              editing?.primaryAccountName,
+            )?.id ??
+            _pickDefaultLiquidAccount(transferSources, me)?.id;
+        final List<FamilyAccount> dests = _transferDestinations(
+          all: all,
+          me: me,
+          fromAccountId: _fromAccountId,
+        );
+        _toAccountId = _findByName(
+              dests,
+              editing?.secondaryAccountName,
+            )?.id ??
+            dests.firstOrNull?.id;
+
+      case TxKind.loanBorrow:
+        _fromAccountId = _findByName(
+              loanAccounts,
+              editing?.primaryAccountName,
+            )?.id ??
+            loanAccounts.firstOrNull?.id;
+        _toAccountId = _findByName(
+              liquidSources,
+              editing?.secondaryAccountName,
+            )?.id ??
+            _pickDefaultLiquidAccount(liquidSources, me)?.id;
+
+      case TxKind.loanRepayment:
+        _fromAccountId = _findByName(
+              liquidSources,
+              editing?.secondaryAccountName,
+            )?.id ??
+            _pickDefaultLiquidAccount(liquidSources, me)?.id;
+        _toAccountId = _findByName(
+              loanAccounts,
+              editing?.primaryAccountName,
+            )?.id ??
+            loanAccounts.firstOrNull?.id;
+        _interestExpenseAccountId ??= _pickInterestCategory(expenseCats)?.id;
+
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        break;
+    }
+  }
+
+  void _ensureSelectionsValid({
+    required FamilyLedgerMetadata metadata,
+    required FamilyMember me,
+  }) {
+    final List<FamilyAccount> fromList = _fromCandidates(metadata.accounts, me);
+    if (!fromList.any((FamilyAccount a) => a.id == _fromAccountId)) {
+      _fromAccountId = (_txKind == TxKind.income)
+          ? fromList.firstOrNull?.id
+          : (_pickDefaultLiquidAccount(fromList, me)?.id ??
+              fromList.firstOrNull?.id);
+    }
+
+    final List<FamilyAccount> toList = _toCandidates(
+      metadata.accounts,
+      me,
+      fromAccountId: _fromAccountId,
+    );
+    if (!toList.any((FamilyAccount a) => a.id == _toAccountId)) {
+      _toAccountId = (_txKind == TxKind.income || _txKind == TxKind.loanBorrow)
+          ? (_pickDefaultLiquidAccount(toList, me)?.id ?? toList.firstOrNull?.id)
+          : toList.firstOrNull?.id;
+    }
+
+    final List<FamilyAccount> expenseCats =
+        _activeCategories(metadata.accounts, AccountType.expense);
+    if (!expenseCats.any((FamilyAccount a) => a.id == _interestExpenseAccountId)) {
+      _interestExpenseAccountId = _pickInterestCategory(expenseCats)?.id;
+    }
+  }
+
+  List<FamilyAccount> _activeCategories(
+    List<FamilyAccount> all,
+    AccountType type,
+  ) {
+    return all
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived &&
+              !a.isSystem &&
+              a.accountType == type &&
+              a.subtype == AccountSubtype.category,
+        )
+        .toList();
+  }
+
+  FamilyAccount? _pickInterestCategory(List<FamilyAccount> expenseCats) {
+    for (final FamilyAccount cat in expenseCats) {
+      final String lower = cat.name.toLowerCase();
+      if (cat.name.contains('সুদ') || lower.contains('interest')) {
+        return cat;
+      }
+    }
+    return expenseCats.firstOrNull;
+  }
+
+  FamilyAccount? _pickDefaultLiquidAccount(
+    List<FamilyAccount> candidates,
+    FamilyMember me,
+  ) {
+    for (final FamilyAccount a in candidates) {
+      if (a.subtype == AccountSubtype.cash && a.ownerMemberId == me.id) {
+        return a;
+      }
+    }
+    for (final FamilyAccount a in candidates) {
+      if (a.ownerMemberId == me.id && a.isLiquid) {
+        return a;
+      }
+    }
+    for (final FamilyAccount a in candidates) {
+      if (a.subtype == AccountSubtype.cash) {
+        return a;
+      }
+    }
+    return candidates.firstOrNull;
+  }
+
+  FamilyAccount? _findByName(List<FamilyAccount> accounts, String? name) {
+    if (name == null || name.trim().isEmpty) {
+      return null;
+    }
+    final String target = name.trim();
+    for (final FamilyAccount a in accounts) {
+      if (a.name.trim() == target) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  List<FamilyAccount> _transferDestinations({
+    required List<FamilyAccount> all,
+    required FamilyMember me,
+    required String? fromAccountId,
+  }) {
+    final List<FamilyAccount> base = filterAllowedTransferDestinations(
+      all,
+      me,
+      excludeAccountId: fromAccountId,
+    );
+    final FamilyAccount? fromAccount = all
+        .where((FamilyAccount a) => a.id == fromAccountId)
+        .firstOrNull;
+    if (fromAccount != null && !fromAccount.isLiquid) {
+      return base.where((FamilyAccount a) => a.isLiquid).toList();
+    }
+    return base;
+  }
+
+  List<FamilyAccount> _fromCandidates(
+    List<FamilyAccount> all,
+    FamilyMember me,
+  ) {
+    final List<FamilyAccount> allowed = filterAllowedSourceAccounts(all, me);
+    switch (_txKind) {
+      case TxKind.expense:
+        return allowed
+            .where(
+              (FamilyAccount a) =>
+                  a.isLiquid ||
+                  (a.accountType == AccountType.liability &&
+                      a.subtype == AccountSubtype.creditCard),
+            )
+            .toList();
+      case TxKind.income:
+        return _activeCategories(all, AccountType.income);
+      case TxKind.transfer:
+        return allowed
+            .where((FamilyAccount a) => a.accountType == AccountType.asset)
+            .toList();
+      case TxKind.loanBorrow:
+        return allowed
+            .where(
+              (FamilyAccount a) =>
+                  a.accountType == AccountType.liability &&
+                  a.subtype == AccountSubtype.loan,
+            )
+            .toList();
+      case TxKind.loanRepayment:
+        return allowed.where((FamilyAccount a) => a.isLiquid).toList();
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return const <FamilyAccount>[];
+    }
+  }
+
+  List<FamilyAccount> _toCandidates(
+    List<FamilyAccount> all,
+    FamilyMember me, {
+    required String? fromAccountId,
+  }) {
+    final List<FamilyAccount> allowed = filterAllowedSourceAccounts(all, me);
+    switch (_txKind) {
+      case TxKind.expense:
+        return _activeCategories(all, AccountType.expense);
+      case TxKind.income:
+      case TxKind.loanBorrow:
+        return allowed.where((FamilyAccount a) => a.isLiquid).toList();
+      case TxKind.transfer:
+        return _transferDestinations(
+          all: all,
+          me: me,
+          fromAccountId: fromAccountId,
+        );
+      case TxKind.loanRepayment:
+        return allowed
+            .where(
+              (FamilyAccount a) =>
+                  a.accountType == AccountType.liability &&
+                  a.subtype == AccountSubtype.loan,
+            )
+            .toList();
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return const <FamilyAccount>[];
+    }
+  }
+
+  void _selectTxKind(
+    TxKind nextKind,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    if (_txKind == nextKind) {
+      return;
+    }
+    setState(() {
+      _txKind = nextKind;
+      _errorMessage = null;
+      _fromAccountId = null;
+      _toAccountId = null;
+      _applySelectionDefaults(metadata: metadata, me: me);
+    });
+  }
+
+  void _applyQuickAmount(int taka, AppLocale locale) {
+    setState(() {
+      _amountController.text =
+          PaisaFormatter.toLocalizedDigits(taka.toString(), locale);
+      _errorMessage = null;
+    });
+  }
+
+  Future<void> _pickDate(
+    AppStrings strings,
+    DateTime? maxLockedMonthEnd,
+  ) async {
+    final DateTime now = DateTime.now();
+    final DateTime firstDate = maxLockedMonthEnd != null
+        ? DateTime(
+            maxLockedMonthEnd.year,
+            maxLockedMonthEnd.month,
+            maxLockedMonthEnd.day + 1,
+          )
+        : DateTime(2020, 1, 1);
+    final DateTime effectiveFirst =
+        firstDate.isAfter(now) ? now : firstDate;
+    final DateTime initial = _entryDate.isBefore(effectiveFirst)
+        ? effectiveFirst
+        : _entryDate;
+
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: effectiveFirst,
+      lastDate: DateTime(now.year + 2, 12, 31),
+      helpText: strings.dateLabel,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _entryDate = picked;
+        _errorMessage = null;
+      });
+    }
+  }
+
+  Future<bool> _showWarningDialog({
+    required String title,
+    required String body,
+    required AppStrings strings,
+    required Key cancelKey,
+    required Key proceedKey,
+  }) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Text(title),
+          content: Text(body),
+          actions: <Widget>[
+            TextButton(
+              key: cancelKey,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: proceedKey,
+              style: FilledButton.styleFrom(minimumSize: const Size(96, 42)),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.confirm),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _submit({
+    required ActiveFamilyContext membership,
+    required FamilyLedgerMetadata metadata,
+    required AppStrings strings,
+  }) async {
+    if (_isSubmitting) {
+      return;
+    }
+
+    final int? amountPaisa = PaisaFormatter.parseToPaisa(_amountController.text);
+    if (amountPaisa == null || amountPaisa <= 0) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'অনুগ্রহ করে সঠিক পরিমাণ লিখুন'
+            : 'Please enter a valid positive amount';
+      });
+      return;
+    }
+
+    int interestPaisa = 0;
+    if (_txKind == TxKind.loanRepayment &&
+        _interestController.text.trim().isNotEmpty) {
+      final int? parsedInterest =
+          PaisaFormatter.parseToPaisa(_interestController.text);
+      if (parsedInterest == null || parsedInterest < 0) {
+        setState(() {
+          _errorMessage = strings.isBengali
+              ? 'সুদের পরিমাণ সঠিক নয়'
+              : 'Please enter a valid interest amount';
+        });
+        return;
+      }
+      interestPaisa = parsedInterest;
+    }
+
+    final FamilyAccount? fromAccount = metadata.accounts
+        .where((FamilyAccount a) => a.id == _fromAccountId)
+        .firstOrNull;
+    final FamilyAccount? toAccount = metadata.accounts
+        .where((FamilyAccount a) => a.id == _toAccountId)
+        .firstOrNull;
+
+    if (fromAccount == null ||
+        toAccount == null ||
+        fromAccount.id == toAccount.id) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'অনুগ্রহ করে সঠিক অ্যাকাউন্ট ও ক্যাটাগরি নির্বাচন করুন'
+            : 'Please select valid source and destination accounts';
+      });
+      return;
+    }
+
+    if (_txKind == TxKind.loanRepayment &&
+        interestPaisa > 0 &&
+        _interestExpenseAccountId == null) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'সুদের খরচের ক্যাটাগরি নির্বাচন করুন'
+            : 'Please select an interest expense category';
+      });
+      return;
+    }
+
+    if (metadata.maxLockedMonthEnd != null) {
+      final DateTime entryDay =
+          DateTime(_entryDate.year, _entryDate.month, _entryDate.day);
+      final DateTime lockDay = DateTime(
+        metadata.maxLockedMonthEnd!.year,
+        metadata.maxLockedMonthEnd!.month,
+        metadata.maxLockedMonthEnd!.day,
+      );
+      if (!entryDay.isAfter(lockDay)) {
+        setState(() {
+          _errorMessage = strings.isBengali
+              ? 'নির্বাচিত তারিখটি লক করা মাসের মধ্যে পড়েছে'
+              : 'The selected date falls inside a locked month';
+        });
+        return;
+      }
+    }
+
+    // Soft Warning 1: Negative balance check for asset outflows.
+    final bool checksNegative = _txKind == TxKind.expense ||
+        _txKind == TxKind.transfer ||
+        _txKind == TxKind.loanRepayment;
+    final int totalOutflowPaisa = amountPaisa +
+        (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
+    if (checksNegative &&
+        willCauseNegativeBalance(fromAccount, totalOutflowPaisa)) {
+      final bool proceed = await _showWarningDialog(
+        title: strings.negativeBalanceWarningTitle,
+        body: strings.negativeBalanceWarningBody,
+        strings: strings,
+        cancelKey: const Key('warning_cancel_button'),
+        proceedKey: const Key('warning_proceed_button'),
+      );
+      if (!proceed || !mounted) {
+        return;
+      }
+    }
+
+    // Soft Warning 2: Duplicate detection within 5 minutes.
+    final List<JournalEntrySummary> recentEntries = _collectRecentEntries();
+    final String categoryOrToName = _categoryOrToNameForDuplicate(
+      fromAccount: fromAccount,
+      toAccount: toAccount,
+    );
+    if (detectSoftDuplicate(
+      recentEntries,
+      amountPaisa: amountPaisa,
+      categoryOrToName: categoryOrToName,
+      entryDate: _entryDate,
+      memberId: membership.member.id,
+      excludeEntryId: widget.editingEntry?.id,
+    )) {
+      final bool proceed = await _showWarningDialog(
+        title: strings.softDuplicateWarningTitle,
+        body: strings.softDuplicateWarningBody,
+        strings: strings,
+        cancelKey: const Key('duplicate_cancel_button'),
+        proceedKey: const Key('duplicate_proceed_button'),
+      );
+      if (!proceed || !mounted) {
+        return;
+      }
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    final PostTransactionRequest request = PostTransactionRequest(
+      familyId: membership.family.id,
+      clientTxId: _clientTxId,
+      entryDate: _entryDate,
+      txKind: _txKind,
+      amountPaisa: amountPaisa,
+      fromAccountId: fromAccount.id,
+      toAccountId: toAccount.id,
+      description: _noteController.text.trim(),
+      interestPaisa: _txKind == TxKind.loanRepayment ? interestPaisa : 0,
+      interestExpenseAccountId:
+          (_txKind == TxKind.loanRepayment && interestPaisa > 0)
+              ? _interestExpenseAccountId
+              : null,
+      attributedMemberId: membership.member.isHead
+          ? (_attributedMemberId ?? membership.member.id)
+          : membership.member.id,
+    );
+
+    try {
+      final TransactionsRepository repository =
+          ref.read(transactionsRepositoryProvider);
+      if (widget.editingEntry != null) {
+        await repository.voidOrReplaceTransaction(
+          entryId: widget.editingEntry!.id,
+          newClientTxId: _clientTxId,
+          replacement: request,
+        );
+      } else {
+        await repository.postTransaction(request);
+      }
+
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(transactionsListProvider);
+      ref.invalidate(familyLedgerMetadataProvider);
+
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = _mapError(error, strings);
+      });
+    }
+  }
+
+  List<JournalEntrySummary> _collectRecentEntries() {
+    final Map<String, JournalEntrySummary> byId =
+        <String, JournalEntrySummary>{};
+    final List<JournalEntrySummary>? listEntries =
+        ref.read(transactionsListProvider).value;
+    if (listEntries != null) {
+      for (final JournalEntrySummary e in listEntries) {
+        byId[e.id] = e;
+      }
+    }
+    final String ym = ref.read(selectedYearMonthProvider);
+    final DashboardFetchResult? dash =
+        ref.read(dashboardSummaryProvider(ym)).value;
+    if (dash != null) {
+      for (final JournalEntrySummary e in dash.summary.recentEntries) {
+        byId[e.id] = e;
+      }
+    }
+    return byId.values.toList();
+  }
+
+  String _categoryOrToNameForDuplicate({
+    required FamilyAccount fromAccount,
+    required FamilyAccount toAccount,
+  }) {
+    switch (_txKind) {
+      case TxKind.expense:
+      case TxKind.transfer:
+      case TxKind.loanRepayment:
+        return toAccount.name;
+      case TxKind.income:
+      case TxKind.loanBorrow:
+        return fromAccount.name;
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return toAccount.name;
+    }
+  }
+
+  String _mapError(Object error, AppStrings strings) {
+    final String msg = error is PostgrestException
+        ? error.message
+        : error.toString();
+    if (msg.contains('MONTH_LOCKED')) {
+      return strings.isBengali
+          ? 'এই মাসের হিসাব লক করা আছে, পরিবর্তন করা যাবে না'
+          : 'This month is locked and cannot be modified';
+    }
+    if (msg.contains('EDIT_WINDOW_EXPIRED')) {
+      return strings.isBengali
+          ? '২৪ ঘণ্টার এডিট সময়সীমা শেষ হয়ে গেছে'
+          : 'The 24-hour member edit window has expired';
+    }
+    if (msg.contains('FORBIDDEN_')) {
+      return strings.isBengali
+          ? 'এই অ্যাকাউন্ট বা এন্ট্রিতে আপনার অনুমতি নেই'
+          : 'You do not have permission for this account or entry';
+    }
+    if (msg.contains('ACCOUNT_ARCHIVED')) {
+      return strings.isBengali
+          ? 'নির্বাচিত অ্যাকাউন্টটি আর্কাইভ করা হয়েছে'
+          : 'Selected account is archived';
+    }
+    return strings.genericError;
+  }
+
+  String _formatDatePill(DateTime date, AppStrings strings, AppLocale locale) {
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime target = DateTime(date.year, date.month, date.day);
+    if (target == today) {
+      return strings.today;
+    }
+    if (target == today.subtract(const Duration(days: 1))) {
+      return strings.yesterday;
+    }
+    final String day =
+        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
+    final String year =
+        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    return '$day ${strings.monthName(date.month)} $year';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
+        ref.watch(familyLedgerMetadataProvider);
+    // Warm up recent entries for soft duplicate checks without blocking render.
+    ref.watch(transactionsListProvider);
+
+    final double viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.92;
+
+    return Material(
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.cardWhite,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.only(bottom: viewInsetsBottom),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+              child: _buildSheetBody(
+                context: context,
+                strings: strings,
+                locale: locale,
+                membership: membership,
+                metadataAsync: metadataAsync,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetBody({
+    required BuildContext context,
+    required AppStrings strings,
+    required AppLocale locale,
+    required ActiveFamilyContext? membership,
+    required AsyncValue<FamilyLedgerMetadata> metadataAsync,
+  }) {
+    if (membership == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: Text(strings.genericError)),
+      );
+    }
+
+    if (metadataAsync.isLoading && !metadataAsync.hasValue) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _SheetDragHandle(),
+          const SizedBox(height: 24),
+          const CircularProgressIndicator(),
+          const SizedBox(height: 12),
+          Text(strings.loading),
+          const SizedBox(height: 24),
+        ],
+      );
+    }
+
+    if (metadataAsync.hasError && !metadataAsync.hasValue) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _SheetDragHandle(),
+          const SizedBox(height: 20),
+          Text(strings.genericError, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => ref.invalidate(familyLedgerMetadataProvider),
+            child: Text(strings.retry),
+          ),
+        ],
+      );
+    }
+
+    final FamilyLedgerMetadata metadata = metadataAsync.value!;
+    final FamilyMember me = membership.member;
+    final String symbol = membership.family.currencySymbol;
+
+    _syncDefaultsIfNeeded(metadata, me);
+
+    final List<FamilyAccount> fromList = _fromCandidates(metadata.accounts, me);
+    final List<FamilyAccount> toList = _toCandidates(
+      metadata.accounts,
+      me,
+      fromAccountId: _fromAccountId,
+    );
+    final List<FamilyAccount> expenseCats =
+        _activeCategories(metadata.accounts, AccountType.expense);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const _SheetDragHandle(),
+        const SizedBox(height: 8),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                widget.editingEntry == null
+                    ? strings.quickAddLabel
+                    : (strings.isBengali ? 'এন্ট্রি এডিট করুন' : 'Edit Entry'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close_rounded),
+              tooltip: strings.cancel,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _buildPrimaryKindSwitch(strings, metadata, me),
+        if (me.isHead) ...<Widget>[
+          const SizedBox(height: 8),
+          _buildHeadLoanSwitch(strings, metadata, me),
+        ],
+        const SizedBox(height: 16),
+        _buildAmountHeroInput(strings, locale, symbol),
+        const SizedBox(height: 10),
+        _buildQuickAmountChips(locale, symbol),
+        if (_txKind == TxKind.loanRepayment) ...<Widget>[
+          const SizedBox(height: 14),
+          _buildLoanInterestSection(
+            strings: strings,
+            symbol: symbol,
+            expenseCats: expenseCats,
+          ),
+        ],
+        const SizedBox(height: 16),
+        ..._buildAccountSelectors(
+          strings: strings,
+          locale: locale,
+          symbol: symbol,
+          fromList: fromList,
+          toList: toList,
+        ),
+        if (me.isHead) ...<Widget>[
+          const SizedBox(height: 14),
+          _buildAttributionSelector(strings, metadata.members),
+        ],
+        const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                key: const Key('quick_entry_note_input'),
+                controller: _noteController,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  hintText: strings.noteLabel,
+                  prefixIcon: const Icon(Icons.notes_rounded, size: 18),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            InkWell(
+              key: const Key('quick_entry_date_button'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _pickDate(strings, metadata.maxLockedMonthEnd),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 15,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasTop,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: 16,
+                      color: AppColors.indigoStart,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _formatDatePill(_entryDate, strings, locale),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_errorMessage != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.expenseSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              _errorMessage!,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.expenseRed,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('quick_entry_save_button'),
+          onPressed: _isSubmitting
+              ? null
+              : () => _submit(
+                    membership: membership,
+                    metadata: metadata,
+                    strings: strings,
+                  ),
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(strings.save),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPrimaryKindSwitch(
+    AppStrings strings,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.canvasTop,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        children: <Widget>[
+          _KindPill(
+            key: const Key('tx_kind_expense'),
+            label: strings.filterExpense,
+            selected: _txKind == TxKind.expense,
+            activeColor: AppColors.expenseRed,
+            onTap: () => _selectTxKind(TxKind.expense, metadata, me),
+          ),
+          _KindPill(
+            key: const Key('tx_kind_income'),
+            label: strings.filterIncome,
+            selected: _txKind == TxKind.income,
+            activeColor: AppColors.incomeGreen,
+            onTap: () => _selectTxKind(TxKind.income, metadata, me),
+          ),
+          _KindPill(
+            key: const Key('tx_kind_transfer'),
+            label: strings.filterTransfer,
+            selected: _txKind == TxKind.transfer,
+            activeColor: AppColors.indigoStart,
+            onTap: () => _selectTxKind(TxKind.transfer, metadata, me),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeadLoanSwitch(
+    AppStrings strings,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        _SubtlePill(
+          key: const Key('tx_kind_loan_borrow'),
+          label: strings.loanBorrow,
+          selected: _txKind == TxKind.loanBorrow,
+          onTap: () => _selectTxKind(TxKind.loanBorrow, metadata, me),
+        ),
+        const SizedBox(width: 8),
+        _SubtlePill(
+          key: const Key('tx_kind_loan_repayment'),
+          label: strings.loanRepay,
+          selected: _txKind == TxKind.loanRepayment,
+          onTap: () => _selectTxKind(TxKind.loanRepayment, metadata, me),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAmountHeroInput(
+    AppStrings strings,
+    AppLocale locale,
+    String symbol,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.canvasTop,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        children: <Widget>[
+          Text(
+            _txKind == TxKind.loanRepayment
+                ? strings.principalAmountLabel
+                : strings.amountLabel,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Text(
+                symbol,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.indigoStart,
+                ),
+              ),
+              const SizedBox(width: 6),
+              IntrinsicWidth(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 90, maxWidth: 220),
+                  child: TextField(
+                    key: const Key('quick_entry_amount_input'),
+                    controller: _amountController,
+                    textAlign: TextAlign.center,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: PaisaFormatter.toLocalizedDigits('0', locale),
+                      hintStyle: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickAmountChips(AppLocale locale, String symbol) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: _quickChipTakas.map((int taka) {
+        final String label = PaisaFormatter.format(
+          taka * 100,
+          symbol: symbol,
+          locale: locale,
+        );
+        return ActionChip(
+          key: Key('quick_chip_$taka'),
+          label: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.indigoStart,
+            ),
+          ),
+          backgroundColor: AppColors.indigoStart.withValues(alpha: 0.08),
+          side: BorderSide(
+            color: AppColors.indigoStart.withValues(alpha: 0.22),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          onPressed: () => _applyQuickAmount(taka, locale),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildLoanInterestSection({
+    required AppStrings strings,
+    required String symbol,
+    required List<FamilyAccount> expenseCats,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        TextField(
+          key: const Key('quick_entry_interest_input'),
+          controller: _interestController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: strings.interestAmountLabel,
+            prefixText: '$symbol ',
+          ),
+        ),
+        if (expenseCats.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Text(
+            strings.isBengali
+                ? 'সুদের ক্যাটাগরি (ঐচ্ছিক)'
+                : 'Interest Category (Optional)',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: expenseCats.map((FamilyAccount cat) {
+              final bool selected = cat.id == _interestExpenseAccountId;
+              return _ChoicePill(
+                label: cat.name,
+                selected: selected,
+                onTap: () => setState(() {
+                  _interestExpenseAccountId = cat.id;
+                }),
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _buildAccountSelectors({
+    required AppStrings strings,
+    required AppLocale locale,
+    required String symbol,
+    required List<FamilyAccount> fromList,
+    required List<FamilyAccount> toList,
+  }) {
+    switch (_txKind) {
+      case TxKind.expense:
+        return <Widget>[
+          _AccountSelectorBlock(
+            title: strings.fromAccountLabel,
+            accounts: fromList,
+            selectedId: _fromAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _fromAccountId = id),
+          ),
+          const SizedBox(height: 14),
+          _AccountSelectorBlock(
+            title: strings.categoryLabel,
+            accounts: toList,
+            selectedId: _toAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: false,
+            onSelect: (String id) => setState(() => _toAccountId = id),
+          ),
+        ];
+
+      case TxKind.income:
+        return <Widget>[
+          _AccountSelectorBlock(
+            title: strings.categoryLabel,
+            accounts: fromList,
+            selectedId: _fromAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: false,
+            onSelect: (String id) => setState(() => _fromAccountId = id),
+          ),
+          const SizedBox(height: 14),
+          _AccountSelectorBlock(
+            title: strings.toAccountLabel,
+            accounts: toList,
+            selectedId: _toAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _toAccountId = id),
+          ),
+        ];
+
+      case TxKind.transfer:
+        return <Widget>[
+          _AccountSelectorBlock(
+            title: strings.fromAccountLabel,
+            accounts: fromList,
+            selectedId: _fromAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) {
+              setState(() {
+                _fromAccountId = id;
+                if (_toAccountId == id) {
+                  _toAccountId = null;
+                }
+              });
+            },
+          ),
+          const SizedBox(height: 14),
+          _AccountSelectorBlock(
+            title: strings.toAccountLabel,
+            accounts: toList,
+            selectedId: _toAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _toAccountId = id),
+          ),
+        ];
+
+      case TxKind.loanBorrow:
+        return <Widget>[
+          _AccountSelectorBlock(
+            title: strings.isBengali ? 'ঋণ অ্যাকাউন্ট' : 'Loan Account',
+            accounts: fromList,
+            selectedId: _fromAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _fromAccountId = id),
+          ),
+          const SizedBox(height: 14),
+          _AccountSelectorBlock(
+            title: strings.toAccountLabel,
+            accounts: toList,
+            selectedId: _toAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _toAccountId = id),
+          ),
+        ];
+
+      case TxKind.loanRepayment:
+        return <Widget>[
+          _AccountSelectorBlock(
+            title: strings.fromAccountLabel,
+            accounts: fromList,
+            selectedId: _fromAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _fromAccountId = id),
+          ),
+          const SizedBox(height: 14),
+          _AccountSelectorBlock(
+            title: strings.isBengali ? 'ঋণ অ্যাকাউন্ট' : 'Loan Account',
+            accounts: toList,
+            selectedId: _toAccountId,
+            locale: locale,
+            symbol: symbol,
+            showBalance: true,
+            onSelect: (String id) => setState(() => _toAccountId = id),
+          ),
+        ];
+
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return const <Widget>[];
+    }
+  }
+
+  Widget _buildAttributionSelector(
+    AppStrings strings,
+    List<FamilyMember> members,
+  ) {
+    final List<FamilyMember> options = members
+        .where(
+          (FamilyMember m) => m.isActive || m.id == _attributedMemberId,
+        )
+        .toList();
+    if (options.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final String? effectiveValue =
+        options.any((FamilyMember m) => m.id == _attributedMemberId)
+            ? _attributedMemberId
+            : options.first.id;
+
+    return DropdownButtonFormField<String>(
+      key: const Key('quick_entry_attributed_member_dropdown'),
+      initialValue: effectiveValue,
+      decoration: InputDecoration(
+        labelText: strings.isBengali
+            ? 'কার নামে হিসাব হবে'
+            : 'Attribute to Member',
+        prefixIcon: const Icon(Icons.person_outline_rounded, size: 18),
+      ),
+      items: options
+          .map(
+            (FamilyMember member) => DropdownMenuItem<String>(
+              value: member.id,
+              child: Text(
+                member.isActive
+                    ? member.displayName
+                    : '${member.displayName} ${strings.formerMemberTag}',
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (String? value) {
+        if (value != null) {
+          setState(() => _attributedMemberId = value);
+        }
+      },
+    );
+  }
+}
+
+class _SheetDragHandle extends StatelessWidget {
+  const _SheetDragHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: AppColors.borderSubtle,
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+    );
+  }
+}
+
+class _KindPill extends StatelessWidget {
+  const _KindPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SubtlePill extends StatelessWidget {
+  const _SubtlePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.indigoStart.withValues(alpha: 0.14)
+              : AppColors.canvasTop,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: selected ? AppColors.indigoStart : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountSelectorBlock extends StatelessWidget {
+  const _AccountSelectorBlock({
+    required this.title,
+    required this.accounts,
+    required this.selectedId,
+    required this.locale,
+    required this.symbol,
+    required this.showBalance,
+    required this.onSelect,
+  });
+
+  final String title;
+  final List<FamilyAccount> accounts;
+  final String? selectedId;
+  final AppLocale locale;
+  final String symbol;
+  final bool showBalance;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (accounts.isEmpty)
+          Text(
+            locale == AppLocale.bn
+                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
+                : 'No permitted accounts available',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.expenseRed,
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: accounts.map((FamilyAccount acc) {
+              final bool selected = acc.id == selectedId;
+              final String balanceText = showBalance
+                  ? ' · ${PaisaFormatter.format(acc.balancePaisa, symbol: symbol, locale: locale)}'
+                  : '';
+              return _ChoicePill(
+                label: '${acc.name}$balanceText',
+                selected: selected,
+                onTap: () => onSelect(acc.id),
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+}
+
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.indigoStart : AppColors.canvasTop,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}

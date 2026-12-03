@@ -1,0 +1,675 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import 'quick_entry_sheet.dart';
+import 'transactions_repository.dart';
+
+/// Shared pastel badge style for a [TxKind] in ledger rows and detail sheets.
+({Color bg, Color fg, IconData icon}) txKindVisualStyle(TxKind kind) {
+  switch (kind) {
+    case TxKind.income:
+      return (
+        bg: AppColors.incomeSoft,
+        fg: AppColors.incomeGreen,
+        icon: Icons.arrow_downward_rounded,
+      );
+    case TxKind.expense:
+      return (
+        bg: AppColors.expenseSoft,
+        fg: AppColors.expenseRed,
+        icon: Icons.arrow_upward_rounded,
+      );
+    case TxKind.transfer:
+    case TxKind.loanBorrow:
+    case TxKind.loanRepayment:
+      return (
+        bg: AppColors.transferSoft,
+        fg: AppColors.transferBlue,
+        icon: Icons.swap_horiz_rounded,
+      );
+    case TxKind.openingBalance:
+    case TxKind.revaluation:
+      return (
+        bg: const Color(0xFFEDE9FE),
+        fg: AppColors.indigoStart,
+        icon: Icons.auto_graph_rounded,
+      );
+  }
+}
+
+/// Formats an entry's signed/prefixed amount string and semantic color.
+({String text, Color color}) formatTransactionAmount(
+  JournalEntrySummary entry, {
+  required String symbol,
+  required AppLocale locale,
+  bool hideAmount = false,
+}) {
+  if (hideAmount) {
+    return (
+      text: PaisaFormatter.format(
+        entry.amountPaisa,
+        symbol: symbol,
+        locale: locale,
+        hideAmount: true,
+      ),
+      color: AppColors.textSecondary,
+    );
+  }
+
+  final String baseAmount = PaisaFormatter.format(
+    entry.amountPaisa,
+    symbol: symbol,
+    locale: locale,
+  );
+  switch (entry.txKind) {
+    case TxKind.expense:
+      return (text: '-$baseAmount', color: AppColors.expenseRed);
+    case TxKind.income:
+      return (text: '+$baseAmount', color: AppColors.incomeGreen);
+    case TxKind.transfer:
+    case TxKind.loanBorrow:
+    case TxKind.loanRepayment:
+    case TxKind.openingBalance:
+    case TxKind.revaluation:
+      return (text: '⇄ $baseAmount', color: AppColors.indigoStart);
+  }
+}
+
+/// Opens the blurred rounded Transaction Detail bottom sheet for [entry].
+Future<bool?> showTransactionDetailSheet(
+  BuildContext context, {
+  required JournalEntrySummary entry,
+}) {
+  return showBlurredModalSheet<bool>(
+    context,
+    child: TransactionDetailSheet(entry: entry),
+  );
+}
+
+/// Displays full details of a [JournalEntrySummary] with role- and lock-gated
+/// Edit (Void + Replace) and Void actions.
+class TransactionDetailSheet extends ConsumerStatefulWidget {
+  const TransactionDetailSheet({super.key, required this.entry});
+
+  final JournalEntrySummary entry;
+
+  @override
+  ConsumerState<TransactionDetailSheet> createState() =>
+      _TransactionDetailSheetState();
+}
+
+class _TransactionDetailSheetState
+    extends ConsumerState<TransactionDetailSheet> {
+  bool _isVoiding = false;
+  String? _errorMessage;
+
+  String _kindLabel(TxKind kind, AppStrings strings) {
+    switch (kind) {
+      case TxKind.expense:
+        return strings.filterExpense;
+      case TxKind.income:
+        return strings.filterIncome;
+      case TxKind.transfer:
+        return strings.filterTransfer;
+      case TxKind.loanBorrow:
+        return strings.loanBorrow;
+      case TxKind.loanRepayment:
+        return strings.loanRepay;
+      case TxKind.openingBalance:
+        return strings.openingBalanceLabel;
+      case TxKind.revaluation:
+        return strings.isBengali ? 'মূল্য পুনর্মূল্যায়ন' : 'Asset Revaluation';
+    }
+  }
+
+  String? _transferSubtypeLabel(
+    TransferSubtype? subtype,
+    AppStrings strings,
+  ) {
+    if (subtype == null) {
+      return null;
+    }
+    switch (subtype) {
+      case TransferSubtype.memberTransfer:
+        return strings.isBengali ? 'সদস্য ট্রান্সফার' : 'Member Transfer';
+      case TransferSubtype.selfTransfer:
+        return strings.isBengali ? 'নিজস্ব ট্রান্সফার' : 'Self Transfer';
+      case TransferSubtype.savingsContribution:
+        return strings.isBengali ? 'সঞ্চয়ে জমা' : 'Savings Contribution';
+      case TransferSubtype.assetPurchase:
+        return strings.isBengali ? 'সম্পদ ক্রয়' : 'Asset Purchase';
+      case TransferSubtype.creditCardPayment:
+        return strings.isBengali ? 'কার্ড বিল পরিশোধ' : 'Credit Card Payment';
+    }
+  }
+
+  String _formatDate(DateTime date, AppStrings strings, AppLocale locale) {
+    final String day =
+        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
+    final String year =
+        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    return '$day ${strings.monthName(date.month)} $year';
+  }
+
+  String _disabledReason({
+    required JournalEntrySummary entry,
+    required FamilyMember me,
+    required DateTime? maxLockedMonthEnd,
+    required AppStrings strings,
+  }) {
+    if (entry.status == EntryStatus.voided) {
+      return strings.isBengali
+          ? 'এই এন্ট্রিটি ইতিমধ্যেই বাতিল (Void) করা হয়েছে'
+          : 'This entry has already been voided';
+    }
+    if (maxLockedMonthEnd != null) {
+      final DateTime entryDay = DateTime(
+        entry.entryDate.year,
+        entry.entryDate.month,
+        entry.entryDate.day,
+      );
+      final DateTime lockDay = DateTime(
+        maxLockedMonthEnd.year,
+        maxLockedMonthEnd.month,
+        maxLockedMonthEnd.day,
+      );
+      if (!entryDay.isAfter(lockDay)) {
+        return strings.isBengali
+            ? 'এই মাসটি লক করা থাকায় এন্ট্রি পরিবর্তন করা যাবে না'
+            : 'This month is locked; entries cannot be edited or voided';
+      }
+    }
+    if (me.role == MemberRole.member && entry.createdByMemberId != me.id) {
+      return strings.isBengali
+          ? 'শুধুমাত্র পরিবারের প্রধান অন্য সদস্যের এন্ট্রি এডিট বা বাতিল করতে পারবেন'
+          : 'Only the family head can edit or void another member\'s entry';
+    }
+    return strings.isBengali
+        ? 'সদস্যদের ২৪ ঘণ্টার এডিট সময়সীমা শেষ হয়েছে—সংশোধনের জন্য প্রধানকে বলুন'
+        : 'The 24-hour member edit window has expired; ask the head to edit';
+  }
+
+  Future<void> _confirmAndVoid(AppStrings strings) async {
+    if (_isVoiding) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Text(
+            strings.isBengali
+                ? 'লেনদেন বাতিল (Void) করবেন?'
+                : 'Void this transaction?',
+          ),
+          content: Text(
+            strings.isBengali
+                ? 'বাতিল করলে এই লেনদেনের হিসাব ব্যালেন্স ও রিপোর্ট থেকে বাদ যাবে, তবে অডিট রেকর্ড সংরক্ষিত থাকবে।'
+                : 'Voiding reverses this transaction from balances and reports while keeping the audit trail intact.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              key: const Key('cancel_void_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: const Key('confirm_void_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.expenseRed,
+                minimumSize: const Size(110, 42),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.voidAction),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _isVoiding = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(transactionsRepositoryProvider).voidOrReplaceTransaction(
+            entryId: widget.entry.id,
+          );
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(transactionsListProvider);
+      ref.invalidate(familyLedgerMetadataProvider);
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      final String msg = error is PostgrestException
+          ? error.message
+          : error.toString();
+      setState(() {
+        _isVoiding = false;
+        _errorMessage = msg.contains('MONTH_LOCKED')
+            ? (strings.isBengali
+                ? 'মাস লক থাকায় বাতিল করা যায়নি'
+                : 'Month is locked and cannot be voided')
+            : strings.genericError;
+      });
+    }
+  }
+
+  void _openEditSheet() {
+    final BuildContext navigatorContext = Navigator.of(context).context;
+    Navigator.of(context).pop(false);
+    showQuickEntrySheet(navigatorContext, editingEntry: widget.entry);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings strings = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
+        ref.watch(familyLedgerMetadataProvider);
+
+    final String symbol = membership?.family.currencySymbol ?? '৳';
+    final style = txKindVisualStyle(widget.entry.txKind);
+    final amountDisplay = formatTransactionAmount(
+      widget.entry,
+      symbol: symbol,
+      locale: locale,
+    );
+    final String? subtypeLabel =
+        _transferSubtypeLabel(widget.entry.transferSubtype, strings);
+
+    final FamilyMember? me = membership?.member;
+    final DateTime? maxLockedMonthEnd = metadataAsync.value?.maxLockedMonthEnd;
+    final bool canEditOrVoid = me != null &&
+        metadataAsync.hasValue &&
+        canMemberEditOrVoid(
+          entry: widget.entry,
+          me: me,
+          maxLockedMonthEnd: maxLockedMonthEnd,
+        );
+    final bool supportsQuickEdit =
+        widget.entry.txKind != TxKind.openingBalance &&
+            widget.entry.txKind != TxKind.revaluation;
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.cardWhite,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderSubtle,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: style.bg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(style.icon, color: style.fg, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            strings.transactionDetails,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _kindLabel(widget.entry.txKind, strings),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: strings.cancel,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.canvasTop,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.borderSubtle),
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      Text(
+                        amountDisplay.text,
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          color: amountDisplay.color,
+                        ),
+                      ),
+                      if (widget.entry.status == EntryStatus.voided) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.expenseSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            strings.voidedLabel,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.expenseRed,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: AppTheme.elevatedCardDecoration(radius: 18),
+                  child: Column(
+                    children: <Widget>[
+                      _DetailRow(
+                        label: strings.dateLabel,
+                        value: _formatDate(
+                          widget.entry.entryDate,
+                          strings,
+                          locale,
+                        ),
+                      ),
+                      const Divider(height: 16),
+                      _DetailRow(
+                        label: _primaryFieldLabel(widget.entry.txKind, strings),
+                        value: widget.entry.primaryAccountName,
+                      ),
+                      if (widget.entry.secondaryAccountName.isNotEmpty) ...<Widget>[
+                        const Divider(height: 16),
+                        _DetailRow(
+                          label: _secondaryFieldLabel(
+                            widget.entry.txKind,
+                            strings,
+                          ),
+                          value: widget.entry.secondaryAccountName,
+                        ),
+                      ],
+                      if (subtypeLabel != null) ...<Widget>[
+                        const Divider(height: 16),
+                        _DetailRow(
+                          label: strings.isBengali ? 'ধরন' : 'Transfer Type',
+                          value: subtypeLabel,
+                        ),
+                      ],
+                      const Divider(height: 16),
+                      _DetailRow(
+                        label: strings.attributedToLabel,
+                        value: widget.entry.attributedMemberName,
+                      ),
+                      if (widget.entry.description.trim().isNotEmpty) ...<Widget>[
+                        const Divider(height: 16),
+                        _DetailRow(
+                          label: strings.isBengali ? 'বিবরণ' : 'Note',
+                          value: widget.entry.description.trim(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_errorMessage != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.expenseSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.expenseRed,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (metadataAsync.isLoading && !metadataAsync.hasValue)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (canEditOrVoid)
+                  Row(
+                    children: <Widget>[
+                      if (supportsQuickEdit) ...<Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('tx_detail_edit_button'),
+                            onPressed: _isVoiding ? null : _openEditSheet,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(
+                              strings.isBengali ? 'এডিট করুন' : 'Edit',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton.icon(
+                          key: const Key('tx_detail_void_button'),
+                          onPressed: _isVoiding
+                              ? null
+                              : () => _confirmAndVoid(strings),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.expenseRed,
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: _isVoiding
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.block_rounded, size: 18),
+                          label: Text(
+                            strings.isBengali
+                                ? 'বাতিল (Void) করুন'
+                                : 'Void',
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (me != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.canvasTop,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.borderSubtle),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _disabledReason(
+                              entry: widget.entry,
+                              me: me,
+                              maxLockedMonthEnd: maxLockedMonthEnd,
+                              strings: strings,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _primaryFieldLabel(TxKind kind, AppStrings strings) {
+    switch (kind) {
+      case TxKind.expense:
+      case TxKind.income:
+        return strings.categoryLabel;
+      case TxKind.transfer:
+        return strings.fromAccountLabel;
+      case TxKind.loanBorrow:
+      case TxKind.loanRepayment:
+        return strings.isBengali ? 'ঋণ অ্যাকাউন্ট' : 'Loan Account';
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return strings.accountLabel;
+    }
+  }
+
+  String _secondaryFieldLabel(TxKind kind, AppStrings strings) {
+    switch (kind) {
+      case TxKind.expense:
+        return strings.fromAccountLabel;
+      case TxKind.income:
+      case TxKind.transfer:
+      case TxKind.loanBorrow:
+        return strings.toAccountLabel;
+      case TxKind.loanRepayment:
+        return strings.fromAccountLabel;
+      case TxKind.openingBalance:
+      case TxKind.revaluation:
+        return strings.isBengali ? 'ইকুইটি' : 'Equity';
+    }
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

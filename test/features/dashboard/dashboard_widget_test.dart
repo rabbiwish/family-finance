@@ -483,6 +483,7 @@ void main() {
                 _FakeOnboardingRepository(_sampleMembership),
               ),
               dashboardRepositoryProvider.overrideWithValue(dashboardRepo),
+              quickEntryLauncherProvider.overrideWithValue(null),
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),

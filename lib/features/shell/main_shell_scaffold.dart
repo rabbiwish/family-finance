@@ -5,6 +5,8 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../transactions/quick_entry_sheet.dart';
+import '../transactions/transactions_screen.dart';
 
 /// Callback type wired in Task 8 to launch `showQuickEntrySheet`.
 typedef QuickEntryLauncher = void Function(BuildContext context);
@@ -27,10 +29,14 @@ final NotifierProvider<SelectedShellTabNotifier, int> selectedShellTabProvider =
   SelectedShellTabNotifier.new,
 );
 
-/// Optional launcher invoked by the center `+` quick entry FAB; Task 8 overrides
-/// this with `showQuickEntrySheet`.
+/// Optional launcher invoked by the center `+` quick entry FAB; defaults to
+/// launching [showQuickEntrySheet].
 final Provider<QuickEntryLauncher?> quickEntryLauncherProvider =
-    Provider<QuickEntryLauncher?>((Ref ref) => null);
+    Provider<QuickEntryLauncher?>(
+  (Ref ref) => (BuildContext context) {
+    showQuickEntrySheet(context);
+  },
+);
 
 /// Pluggable builders for the 4 shell tabs so Tasks 8–10 can swap in screens
 /// without modifying [MainShellScaffold].
@@ -38,7 +44,7 @@ final Provider<List<WidgetBuilder>> shellTabBuildersProvider =
     Provider<List<WidgetBuilder>>(
   (Ref ref) => <WidgetBuilder>[
     (BuildContext _) => const DashboardScreen(),
-    (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 1),
+    (BuildContext _) => const TransactionsScreen(),
     (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 2),
     (BuildContext _) => const _PlaceholderTabScreen(tabIndex: 3),
   ],
