@@ -5,7 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/cache/local_cache_service.dart';
+import 'core/demo/demo_ledger_store.dart';
 import 'core/supabase/supabase_client_provider.dart';
+import 'features/assets/assets_repository.dart';
+import 'features/auth/auth_repository.dart';
+import 'features/dashboard/dashboard_provider.dart';
+import 'features/onboarding/onboarding_repository.dart';
+import 'features/reports/reports_repository.dart';
+import 'features/transactions/transactions_repository.dart';
+
+const bool _isDemoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +24,7 @@ Future<void> main() async {
   final SupabaseConfig config = SupabaseConfig.fromEnvironment();
 
   SupabaseClient? initializedClient;
-  if (config.isConfigured) {
+  if (!_isDemoMode && config.isConfigured) {
     try {
       await Supabase.initialize(
         url: config.url,
@@ -28,6 +37,8 @@ Future<void> main() async {
     }
   }
 
+  final DemoLedgerStore? demoStore = _isDemoMode ? DemoLedgerStore() : null;
+
   runApp(
     ProviderScope(
       overrides: [
@@ -35,6 +46,14 @@ Future<void> main() async {
         supabaseConfigProvider.overrideWithValue(config),
         if (initializedClient != null)
           supabaseClientProvider.overrideWithValue(initializedClient),
+        if (demoStore != null) ...[
+          authRepositoryProvider.overrideWithValue(demoStore),
+          onboardingRepositoryProvider.overrideWithValue(demoStore),
+          dashboardRepositoryProvider.overrideWithValue(demoStore),
+          transactionsRepositoryProvider.overrideWithValue(demoStore),
+          assetsAndSettingsRepositoryProvider.overrideWithValue(demoStore),
+          reportsRepositoryProvider.overrideWithValue(demoStore),
+        ],
       ],
       child: const FamilyFinanceApp(),
     ),
