@@ -231,6 +231,7 @@ class DemoLedgerStore
         name: 'বেতন (Salary)',
         accountType: AccountType.income,
         subtype: AccountSubtype.category,
+        categoryGroup: 'চাকরি ও বেতনভিত্তিক আয়',
         sortOrder: 1,
       ),
       _DemoAccountRecord(
@@ -238,6 +239,7 @@ class DemoLedgerStore
         name: 'ব্যবসা (Business)',
         accountType: AccountType.income,
         subtype: AccountSubtype.category,
+        categoryGroup: 'ব্যবসা ও স্ব-কর্মসংস্থান আয়',
         sortOrder: 2,
       ),
       _DemoAccountRecord(
@@ -245,6 +247,7 @@ class DemoLedgerStore
         name: 'ফ্রিল্যান্সিং ও অতিরিক্ত আয়',
         accountType: AccountType.income,
         subtype: AccountSubtype.category,
+        categoryGroup: 'ফ্রিল্যান্সিং ও ডিজিটাল আয়',
         sortOrder: 3,
       ),
       _DemoAccountRecord(
@@ -252,6 +255,7 @@ class DemoLedgerStore
         name: 'ভাড়া আয়',
         accountType: AccountType.income,
         subtype: AccountSubtype.category,
+        categoryGroup: 'ভাড়া ও সম্পদভিত্তিক আয়',
         sortOrder: 4,
       ),
       // Expense Categories

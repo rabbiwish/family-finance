@@ -160,6 +160,7 @@ class _FakeTransactionsRepository implements TransactionsRepository {
 
 class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
   String? createdName;
+  AccountType? createdAccountType;
   String? createdCategoryGroup;
   String? updatedName;
   String? updatedCategoryGroup;
@@ -177,6 +178,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     String? categoryGroup,
   }) async {
     createdName = name;
+    createdAccountType = accountType;
     createdCategoryGroup = categoryGroup;
     return 'acc-new';
   }
@@ -455,6 +457,74 @@ List<FamilyAccount> _groupedExpenseCategories() {
   ];
 }
 
+List<FamilyAccount> _groupedIncomeCategories() {
+  return const <FamilyAccount>[
+    FamilyAccount(
+      id: 'inc-main-salary',
+      name: 'মূল মাসিক বেতন / মজুরি',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'চাকরি ও বেতনভিত্তিক আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-eid-bonus',
+      name: 'উৎসব বোনাস (ঈদ, পূজা, নববর্ষ)',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'চাকরি ও বেতনভিত্তিক আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-retail-biz',
+      name: 'খুচরা বা পাইকারি ব্যবসার মুনাফা',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'ব্যবসা ও স্ব-কর্মসংস্থান আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-freelance',
+      name: 'ফ্রিল্যান্সিং প্রজেক্ট থেকে আয়',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'ফ্রিল্যান্সিং ও ডিজিটাল আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-flat-rent',
+      name: 'বাসা বা ফ্ল্যাট ভাড়া',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'ভাড়া ও সম্পদভিত্তিক আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-bank-interest',
+      name: 'ব্যাংক সেভিংস অ্যাকাউন্টের সুদ বা মুনাফা',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'বিনিয়োগ ও আর্থিক মুনাফা',
+    ),
+    FamilyAccount(
+      id: 'inc-gift-cash',
+      name: 'নগদ উপহার (বিয়ে, জন্মদিন, ঈদ সালামি)',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'পারিবারিক ও সামাজিক প্রাপ্তি',
+    ),
+    FamilyAccount(
+      id: 'inc-cashback',
+      name: 'ক্যাশব্যাক ও কার্ড রিওয়ার্ড',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'রিফান্ড ও বিবিধ আয়',
+    ),
+    FamilyAccount(
+      id: 'inc-tax-refund',
+      name: 'আয়কর রিফান্ড',
+      accountType: AccountType.income,
+      subtype: AccountSubtype.category,
+      categoryGroup: 'রিফান্ড ও বিবিধ আয়',
+    ),
+  ];
+}
+
 FamilyLedgerMetadata _groupedMetadata() {
   return FamilyLedgerMetadata(
     accounts: <FamilyAccount>[
@@ -474,6 +544,26 @@ FamilyLedgerMetadata _groupedMetadata() {
         accountType: AccountType.income,
         subtype: AccountSubtype.category,
       ),
+    ],
+    members: const <FamilyMember>[_headMember],
+    maxLockedMonthEnd: null,
+  );
+}
+
+FamilyLedgerMetadata _groupedIncomeMetadata() {
+  return FamilyLedgerMetadata(
+    accounts: <FamilyAccount>[
+      const FamilyAccount(
+        id: 'acc-cash',
+        name: 'হাতের টাকা - রকিব',
+        accountType: AccountType.asset,
+        subtype: AccountSubtype.cash,
+        ownerMemberId: 'mem-head',
+        ownerDisplayName: 'রকিব',
+        balancePaisa: 1000000,
+      ),
+      ..._groupedExpenseCategories(),
+      ..._groupedIncomeCategories(),
     ],
     members: const <FamilyMember>[_headMember],
     maxLockedMonthEnd: null,
@@ -546,6 +636,135 @@ void main() {
         colorForCategoryGroup('যাতায়াত ও যানবাহন'),
       );
     });
+
+    test(
+      'standardIncomeCategoryGroups has 7 distinct icons and colors and orders cleanly in groupCategoriesByGroup',
+      () {
+        expect(standardIncomeCategoryGroups, hasLength(7));
+
+        final Set<IconData> icons = <IconData>{};
+        final Set<Color> colors = <Color>{};
+        for (final String group in standardIncomeCategoryGroups) {
+          icons.add(iconForCategoryGroup(group));
+          colors.add(colorForCategoryGroup(group));
+        }
+        expect(icons, hasLength(7));
+        expect(colors, hasLength(7));
+
+        // Bangla nukta decomposed (ড + ় / য + ়) resolves identically.
+        expect(
+          iconForCategoryGroup('ভাড়া ও সম্পদভিত্তিক আয়'),
+          iconForCategoryGroup('ভাড়া ও সম্পদভিত্তিক আয়'),
+        );
+        expect(
+          colorForCategoryGroup('ভাড়া ও সম্পদভিত্তিক আয়'),
+          colorForCategoryGroup('ভাড়া ও সম্পদভিত্তিক আয়'),
+        );
+
+        // Reverse order + custom + ungrouped should order by standardIncomeCategoryGroups.
+        final List<FamilyAccount> reversed = <FamilyAccount>[
+          const FamilyAccount(
+            id: 'inc-ungrouped',
+            name: 'বিবিধ প্রাপ্তি',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+          ),
+          const FamilyAccount(
+            id: 'inc-custom',
+            name: 'কাস্টম পুরস্কার',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+            categoryGroup: 'বিশেষ আয় গ্রুপ',
+          ),
+          ..._groupedIncomeCategories().reversed,
+        ];
+
+        final List<CategoryGroupSection> inferredSections =
+            groupCategoriesByGroup(reversed, AppLocale.bn);
+        expect(
+          inferredSections.map((CategoryGroupSection s) => s.displayTitle),
+          <String>[
+            ...standardIncomeCategoryGroups,
+            'বিশেষ আয় গ্রুপ',
+            'অন্যান্য ক্যাটাগরি',
+          ],
+        );
+
+        final List<CategoryGroupSection> explicitSections =
+            groupCategoriesByGroup(
+          reversed,
+          AppLocale.en,
+          accountType: AccountType.income,
+        );
+        expect(
+          explicitSections.map((CategoryGroupSection s) => s.displayTitle),
+          <String>[
+            ...standardIncomeCategoryGroups,
+            'বিশেষ আয় গ্রুপ',
+            'Other Categories',
+          ],
+        );
+      },
+    );
+
+    test(
+      'selectQuickPickIncomeCategories prioritizes everyday income sub-categories and legacy fallbacks',
+      () {
+        final List<FamilyAccount> allIncome = <FamilyAccount>[
+          const FamilyAccount(
+            id: 'inc-other-1',
+            name: 'পুরনো খবরের কাগজ বিক্রি',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+            categoryGroup: 'রিফান্ড ও বিবিধ আয়',
+          ),
+          ..._groupedIncomeCategories().reversed,
+        ];
+
+        final List<FamilyAccount> quickPicks =
+            selectQuickPickIncomeCategories(allIncome, maxCount: 6);
+        expect(quickPicks, hasLength(6));
+        expect(
+          quickPicks.map((FamilyAccount c) => c.id).toList(),
+          <String>[
+            'inc-main-salary',
+            'inc-freelance',
+            'inc-retail-biz',
+            'inc-flat-rent',
+            'inc-eid-bonus',
+            'inc-cashback',
+          ],
+        );
+
+        const List<FamilyAccount> legacyIncome = <FamilyAccount>[
+          FamilyAccount(
+            id: 'inc-other',
+            name: 'অন্যান্য আয়',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+          ),
+          FamilyAccount(
+            id: 'inc-biz',
+            name: 'ব্যবসা (Business)',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+          ),
+          FamilyAccount(
+            id: 'inc-sal',
+            name: 'বেতন (Salary)',
+            accountType: AccountType.income,
+            subtype: AccountSubtype.category,
+          ),
+        ];
+
+        final List<FamilyAccount> legacyPicks =
+            selectQuickPickIncomeCategories(legacyIncome, maxCount: 6);
+        expect(
+          legacyPicks.map((FamilyAccount c) => c.id).toList(),
+          <String>['inc-sal', 'inc-biz', 'inc-other'],
+        );
+      },
+    );
   });
 
   group('showGroupedCategoryPicker widget tests', () {
@@ -628,6 +847,65 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(pickedResult?.id, 'exp-transport');
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders 7-group income title, orders income groups, expands, and selects income sub-category',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final List<FamilyAccount> categories = _groupedIncomeCategories();
+        FamilyAccount? pickedResult;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme(),
+            home: Builder(
+              builder: (BuildContext context) {
+                return Scaffold(
+                  body: Center(
+                    child: FilledButton(
+                      onPressed: () async {
+                        pickedResult = await showGroupedCategoryPicker(
+                          context,
+                          categories: categories,
+                          selectedCategoryId: null,
+                          locale: AppLocale.bn,
+                        );
+                      },
+                      child: const Text('Pick Income'),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Pick Income'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('আয়ের ক্যাটাগরি নির্বাচন'), findsOneWidget);
+        expect(find.text('চাকরি ও বেতনভিত্তিক আয়'), findsOneWidget);
+        expect(find.text('ব্যবসা ও স্ব-কর্মসংস্থান আয়'), findsOneWidget);
+        expect(find.text('রিফান্ড ও বিবিধ আয়'), findsOneWidget);
+        expect(find.text('মূল মাসিক বেতন / মজুরি'), findsOneWidget);
+        expect(find.text('আয়কর রিফান্ড'), findsNothing);
+
+        await tester.ensureVisible(find.text('রিফান্ড ও বিবিধ আয়'));
+        await tester.tap(find.text('রিফান্ড ও বিবিধ আয়'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('আয়কর রিফান্ড'), findsOneWidget);
+        await tester.ensureVisible(find.text('আয়কর রিফান্ড'));
+        await tester.tap(find.text('আয়কর রিফান্ড'));
+        await tester.pumpAndSettle();
+
+        expect(pickedResult?.id, 'inc-tax-refund');
         expect(tester.takeException(), isNull);
       },
     );
@@ -802,6 +1080,243 @@ void main() {
 
         expect(assetsRepo.createdName, 'ডেইরি ও বেকারি');
         expect(assetsRepo.createdCategoryGroup, 'খাবার ও বাজার খরচ');
+      },
+    );
+
+    testWidgets(
+      'QuickEntrySheet in TxKind.income shows income_category_selector, quick-pick chips, open_all_income_categories_chip, and submits picked income category',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache();
+        final _FakeTransactionsRepository txRepo =
+            _FakeTransactionsRepository(_groupedIncomeMetadata());
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              localCacheServiceProvider.overrideWithValue(cache),
+              authRepositoryProvider.overrideWithValue(
+                _FakeAuthRepository(
+                  const AuthUserSnapshot(
+                    id: 'user-head',
+                    email: 'head@example.com',
+                    displayName: 'রকিব',
+                  ),
+                ),
+              ),
+              onboardingRepositoryProvider.overrideWithValue(
+                _FakeOnboardingRepository(
+                  const ActiveFamilyContext(
+                    family: _sampleFamily,
+                    member: _headMember,
+                  ),
+                ),
+              ),
+              dashboardRepositoryProvider
+                  .overrideWithValue(_FakeDashboardRepository()),
+              reportsRepositoryProvider
+                  .overrideWithValue(_FakeReportsRepository()),
+              transactionsRepositoryProvider.overrideWithValue(txRepo),
+              planningRepositoryProvider.overrideWithValue(
+                _FakePlanningRepository(const <FamilyShoppingList>[]),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme(),
+              home: const Scaffold(body: QuickEntrySheet()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('tx_kind_income')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('income_category_selector')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('open_all_income_categories_chip')),
+          findsOneWidget,
+        );
+        expect(find.text('সব (৭ গ্রুপ)'), findsOneWidget);
+        expect(
+          find.widgetWithText(ChoiceChip, 'মূল মাসিক বেতন / মজুরি'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(ChoiceChip, 'ক্যাশব্যাক ও কার্ড রিওয়ার্ড'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('open_all_income_categories_chip')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('আয়ের ক্যাটাগরি নির্বাচন'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('category_picker_search')),
+          'সুদ',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('ব্যাংক সেভিংস অ্যাকাউন্টের সুদ বা মুনাফা'));
+        await tester.pumpAndSettle();
+
+        final GroupedCategorySelectorField selector =
+            tester.widget<GroupedCategorySelectorField>(
+          find.byKey(const Key('income_category_selector')),
+        );
+        expect(selector.selectedCategory?.id, 'inc-bank-interest');
+        expect(
+          selector.selectedCategory?.categoryGroup,
+          'বিনিয়োগ ও আর্থিক মুনাফা',
+        );
+
+        await tester.tap(find.byKey(const Key('quick_chip_1000')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('quick_entry_save_button')),
+        );
+        await tester.tap(find.byKey(const Key('quick_entry_save_button')));
+        await tester.pumpAndSettle();
+
+        expect(txRepo.postedRequests, hasLength(1));
+        expect(txRepo.postedRequests.single.txKind, TxKind.income);
+        expect(txRepo.postedRequests.single.fromAccountId, 'inc-bank-interest');
+        expect(txRepo.postedRequests.single.toAccountId, 'acc-cash');
+      },
+    );
+
+    testWidgets(
+      'CategoryManagerScreen Income tab renders collapsible income group cards, filters via search, and passes categoryGroup when creating',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache();
+        final _FakeAssetsAndSettingsRepository assetsRepo =
+            _FakeAssetsAndSettingsRepository();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              localCacheServiceProvider.overrideWithValue(cache),
+              authRepositoryProvider.overrideWithValue(
+                _FakeAuthRepository(
+                  const AuthUserSnapshot(
+                    id: 'user-head',
+                    email: 'head@example.com',
+                    displayName: 'রকিব',
+                  ),
+                ),
+              ),
+              onboardingRepositoryProvider.overrideWithValue(
+                _FakeOnboardingRepository(
+                  const ActiveFamilyContext(
+                    family: _sampleFamily,
+                    member: _headMember,
+                  ),
+                ),
+              ),
+              transactionsRepositoryProvider.overrideWithValue(
+                _FakeTransactionsRepository(_groupedIncomeMetadata()),
+              ),
+              assetsAndSettingsRepositoryProvider.overrideWithValue(assetsRepo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme(),
+              home: const CategoryManagerScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('category_tab_income')));
+        await tester.pumpAndSettle();
+
+        // First income group is expanded by default, others are collapsed with count pills.
+        expect(find.text('চাকরি ও বেতনভিত্তিক আয়'), findsOneWidget);
+        expect(find.text('মূল মাসিক বেতন / মজুরি'), findsOneWidget);
+        expect(find.text('রিফান্ড ও বিবিধ আয়'), findsOneWidget);
+        expect(find.text('২টি'), findsAtLeastNWidgets(1));
+        expect(find.text('ক্যাশব্যাক ও কার্ড রিওয়ার্ড'), findsNothing);
+
+        // Tap collapsible income group card to expand রিফান্ড ও বিবিধ আয়.
+        await tester.ensureVisible(find.text('রিফান্ড ও বিবিধ আয়'));
+        await tester.tap(find.text('রিফান্ড ও বিবিধ আয়'));
+        await tester.pumpAndSettle();
+        expect(find.text('ক্যাশব্যাক ও কার্ড রিওয়ার্ড'), findsOneWidget);
+
+        // Filter via search bar on Income tab.
+        await tester.ensureVisible(
+          find.byKey(const Key('category_manager_search')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('category_manager_search')),
+          'সুদ',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('ব্যাংক সেভিংস অ্যাকাউন্টের সুদ বা মুনাফা'),
+          findsOneWidget,
+        );
+        expect(find.text('চাকরি ও বেতনভিত্তিক আয়'), findsNothing);
+
+        // Add new income sub-category and verify categoryGroup is passed.
+        await tester.tap(find.byKey(const Key('add_category_button')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('category_group_dropdown')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('category_group_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('বিনিয়োগ ও আর্থিক মুনাফা').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('category_name_input')),
+          'ট্রেজারি বিল মুনাফা',
+        );
+        await tester.tap(find.byKey(const Key('save_category_button')));
+        await tester.pumpAndSettle();
+
+        expect(assetsRepo.createdName, 'ট্রেজারি বিল মুনাফা');
+        expect(assetsRepo.createdAccountType, AccountType.income);
+        expect(
+          assetsRepo.createdCategoryGroup,
+          'বিনিয়োগ ও আর্থিক মুনাফা',
+        );
+
+        // Clear search and edit an existing income sub-category to verify group update.
+        await tester.enterText(
+          find.byKey(const Key('category_manager_search')),
+          '',
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('rename_category_inc-main-salary')),
+        );
+        await tester.tap(
+          find.byKey(const Key('rename_category_inc-main-salary')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('category_group_dropdown')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('category_group_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('ফ্রিল্যান্সিং ও ডিজিটাল আয়').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('save_category_button')));
+        await tester.pumpAndSettle();
+
+        expect(assetsRepo.updatedName, 'মূল মাসিক বেতন / মজুরি');
+        expect(
+          assetsRepo.updatedCategoryGroup,
+          'ফ্রিল্যান্সিং ও ডিজিটাল আয়',
+        );
       },
     );
   });

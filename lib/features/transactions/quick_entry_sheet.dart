@@ -1504,10 +1504,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
-  Future<void> _openExpenseCategoryPicker({
+  Future<void> _openCategoryPicker({
     required List<FamilyAccount> categories,
     required String? selectedId,
     required AppLocale locale,
+    required AccountType accountType,
     required ValueChanged<String> onSelected,
   }) async {
     final FamilyAccount? picked = await showGroupedCategoryPicker(
@@ -1515,6 +1516,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       categories: categories,
       selectedCategoryId: selectedId,
       locale: locale,
+      accountType: accountType,
     );
     if (picked != null && mounted) {
       setState(() => onSelected(picked.id));
@@ -1558,10 +1560,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           GroupedCategorySelectorField(
             selectedCategory: selectedInterestCat,
             locale: locale,
-            onTap: () => _openExpenseCategoryPicker(
+            accountType: AccountType.expense,
+            onTap: () => _openCategoryPicker(
               categories: expenseCats,
               selectedId: _interestExpenseAccountId,
               locale: locale,
+              accountType: AccountType.expense,
               onSelected: (String id) => _interestExpenseAccountId = id,
             ),
           ),
@@ -1593,33 +1597,48 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             onSelect: (String id) => setState(() => _fromAccountId = id),
           ),
           const SizedBox(height: 10),
-          _ExpenseCategorySelectorSection(
+          _GroupedCategorySelectorSection(
+            accountType: AccountType.expense,
+            selectorKey: const Key('expense_category_selector'),
+            allChipKey: const Key('open_all_categories_chip'),
             title: strings.categoryLabel,
             categories: toList,
             selectedCategory: selectedCategory,
             locale: locale,
             onSelect: (String id) => setState(() => _toAccountId = id),
-            onOpenAllPicker: () => _openExpenseCategoryPicker(
+            onOpenAllPicker: () => _openCategoryPicker(
               categories: toList,
               selectedId: _toAccountId,
               locale: locale,
+              accountType: AccountType.expense,
               onSelected: (String id) => _toAccountId = id,
             ),
           ),
         ];
 
       case TxKind.income:
+        final FamilyAccount? selectedIncomeCategory = fromList
+            .where((FamilyAccount a) => a.id == _fromAccountId)
+            .firstOrNull;
         return <Widget>[
-          _AccountSelectorBlock(
+          _GroupedCategorySelectorSection(
+            accountType: AccountType.income,
+            selectorKey: const Key('income_category_selector'),
+            allChipKey: const Key('open_all_income_categories_chip'),
             title: strings.categoryLabel,
-            accounts: fromList,
-            selectedId: _fromAccountId,
+            categories: fromList,
+            selectedCategory: selectedIncomeCategory,
             locale: locale,
-            symbol: symbol,
-            showBalance: false,
             onSelect: (String id) => setState(() => _fromAccountId = id),
+            onOpenAllPicker: () => _openCategoryPicker(
+              categories: fromList,
+              selectedId: _fromAccountId,
+              locale: locale,
+              accountType: AccountType.income,
+              onSelected: (String id) => _fromAccountId = id,
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           _AccountSelectorBlock(
             title: strings.toAccountLabel,
             accounts: toList,
@@ -2001,8 +2020,11 @@ class _SubtlePill extends StatelessWidget {
   }
 }
 
-class _ExpenseCategorySelectorSection extends StatelessWidget {
-  const _ExpenseCategorySelectorSection({
+class _GroupedCategorySelectorSection extends StatelessWidget {
+  const _GroupedCategorySelectorSection({
+    required this.accountType,
+    required this.selectorKey,
+    required this.allChipKey,
     required this.title,
     required this.categories,
     required this.selectedCategory,
@@ -2011,6 +2033,9 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
     required this.onOpenAllPicker,
   });
 
+  final AccountType accountType;
+  final Key selectorKey;
+  final Key allChipKey;
   final String title;
   final List<FamilyAccount> categories;
   final FamilyAccount? selectedCategory;
@@ -2020,8 +2045,15 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<FamilyAccount> quickPicks =
-        selectQuickPickExpenseCategories(categories, maxCount: 6);
+    final bool isIncome = accountType == AccountType.income;
+    final List<FamilyAccount> quickPicks = isIncome
+        ? selectQuickPickIncomeCategories(categories, maxCount: 6)
+        : selectQuickPickExpenseCategories(categories, maxCount: 6);
+    final Color accentColor =
+        isIncome ? AppColors.incomeGreen : AppColors.indigoStart;
+    final String allGroupsLabel = isIncome
+        ? (locale == AppLocale.bn ? 'সব (৭ গ্রুপ)' : 'All (7 Groups)')
+        : (locale == AppLocale.bn ? 'সব (১৩ গ্রুপ)' : 'All (13 Groups)');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2047,9 +2079,10 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
           )
         else ...<Widget>[
           GroupedCategorySelectorField(
-            key: const Key('expense_category_selector'),
+            key: selectorKey,
             selectedCategory: selectedCategory,
             locale: locale,
+            accountType: accountType,
             onTap: onOpenAllPicker,
           ),
           const SizedBox(height: 6),
@@ -2066,7 +2099,7 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
                         child: ChoiceChip(
                           label: Text(cat.name),
                           selected: selected,
-                          selectedColor: AppColors.indigoStart,
+                          selectedColor: accentColor,
                           backgroundColor: AppColors.canvasTop,
                           checkmarkColor: Colors.white,
                           visualDensity: VisualDensity.compact,
@@ -2074,7 +2107,7 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
                               MaterialTapTargetSize.shrinkWrap,
                           side: BorderSide(
                             color: selected
-                                ? AppColors.indigoStart
+                                ? accentColor
                                 : AppColors.borderSubtle,
                           ),
                           shape: RoundedRectangleBorder(
@@ -2097,28 +2130,25 @@ class _ExpenseCategorySelectorSection extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               ActionChip(
-                key: const Key('open_all_categories_chip'),
-                avatar: const Icon(
+                key: allChipKey,
+                avatar: Icon(
                   Icons.grid_view_rounded,
                   size: 14,
-                  color: AppColors.indigoStart,
+                  color: accentColor,
                 ),
                 label: Text(
-                  locale == AppLocale.bn
-                      ? 'সব (১৩ গ্রুপ)'
-                      : 'All (13 Groups)',
-                  style: const TextStyle(
+                  allGroupsLabel,
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.indigoStart,
+                    color: accentColor,
                   ),
                 ),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor:
-                    AppColors.indigoStart.withValues(alpha: 0.08),
+                backgroundColor: accentColor.withValues(alpha: 0.08),
                 side: BorderSide(
-                  color: AppColors.indigoStart.withValues(alpha: 0.24),
+                  color: accentColor.withValues(alpha: 0.24),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),

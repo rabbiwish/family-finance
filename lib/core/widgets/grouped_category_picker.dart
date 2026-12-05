@@ -24,6 +24,17 @@ const List<String> standardExpenseCategoryGroups = <String>[
   'গ্যাজেট ও বিবিধ খরচ',
 ];
 
+/// Exact 7 Bangladeshi income category group names seeded by Migration 0007.
+const List<String> standardIncomeCategoryGroups = <String>[
+  'চাকরি ও বেতনভিত্তিক আয়',
+  'ব্যবসা ও স্ব-কর্মসংস্থান আয়',
+  'ফ্রিল্যান্সিং ও ডিজিটাল আয়',
+  'ভাড়া ও সম্পদভিত্তিক আয়',
+  'বিনিয়োগ ও আর্থিক মুনাফা',
+  'পারিবারিক ও সামাজিক প্রাপ্তি',
+  'রিফান্ড ও বিবিধ আয়',
+];
+
 class _CategoryGroupVisual {
   const _CategoryGroupVisual(this.icon, this.color);
 
@@ -112,10 +123,48 @@ final Map<String, _CategoryGroupVisual> _visualByNormalizedGroup =
     Icons.devices_other_rounded,
     Color(0xFFEA580C),
   ),
+  // 7 Standard Income Category Groups (emerald / teal / indigo / amber)
+  normalizeCategorySearchText('চাকরি ও বেতনভিত্তিক আয়'):
+      const _CategoryGroupVisual(
+    Icons.work_rounded,
+    Color(0xFF059669),
+  ),
+  normalizeCategorySearchText('ব্যবসা ও স্ব-কর্মসংস্থান আয়'):
+      const _CategoryGroupVisual(
+    Icons.storefront_rounded,
+    Color(0xFF0F766E),
+  ),
+  normalizeCategorySearchText('ফ্রিল্যান্সিং ও ডিজিটাল আয়'):
+      const _CategoryGroupVisual(
+    Icons.laptop_mac_rounded,
+    Color(0xFF4338CA),
+  ),
+  normalizeCategorySearchText('ভাড়া ও সম্পদভিত্তিক আয়'):
+      const _CategoryGroupVisual(
+    Icons.apartment_rounded,
+    Color(0xFF14B8A6),
+  ),
+  normalizeCategorySearchText('বিনিয়োগ ও আর্থিক মুনাফা'):
+      const _CategoryGroupVisual(
+    Icons.trending_up_rounded,
+    Color(0xFFB45309),
+  ),
+  normalizeCategorySearchText('পারিবারিক ও সামাজিক প্রাপ্তি'):
+      const _CategoryGroupVisual(
+    Icons.card_giftcard_rounded,
+    Color(0xFF10B981),
+  ),
+  normalizeCategorySearchText('রিফান্ড ও বিবিধ আয়'):
+      const _CategoryGroupVisual(
+    Icons.currency_exchange_rounded,
+    Color(0xFFF59E0B),
+  ),
 };
 
 final Map<String, String> _canonicalGroupByNormalized = <String, String>{
   for (final String group in standardExpenseCategoryGroups)
+    normalizeCategorySearchText(group): group,
+  for (final String group in standardIncomeCategoryGroups)
     normalizeCategorySearchText(group): group,
 };
 
@@ -140,7 +189,8 @@ Color colorForCategoryGroup(String? group) {
 }
 
 /// Returns the canonical standard group string if [group] matches one of
-/// [standardExpenseCategoryGroups] after Bangla nukta normalization.
+/// [standardExpenseCategoryGroups] or [standardIncomeCategoryGroups] after
+/// Bangla nukta normalization.
 String? canonicalizeCategoryGroup(String? group) {
   if (group == null) {
     return null;
@@ -169,12 +219,22 @@ class CategoryGroupSection {
   final List<FamilyAccount> items;
 }
 
-/// Groups [categories] in standard 13-group order, followed by custom groups
-/// and ungrouped categories at the end.
+/// Groups [categories] in standard group order (13 expense groups or 7 income
+/// groups depending on [accountType] / inferred category type), followed by
+/// custom groups and ungrouped categories at the end.
 List<CategoryGroupSection> groupCategoriesByGroup(
   List<FamilyAccount> categories,
-  AppLocale locale,
-) {
+  AppLocale locale, {
+  AccountType? accountType,
+}) {
+  final AccountType effectiveType = accountType ??
+      (categories.isNotEmpty
+          ? categories.first.accountType
+          : AccountType.expense);
+  final List<String> standardGroups = effectiveType == AccountType.income
+      ? standardIncomeCategoryGroups
+      : standardExpenseCategoryGroups;
+
   final Map<String, List<FamilyAccount>> buckets = <String, List<FamilyAccount>>{};
   final Map<String, String?> rawTitles = <String, String?>{};
 
@@ -189,7 +249,7 @@ List<CategoryGroupSection> groupCategoriesByGroup(
   final List<CategoryGroupSection> sections = <CategoryGroupSection>[];
   final Set<String> consumedKeys = <String>{};
 
-  for (final String standardGroup in standardExpenseCategoryGroups) {
+  for (final String standardGroup in standardGroups) {
     final String key = normalizeCategorySearchText(standardGroup);
     final List<FamilyAccount>? items = buckets[key];
     if (items != null && items.isNotEmpty) {
@@ -236,24 +296,14 @@ List<CategoryGroupSection> groupCategoriesByGroup(
   return sections;
 }
 
-/// Selects up to [maxCount] quick-pick expense sub-categories, prioritizing
-/// popular everyday Bangladeshi categories before filling from [categories].
-List<FamilyAccount> selectQuickPickExpenseCategories(
+List<FamilyAccount> _selectQuickPickCategories(
   List<FamilyAccount> categories, {
-  int maxCount = 6,
+  required List<String> popularKeywords,
+  required int maxCount,
 }) {
   if (categories.isEmpty || maxCount <= 0) {
     return const <FamilyAccount>[];
   }
-
-  const List<String> popularKeywords = <String>[
-    'কাঁচাবাজার',
-    'মুদি বাজার',
-    'দৈনন্দিন যাতায়াত',
-    'বিদ্যুৎ বিল',
-    'ওষুধ ও ফার্মেসি',
-    'নাশতা',
-  ];
 
   final List<FamilyAccount> picked = <FamilyAccount>[];
   final Set<String> pickedIds = <String>{};
@@ -287,6 +337,50 @@ List<FamilyAccount> selectQuickPickExpenseCategories(
   return picked;
 }
 
+/// Selects up to [maxCount] quick-pick expense sub-categories, prioritizing
+/// popular everyday Bangladeshi categories before filling from [categories].
+List<FamilyAccount> selectQuickPickExpenseCategories(
+  List<FamilyAccount> categories, {
+  int maxCount = 6,
+}) {
+  const List<String> popularKeywords = <String>[
+    'কাঁচাবাজার',
+    'মুদি বাজার',
+    'দৈনন্দিন যাতায়াত',
+    'বিদ্যুৎ বিল',
+    'ওষুধ ও ফার্মেসি',
+    'নাশতা',
+  ];
+  return _selectQuickPickCategories(
+    categories,
+    popularKeywords: popularKeywords,
+    maxCount: maxCount,
+  );
+}
+
+/// Selects up to [maxCount] quick-pick income sub-categories, prioritizing
+/// everyday Bangladeshi income categories (and legacy `বেতন`/`ব্যবসা` fallbacks).
+List<FamilyAccount> selectQuickPickIncomeCategories(
+  List<FamilyAccount> incomeCategories, {
+  int maxCount = 6,
+}) {
+  const List<String> popularKeywords = <String>[
+    'মূল মাসিক বেতন',
+    'ফ্রিল্যান্সিং প্রজেক্ট',
+    'খুচরা বা পাইকারি',
+    'বাসা বা ফ্ল্যাট ভাড়া',
+    'উৎসব বোনাস',
+    'ক্যাশব্যাক',
+    'বেতন',
+    'ব্যবসা',
+  ];
+  return _selectQuickPickCategories(
+    incomeCategories,
+    popularKeywords: popularKeywords,
+    maxCount: maxCount,
+  );
+}
+
 /// Rounded selector card showing the currently selected Category Group and
 /// Sub-category with pastel group icon and dropdown chevron.
 class GroupedCategorySelectorField extends StatelessWidget {
@@ -294,12 +388,14 @@ class GroupedCategorySelectorField extends StatelessWidget {
     super.key,
     required this.selectedCategory,
     required this.locale,
+    this.accountType,
     this.onTap,
     this.placeholder,
   });
 
   final FamilyAccount? selectedCategory;
   final AppLocale locale;
+  final AccountType? accountType;
   final VoidCallback? onTap;
   final String? placeholder;
 
@@ -308,9 +404,13 @@ class GroupedCategorySelectorField extends StatelessWidget {
     final String? group = canonicalizeCategoryGroup(selectedCategory?.categoryGroup);
     final IconData icon = iconForCategoryGroup(group);
     final Color groupColor = colorForCategoryGroup(group);
+    final AccountType effectiveType =
+        accountType ?? selectedCategory?.accountType ?? AccountType.expense;
 
     final String groupLabel = group ??
-        (locale == AppLocale.bn ? 'খরচের ক্যাটাগরি' : 'Expense Category');
+        (effectiveType == AccountType.income
+            ? (locale == AppLocale.bn ? 'আয়ের ক্যাটাগরি' : 'Income Category')
+            : (locale == AppLocale.bn ? 'খরচের ক্যাটাগরি' : 'Expense Category'));
     final String subCategoryLabel = selectedCategory?.name ??
         placeholder ??
         (locale == AppLocale.bn ? 'ক্যাটাগরি নির্বাচন করুন' : 'Select category');
@@ -384,12 +484,14 @@ class GroupedCategorySelectorField extends StatelessWidget {
 }
 
 /// Opens a rounded modal bottom sheet (`82%` max height) with instant search
-/// and collapsible Category Group cards for selecting an expense sub-category.
+/// and collapsible Category Group cards for selecting an expense or income
+/// sub-category.
 Future<FamilyAccount?> showGroupedCategoryPicker(
   BuildContext context, {
   required List<FamilyAccount> categories,
   String? selectedCategoryId,
   required AppLocale locale,
+  AccountType? accountType,
 }) {
   return showModalBottomSheet<FamilyAccount>(
     context: context,
@@ -416,6 +518,7 @@ Future<FamilyAccount?> showGroupedCategoryPicker(
               categories: categories,
               selectedCategoryId: selectedCategoryId,
               locale: locale,
+              accountType: accountType,
             ),
           ),
         ],
@@ -429,11 +532,13 @@ class _GroupedCategoryPickerSheet extends StatefulWidget {
     required this.categories,
     required this.selectedCategoryId,
     required this.locale,
+    this.accountType,
   });
 
   final List<FamilyAccount> categories;
   final String? selectedCategoryId;
   final AppLocale locale;
+  final AccountType? accountType;
 
   @override
   State<_GroupedCategoryPickerSheet> createState() =>
@@ -443,6 +548,7 @@ class _GroupedCategoryPickerSheet extends StatefulWidget {
 class _GroupedCategoryPickerSheetState
     extends State<_GroupedCategoryPickerSheet> {
   late final TextEditingController _searchController;
+  late final AccountType _effectiveAccountType;
   late final List<CategoryGroupSection> _sections;
   late final Set<String> _expandedGroups;
   String _searchQuery = '';
@@ -451,7 +557,14 @@ class _GroupedCategoryPickerSheetState
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _sections = groupCategoriesByGroup(widget.categories, widget.locale);
+    _effectiveAccountType = widget.accountType ??
+        widget.categories.firstOrNull?.accountType ??
+        AccountType.expense;
+    _sections = groupCategoriesByGroup(
+      widget.categories,
+      widget.locale,
+      accountType: _effectiveAccountType,
+    );
     _expandedGroups = <String>{};
 
     final String? selectedId = widget.selectedCategoryId;
@@ -534,9 +647,13 @@ class _GroupedCategoryPickerSheetState
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          widget.locale == AppLocale.bn
-                              ? 'খরচের ক্যাটাগরি নির্বাচন'
-                              : 'Select Expense Category',
+                          _effectiveAccountType == AccountType.income
+                              ? (widget.locale == AppLocale.bn
+                                  ? 'আয়ের ক্যাটাগরি নির্বাচন'
+                                  : 'Select Income Category')
+                              : (widget.locale == AppLocale.bn
+                                  ? 'খরচের ক্যাটাগরি নির্বাচন'
+                                  : 'Select Expense Category'),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
@@ -574,9 +691,13 @@ class _GroupedCategoryPickerSheetState
                 Flexible(
                   child: widget.categories.isEmpty
                       ? _PickerEmptyMessage(
-                          message: widget.locale == AppLocale.bn
-                              ? 'কোনো খরচের ক্যাটাগরি পাওয়া যায়নি'
-                              : 'No expense categories available',
+                          message: _effectiveAccountType == AccountType.income
+                              ? (widget.locale == AppLocale.bn
+                                  ? 'কোনো আয়ের ক্যাটাগরি পাওয়া যায়নি'
+                                  : 'No income categories available')
+                              : (widget.locale == AppLocale.bn
+                                  ? 'কোনো খরচের ক্যাটাগরি পাওয়া যায়নি'
+                                  : 'No expense categories available'),
                         )
                       : isSearching
                           ? _buildSearchResultsList(searchResults)

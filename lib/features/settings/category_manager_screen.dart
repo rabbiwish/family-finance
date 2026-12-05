@@ -28,8 +28,12 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
   AccountType _selectedType = AccountType.expense;
   String? _busyAccountId;
   String _searchQuery = '';
-  final Set<String> _expandedGroupKeys = <String>{};
-  bool _initializedExpandedGroups = false;
+  final Map<AccountType, Set<String>> _expandedGroupKeysByType =
+      <AccountType, Set<String>>{
+    AccountType.expense: <String>{},
+    AccountType.income: <String>{},
+  };
+  final Set<AccountType> _initializedExpandedTypes = <AccountType>{};
 
   @override
   void initState() {
@@ -43,10 +47,15 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
     super.dispose();
   }
 
-  List<String> _collectCustomExpenseGroups(List<FamilyAccount> accounts) {
+  List<String> _collectCustomGroups(
+    List<FamilyAccount> accounts,
+    AccountType type,
+  ) {
+    final List<String> standardGroups = type == AccountType.income
+        ? standardIncomeCategoryGroups
+        : standardExpenseCategoryGroups;
     final Set<String> standardNormalized = <String>{
-      for (final String g in standardExpenseCategoryGroups)
-        normalizeCategorySearchText(g),
+      for (final String g in standardGroups) normalizeCategorySearchText(g),
     };
     final List<String> custom = <String>[];
     final Set<String> seenCustom = <String>{};
@@ -54,7 +63,7 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
     for (final FamilyAccount acc in accounts) {
       if (acc.isSystem ||
           acc.subtype != AccountSubtype.category ||
-          acc.accountType != AccountType.expense) {
+          acc.accountType != type) {
         continue;
       }
       final String? canonical = canonicalizeCategoryGroup(acc.categoryGroup);
@@ -74,13 +83,16 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
     required List<String> customGroups,
     FamilyAccount? existing,
   }) {
+    final List<String> standardGroups = _selectedType == AccountType.income
+        ? standardIncomeCategoryGroups
+        : standardExpenseCategoryGroups;
     return showBlurredModalSheet<void>(
       context,
       child: _CategoryEditSheet(
         familyId: familyId,
         accountType: _selectedType,
         availableGroups: <String>[
-          ...standardExpenseCategoryGroups,
+          ...standardGroups,
           ...customGroups,
         ],
         existing: existing,
@@ -123,10 +135,12 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
     }
   }
 
-  void _toggleGroupExpansion(String groupKey) {
+  void _toggleGroupExpansion(AccountType type, String groupKey) {
     setState(() {
-      if (!_expandedGroupKeys.add(groupKey)) {
-        _expandedGroupKeys.remove(groupKey);
+      final Set<String> expanded =
+          _expandedGroupKeysByType.putIfAbsent(type, () => <String>{});
+      if (!expanded.add(groupKey)) {
+        expanded.remove(groupKey);
       }
     });
   }
@@ -142,7 +156,7 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
 
     final bool isHead = membership?.member.role == MemberRole.head;
     final List<String> customGroups = metadataAsync.hasValue
-        ? _collectCustomExpenseGroups(metadataAsync.value!.accounts)
+        ? _collectCustomGroups(metadataAsync.value!.accounts, _selectedType)
         : const <String>[];
 
     return Scaffold(
@@ -191,8 +205,16 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
                         _CategoryTypeTabs(
                           selectedType: _selectedType,
                           strings: strings,
-                          onChanged: (AccountType type) =>
-                              setState(() => _selectedType = type),
+                          onChanged: (AccountType type) {
+                            if (_selectedType == type) {
+                              return;
+                            }
+                            setState(() {
+                              _selectedType = type;
+                              _searchController.clear();
+                              _searchQuery = '';
+                            });
+                          },
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
@@ -208,34 +230,36 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
                                 : 'Add New Category',
                           ),
                         ),
-                        if (_selectedType == AccountType.expense) ...<Widget>[
-                          const SizedBox(height: 12),
-                          TextField(
-                            key: const Key('category_manager_search'),
-                            controller: _searchController,
-                            onChanged: (String value) =>
-                                setState(() => _searchQuery = value),
-                            decoration: InputDecoration(
-                              hintText: strings.isBengali
-                                  ? 'খরচের ক্যাটাগরি বা গ্রুপ খুঁজুন...'
-                                  : 'Search expense category or group...',
-                              prefixIcon:
-                                  const Icon(Icons.search_rounded, size: 20),
-                              suffixIcon: _searchQuery.isNotEmpty
-                                  ? IconButton(
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() => _searchQuery = '');
-                                      },
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 18,
-                                      ),
-                                    )
-                                  : null,
-                            ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('category_manager_search'),
+                          controller: _searchController,
+                          onChanged: (String value) =>
+                              setState(() => _searchQuery = value),
+                          decoration: InputDecoration(
+                            hintText: _selectedType == AccountType.income
+                                ? (strings.isBengali
+                                    ? 'আয়ের ক্যাটাগরি বা গ্রুপ খুঁজুন...'
+                                    : 'Search income category or group...')
+                                : (strings.isBengali
+                                    ? 'খরচের ক্যাটাগরি বা গ্রুপ খুঁজুন...'
+                                    : 'Search expense category or group...'),
+                            prefixIcon:
+                                const Icon(Icons.search_rounded, size: 20),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                  )
+                                : null,
                           ),
-                        ],
+                        ),
                         const SizedBox(height: 16),
                         ..._buildCategorySections(
                           context: context,
@@ -272,54 +296,15 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
           )
           .toList();
 
-      if (_selectedType == AccountType.expense) {
-        return _buildGroupedExpenseSections(
-          context: context,
-          familyId: familyId,
-          categories: categories,
-          customGroups: customGroups,
-          locale: locale,
-          strings: strings,
-        );
-      }
-
-      final List<FamilyAccount> active =
-          categories.where((FamilyAccount c) => !c.isArchived).toList();
-      final List<FamilyAccount> archived =
-          categories.where((FamilyAccount c) => c.isArchived).toList();
-
-      return <Widget>[
-        _CategoryGroupCard(
-          title: strings.isBengali ? 'সক্রিয় ক্যাটাগরি' : 'Active Categories',
-          categories: active,
-          strings: strings,
-          busyAccountId: _busyAccountId,
-          onRename: (FamilyAccount cat) => _openCategorySheet(
-            familyId: familyId,
-            customGroups: customGroups,
-            existing: cat,
-          ),
-          onToggleArchive: (FamilyAccount cat) =>
-              _toggleArchive(cat, strings),
-        ),
-        if (archived.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 16),
-          _CategoryGroupCard(
-            title:
-                strings.isBengali ? 'আর্কাইভ করা' : 'Archived Categories',
-            categories: archived,
-            strings: strings,
-            busyAccountId: _busyAccountId,
-            onRename: (FamilyAccount cat) => _openCategorySheet(
-              familyId: familyId,
-              customGroups: customGroups,
-              existing: cat,
-            ),
-            onToggleArchive: (FamilyAccount cat) =>
-                _toggleArchive(cat, strings),
-          ),
-        ],
-      ];
+      return _buildGroupedCategorySections(
+        context: context,
+        familyId: familyId,
+        accountType: _selectedType,
+        categories: categories,
+        customGroups: customGroups,
+        locale: locale,
+        strings: strings,
+      );
     }
 
     if (metadataAsync.hasError) {
@@ -351,9 +336,10 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
     ];
   }
 
-  List<Widget> _buildGroupedExpenseSections({
+  List<Widget> _buildGroupedCategorySections({
     required BuildContext context,
     required String familyId,
+    required AccountType accountType,
     required List<FamilyAccount> categories,
     required List<String> customGroups,
     required AppLocale locale,
@@ -377,8 +363,11 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
       ...filtered.where((FamilyAccount c) => c.isArchived),
     ];
 
-    final List<CategoryGroupSection> sections =
-        groupCategoriesByGroup(ordered, locale);
+    final List<CategoryGroupSection> sections = groupCategoriesByGroup(
+      ordered,
+      locale,
+      accountType: accountType,
+    );
 
     if (sections.isEmpty) {
       return <Widget>[
@@ -400,14 +389,16 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
       ];
     }
 
-    if (!_initializedExpandedGroups && !isSearching) {
-      _initializedExpandedGroups = true;
+    final Set<String> expandedKeys =
+        _expandedGroupKeysByType.putIfAbsent(accountType, () => <String>{});
+    if (!_initializedExpandedTypes.contains(accountType) && !isSearching) {
+      _initializedExpandedTypes.add(accountType);
       if (sections.length <= 2) {
-        _expandedGroupKeys.addAll(
+        expandedKeys.addAll(
           sections.map((CategoryGroupSection s) => s.key),
         );
       } else {
-        _expandedGroupKeys.add(sections.first.key);
+        expandedKeys.add(sections.first.key);
       }
     }
 
@@ -415,17 +406,18 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
       final int idx = entry.key;
       final CategoryGroupSection section = entry.value;
       final bool isExpanded =
-          isSearching || _expandedGroupKeys.contains(section.key);
+          isSearching || expandedKeys.contains(section.key);
 
       return Padding(
         padding: EdgeInsets.only(bottom: idx < sections.length - 1 ? 12 : 0),
-        child: _CollapsibleExpenseGroupCard(
+        child: _CollapsibleCategoryGroupCard(
           section: section,
           isExpanded: isExpanded,
           locale: locale,
           strings: strings,
           busyAccountId: _busyAccountId,
-          onToggleExpand: () => _toggleGroupExpansion(section.key),
+          onToggleExpand: () =>
+              _toggleGroupExpansion(accountType, section.key),
           onRename: (FamilyAccount cat) => _openCategorySheet(
             familyId: familyId,
             customGroups: customGroups,
@@ -526,8 +518,8 @@ class _SegmentButton extends StatelessWidget {
   }
 }
 
-class _CollapsibleExpenseGroupCard extends StatelessWidget {
-  const _CollapsibleExpenseGroupCard({
+class _CollapsibleCategoryGroupCard extends StatelessWidget {
+  const _CollapsibleCategoryGroupCard({
     required this.section,
     required this.isExpanded,
     required this.locale,
@@ -661,71 +653,6 @@ class _CollapsibleExpenseGroupCard extends StatelessWidget {
   }
 }
 
-class _CategoryGroupCard extends StatelessWidget {
-  const _CategoryGroupCard({
-    required this.title,
-    required this.categories,
-    required this.strings,
-    required this.busyAccountId,
-    required this.onRename,
-    required this.onToggleArchive,
-  });
-
-  final String title;
-  final List<FamilyAccount> categories;
-  final AppStrings strings;
-  final String? busyAccountId;
-  final ValueChanged<FamilyAccount> onRename;
-  final ValueChanged<FamilyAccount> onToggleArchive;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: AppTheme.elevatedCardDecoration(radius: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          if (categories.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                strings.isBengali
-                    ? 'কোনো ক্যাটাগরি নেই'
-                    : 'No categories found',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            )
-          else
-            Column(
-              children: List<Widget>.generate(
-                categories.length,
-                (int index) {
-                  final FamilyAccount category = categories[index];
-                  return Column(
-                    children: <Widget>[
-                      _CategoryItemRow(
-                        category: category,
-                        strings: strings,
-                        isBusy: busyAccountId == category.id,
-                        onRename: () => onRename(category),
-                        onToggleArchive: () => onToggleArchive(category),
-                      ),
-                      if (index < categories.length - 1)
-                        const Divider(height: 1),
-                    ],
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CategoryItemRow extends StatelessWidget {
   const _CategoryItemRow({
     required this.category,
@@ -832,18 +759,16 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
       }
     }
 
-    if (widget.accountType == AccountType.expense) {
-      if (widget.existing != null) {
-        final String? existingGroup =
-            canonicalizeCategoryGroup(widget.existing!.categoryGroup);
-        if (existingGroup != null &&
-            seen.add(normalizeCategorySearchText(existingGroup))) {
-          _groupOptions.add(existingGroup);
-        }
-        _selectedCategoryGroup = existingGroup;
-      } else {
-        _selectedCategoryGroup = _groupOptions.firstOrNull;
+    if (widget.existing != null) {
+      final String? existingGroup =
+          canonicalizeCategoryGroup(widget.existing!.categoryGroup);
+      if (existingGroup != null &&
+          seen.add(normalizeCategorySearchText(existingGroup))) {
+        _groupOptions.add(existingGroup);
       }
+      _selectedCategoryGroup = existingGroup;
+    } else {
+      _selectedCategoryGroup = _groupOptions.firstOrNull;
     }
   }
 
@@ -876,9 +801,7 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
       final AssetsAndSettingsRepository repo =
           ref.read(assetsAndSettingsRepositoryProvider);
       final FamilyAccount? existing = widget.existing;
-      final String? groupToSave = widget.accountType == AccountType.expense
-          ? _selectedCategoryGroup
-          : null;
+      final String? groupToSave = _selectedCategoryGroup;
 
       if (existing == null) {
         await repo.createAccount(
@@ -915,7 +838,6 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bool isExpense = widget.accountType == AccountType.expense;
 
     return Material(
       color: Colors.transparent,
@@ -955,67 +877,69 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 14),
-                if (isExpense) ...<Widget>[
-                  DropdownButtonFormField<String?>(
-                    key: const Key('category_group_dropdown'),
-                    initialValue: _selectedCategoryGroup,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: strings.isBengali
-                          ? 'ক্যাটাগরি গ্রুপ'
-                          : 'Category Group',
-                      prefixIcon: Icon(
-                        iconForCategoryGroup(_selectedCategoryGroup),
-                        size: 19,
-                        color: colorForCategoryGroup(_selectedCategoryGroup),
+                DropdownButtonFormField<String?>(
+                  key: const Key('category_group_dropdown'),
+                  initialValue: _selectedCategoryGroup,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: strings.isBengali
+                        ? 'ক্যাটাগরি গ্রুপ'
+                        : 'Category Group',
+                    prefixIcon: Icon(
+                      iconForCategoryGroup(_selectedCategoryGroup),
+                      size: 19,
+                      color: colorForCategoryGroup(_selectedCategoryGroup),
+                    ),
+                  ),
+                  items: <DropdownMenuItem<String?>>[
+                    if (_selectedCategoryGroup == null)
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(
+                          strings.isBengali
+                              ? 'গ্রুপ নেই (অন্যান্য)'
+                              : 'No Group (Uncategorized)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ..._groupOptions.map(
+                      (String group) => DropdownMenuItem<String?>(
+                        value: group,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              iconForCategoryGroup(group),
+                              size: 17,
+                              color: colorForCategoryGroup(group),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                group,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    items: <DropdownMenuItem<String?>>[
-                      if (_selectedCategoryGroup == null)
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(
-                            strings.isBengali
-                                ? 'গ্রুপ নেই (অন্যান্য)'
-                                : 'No Group (Uncategorized)',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ..._groupOptions.map(
-                        (String group) => DropdownMenuItem<String?>(
-                          value: group,
-                          child: Row(
-                            children: <Widget>[
-                              Icon(
-                                iconForCategoryGroup(group),
-                                size: 17,
-                                color: colorForCategoryGroup(group),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  group,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    onChanged: (String? value) =>
-                        setState(() => _selectedCategoryGroup = value),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                  ],
+                  onChanged: (String? value) =>
+                      setState(() => _selectedCategoryGroup = value),
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   key: const Key('category_name_input'),
                   controller: _controller,
                   decoration: InputDecoration(
                     labelText: strings.categoryLabel,
-                    hintText: strings.isBengali
-                        ? 'যেমন: ইন্টারনেট বিল'
-                        : 'e.g. Internet Bill',
+                    hintText: widget.accountType == AccountType.income
+                        ? (strings.isBengali
+                            ? 'যেমন: উৎসব বোনাস'
+                            : 'e.g. Festival Bonus')
+                        : (strings.isBengali
+                            ? 'যেমন: ইন্টারনেট বিল'
+                            : 'e.g. Internet Bill'),
                   ),
                   onSubmitted: (_) => _save(strings),
                 ),
