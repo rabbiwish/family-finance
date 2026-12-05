@@ -35,7 +35,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     final AsyncValue<FamilyLedgerMetadata> metadataAsync =
         ref.watch(familyLedgerMetadataProvider);
 
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final bool isHead = membership?.member.role == MemberRole.head;
 
     return SafeArea(

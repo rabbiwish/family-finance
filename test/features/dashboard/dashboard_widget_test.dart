@@ -217,7 +217,7 @@ const ActiveFamilyContext _sampleMembership = ActiveFamilyContext(
 );
 
 Future<LocalCacheService> _createCache([
-  Map<String, Object> initialValues = const <String, Object>{},
+  Map<String, Object> initialValues = const <String, Object>{'app_locale': 'bn'},
 ]) async {
   SharedPreferences.setMockInitialValues(initialValues);
   final SharedPreferences prefs = await SharedPreferences.getInstance();

@@ -353,7 +353,7 @@ class _TransactionDetailSheetState
     final AsyncValue<FamilyLedgerMetadata> metadataAsync =
         ref.watch(familyLedgerMetadataProvider);
 
-    final String symbol = membership?.family.currencySymbol ?? '৳';
+    final String symbol = membership?.family.currencySymbol ?? r'$';
     final List<FamilyAccount> accounts =
         metadataAsync.value?.accounts ?? const <FamilyAccount>[];
     final style = txEntryVisualStyle(

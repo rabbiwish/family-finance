@@ -165,7 +165,7 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
         ref.watch(projectsOverviewProvider);
 
     final bool isHead = membership?.member.isHead ?? false;
-    final String symbol = membership?.family.currencySymbol ?? '৳';
+    final String symbol = membership?.family.currencySymbol ?? r'$';
 
     return Scaffold(
       appBar: AppBar(
@@ -879,7 +879,7 @@ class _EditProjectSheetState extends ConsumerState<_EditProjectSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
 
     return PlanningSheetShell(
       title: strings.isBengali ? 'প্রোজেক্ট সম্পাদনা' : 'Edit Project',
@@ -1080,7 +1080,7 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
     final bool isEditing = widget.existingTask != null;
 
     return PlanningSheetShell(

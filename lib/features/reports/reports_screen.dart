@@ -145,7 +145,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ref.watch(monthlyBudgetsProvider(selectedYearMonth));
 
     final String familyName = membership?.family.name ?? strings.appTitle;
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final MonthlyReportData? loadedReport = reportAsync.value?.report;
     final MonthlyBudgetsOverview? loadedBudgets = budgetsAsync.value;
     void openPlanning() => navigateToPlanningRoute(
@@ -1444,7 +1444,7 @@ class _ZeroSpendCategoriesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            strings.whereNotSpentTitle,
+            strings.whereNotSpentTitleForSymbol(currencySymbol),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),

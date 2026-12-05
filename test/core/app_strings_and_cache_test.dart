@@ -20,6 +20,12 @@ void main() {
       expect(en.formatMonthYear('2026-01'), 'January 2026');
       expect(bn.navHome, 'হোম');
       expect(en.navHome, 'Home');
+      expect(bn.whereNotSpentTitleForSymbol(r'$'), 'কোথায় খরচ হলো না (\$০)');
+      expect(bn.whereNotSpentTitleForSymbol('৳'), 'কোথায় খরচ হলো না (৳০)');
+      expect(en.whereNotSpentTitleForSymbol(r'$'), 'Zero-Spend Categories');
+      expect(AppLocale.fromCode(null), AppLocale.en);
+      expect(AppLocale.fromCode('en'), AppLocale.en);
+      expect(AppLocale.fromCode('bn'), AppLocale.bn);
     });
   });
 
@@ -61,9 +67,12 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final cache = LocalCacheService(prefs);
 
-      expect(cache.getLocale(), AppLocale.bn);
+      expect(cache.getLocale(), AppLocale.en);
       expect(cache.getHideBalances(), isFalse);
       expect(cache.readJson('missing'), isNull);
+
+      await cache.setLocale(AppLocale.bn);
+      expect(cache.getLocale(), AppLocale.bn);
 
       await cache.setLocale(AppLocale.en);
       await cache.setHideBalances(true);

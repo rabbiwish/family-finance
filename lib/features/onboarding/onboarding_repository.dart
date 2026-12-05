@@ -70,8 +70,8 @@ abstract class OnboardingRepository {
   Future<String> createFamily({
     required String familyName,
     required String displayName,
-    String currencyCode = 'BDT',
-    String currencySymbol = '৳',
+    String currencyCode = 'USD',
+    String currencySymbol = r'$',
   });
 
   Future<String> joinFamilyByToken({
@@ -143,8 +143,8 @@ class SupabaseOnboardingRepository implements OnboardingRepository {
   Future<String> createFamily({
     required String familyName,
     required String displayName,
-    String currencyCode = 'BDT',
-    String currencySymbol = '৳',
+    String currencyCode = 'USD',
+    String currencySymbol = r'$',
   }) async {
     final SupabaseClient client = _requireClient();
     final dynamic result = await client.rpc(

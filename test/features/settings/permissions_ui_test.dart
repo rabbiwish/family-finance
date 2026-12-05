@@ -450,8 +450,10 @@ List<JournalEntrySummary> _sampleEntries() {
   ];
 }
 
-Future<LocalCacheService> _createCache() async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+Future<LocalCacheService> _createCache([
+  Map<String, Object> initialValues = const <String, Object>{'app_locale': 'bn'},
+]) async {
+  SharedPreferences.setMockInitialValues(initialValues);
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   return LocalCacheService(prefs);
 }
@@ -993,7 +995,9 @@ void main() {
           find.byKey(const Key('family_name_edit_input')),
           'রহমান পরিবার আপডেটেড',
         );
-        await tester.tap(find.text('USD (\$)'));
+        await tester.tap(find.byKey(const Key('settings_currency_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('popular_currency_USD')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('save_family_settings_button')));
         await tester.pumpAndSettle();
@@ -1127,6 +1131,82 @@ void main() {
         await tester.tap(find.byKey(const Key('settings_categories_tile')));
         await tester.pumpAndSettle();
         expect(find.byType(CategoryManagerScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '7. SettingsScreen defaults to English when unstored and lets HEAD switch language & pick currency from App Preferences',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache(<String, Object>{});
+        final _FakeAuthRepository authRepo = _FakeAuthRepository(
+          const AuthUserSnapshot(
+            id: 'user-head',
+            email: 'rokib@example.com',
+            displayName: 'Rakib',
+          ),
+        );
+        final _FakeOnboardingRepository onboardingRepo =
+            _FakeOnboardingRepository(
+          const ActiveFamilyContext(
+            family: _sampleFamily,
+            member: _headMember,
+          ),
+        );
+        final _FakeTransactionsRepository txRepo = _FakeTransactionsRepository(
+          metadata: _sampleMetadata(),
+          entries: _sampleEntries(),
+        );
+        final _FakeAssetsAndSettingsRepository assetsRepo =
+            _FakeAssetsAndSettingsRepository();
+
+        await _pumpScopedWidget(
+          tester,
+          home: const SettingsScreen(),
+          currentMember: _headMember,
+          authRepo: authRepo,
+          onboardingRepo: onboardingRepo,
+          txRepo: txRepo,
+          assetsRepo: assetsRepo,
+          cache: cache,
+        );
+
+        expect(cache.getLocale(), AppLocale.en);
+        expect(find.text('Family & Settings'), findsOneWidget);
+        expect(find.text('Language (English / বাংলা)'), findsOneWidget);
+        expect(
+          find.byKey(const Key('settings_preferences_currency_tile')),
+          findsOneWidget,
+        );
+
+        // Quick-pick RUB from App Preferences currency tile
+        await tester.ensureVisible(
+          find.byKey(const Key('settings_preferences_currency_tile')),
+        );
+        await tester.tap(
+          find.byKey(const Key('settings_preferences_currency_tile')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('currency_picker_search')),
+          'ruble',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('currency_picker_item_RUB')));
+        await tester.pumpAndSettle();
+
+        expect(assetsRepo.updateFamilySettingsCalls, 1);
+        expect(assetsRepo.lastUpdatedCurrencyCode, 'RUB');
+        expect(assetsRepo.lastUpdatedCurrencySymbol, '₽');
+
+        // Switch seamlessly to Bangla
+        await tester.ensureVisible(
+          find.byKey(const Key('settings_language_toggle')),
+        );
+        await tester.tap(find.text('বাংলা'));
+        await tester.pumpAndSettle();
+
+        expect(cache.getLocale(), AppLocale.bn);
+        expect(find.text('ফ্যামিলি ও সেটিংস'), findsOneWidget);
       },
     );
   });

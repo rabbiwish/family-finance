@@ -1,17 +1,17 @@
 import '../money/paisa_formatter.dart';
 
-/// Supported UI and PDF report locales. Bengali (`bn`) is the default.
+/// Supported UI and PDF report locales. English (`en`) is the default.
 enum AppLocale {
-  bn,
-  en;
+  en,
+  bn;
 
   String get code => name;
 
   static AppLocale fromCode(String? code) {
-    if (code == 'en') {
-      return AppLocale.en;
+    if (code == 'bn') {
+      return AppLocale.bn;
     }
-    return AppLocale.bn;
+    return AppLocale.en;
   }
 }
 
@@ -252,7 +252,19 @@ class AppStrings {
   String get whereSpentTitle =>
       isBengali ? 'কোথায় খরচ হলো' : 'Where Money Was Spent';
   String get whereNotSpentTitle =>
-      isBengali ? 'কোথায় খরচ হলো না (৳০)' : 'Zero-Spend Categories';
+      isBengali ? 'কোথায় খরচ হলো না' : 'Zero-Spend Categories';
+
+  String whereNotSpentTitleForSymbol(String currencySymbol) {
+    if (!isBengali) {
+      return whereNotSpentTitle;
+    }
+    final String zeroAmount = PaisaFormatter.format(
+      0,
+      symbol: currencySymbol,
+      locale: locale,
+    );
+    return '$whereNotSpentTitle ($zeroAmount)';
+  }
   String get allCategoriesSpent => isBengali
       ? 'এই মাসে সব সক্রিয় খরচের ক্যাটাগরিতেই ব্যয় হয়েছে'
       : 'All active expense categories had spending this month';

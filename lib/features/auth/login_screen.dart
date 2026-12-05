@@ -7,7 +7,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_repository.dart';
 
-/// Compact segmented pill to toggle between Bengali (`বাংলা`) and English (`EN`).
+/// Compact segmented pill to toggle between English (`EN`) and Bengali (`বাংলা`).
 class LanguageTogglePill extends ConsumerWidget {
   const LanguageTogglePill({super.key});
 
@@ -27,16 +27,16 @@ class LanguageTogglePill extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           _LocaleSegment(
-            label: 'বাংলা',
-            selected: isBn,
-            onTap: () =>
-                ref.read(appLocaleProvider.notifier).setLocale(AppLocale.bn),
-          ),
-          _LocaleSegment(
             label: 'EN',
             selected: !isBn,
             onTap: () =>
                 ref.read(appLocaleProvider.notifier).setLocale(AppLocale.en),
+          ),
+          _LocaleSegment(
+            label: 'বাংলা',
+            selected: isBn,
+            onTap: () =>
+                ref.read(appLocaleProvider.notifier).setLocale(AppLocale.bn),
           ),
         ],
       ),

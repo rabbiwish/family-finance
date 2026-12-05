@@ -193,7 +193,7 @@ class _ShoppingListDetailScreenState
     final List<FamilyProject> projects =
         ref.watch(projectsOverviewProvider).value ?? const <FamilyProject>[];
 
-    final String symbol = membership?.family.currencySymbol ?? '৳';
+    final String symbol = membership?.family.currencySymbol ?? r'$';
     final FamilyLedgerMetadata? metadata = metadataAsync.value;
     final List<FamilyAccount> expenseCategories = metadata != null
         ? activeExpenseCategories(metadata.accounts)
@@ -1409,7 +1409,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
     final String currentAsciiQty = PaisaFormatter.toLocalizedDigits(
       _qtyController.text.trim(),
       AppLocale.en,
@@ -1804,7 +1804,7 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
 
     return PlanningSheetShell(
       title: strings.isBengali ? 'দাম ইনপুট' : 'Enter Actual Price',

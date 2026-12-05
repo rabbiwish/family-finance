@@ -96,6 +96,8 @@ class _FakeOnboardingRepository implements OnboardingRepository {
   Object? joinError;
   String? lastJoinedToken;
   String? lastJoinedDisplayName;
+  String? lastCreatedCurrencyCode;
+  String? lastCreatedCurrencySymbol;
 
   @override
   Future<ActiveFamilyContext?> fetchActiveFamilyContext(String userId) async {
@@ -106,9 +108,11 @@ class _FakeOnboardingRepository implements OnboardingRepository {
   Future<String> createFamily({
     required String familyName,
     required String displayName,
-    String currencyCode = 'BDT',
-    String currencySymbol = '৳',
+    String currencyCode = 'USD',
+    String currencySymbol = r'$',
   }) async {
+    lastCreatedCurrencyCode = currencyCode;
+    lastCreatedCurrencySymbol = currencySymbol;
     activeContext = ActiveFamilyContext(
       family: Family(
         id: 'fam-1',
@@ -164,8 +168,9 @@ Future<void> _pumpApp(
     url: 'https://demo.supabase.co',
     anonKey: 'demo-anon-key',
   ),
+  Map<String, Object> initialPrefs = const <String, Object>{},
 }) async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(initialPrefs);
   final SharedPreferences prefs = await SharedPreferences.getInstance();
 
   await tester.pumpWidget(
@@ -214,7 +219,7 @@ void main() {
   });
 
   group('Onboarding routing & guards', () {
-    testWidgets('unauthenticated user automatically routes to LoginScreen', (
+    testWidgets('unauthenticated user automatically routes to LoginScreen in English by default', (
       WidgetTester tester,
     ) async {
       final authRepo = _FakeAuthRepository();
@@ -228,7 +233,7 @@ void main() {
       );
 
       expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.text('Google দিয়ে লগইন করুন'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.byType(FamilySetupScreen), findsNothing);
     });
 
@@ -246,18 +251,24 @@ void main() {
           config: const SupabaseConfig(url: '', anonKey: ''),
         );
 
+        expect(find.textContaining('Pass SUPABASE_URL'), findsOneWidget);
+        expect(find.text('Continue with Google'), findsOneWidget);
+
+        await tester.tap(find.text('বাংলা'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Google দিয়ে লগইন করুন'), findsOneWidget);
         expect(find.textContaining('SUPABASE_URL'), findsOneWidget);
 
         await tester.tap(find.text('EN'));
         await tester.pumpAndSettle();
 
         expect(find.text('Continue with Google'), findsOneWidget);
-        expect(find.textContaining('Pass SUPABASE_URL'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'authenticated user with null membership routes to FamilySetupScreen showing both options',
+      'authenticated user with null membership routes to FamilySetupScreen showing USD default & world currency picker',
       (WidgetTester tester) async {
         final authRepo = _FakeAuthRepository(
           initialUser: const AuthUserSnapshot(
@@ -276,15 +287,18 @@ void main() {
         );
 
         expect(find.byType(FamilySetupScreen), findsOneWidget);
-        expect(find.text('নতুন ফ্যামিলি তৈরি করুন'), findsWidgets);
+        expect(find.text('Create New Family'), findsWidgets);
         expect(find.textContaining('QR'), findsWidgets);
-        expect(find.textContaining('স্ক্যান করে যোগ দিন'), findsWidgets);
+        expect(find.text('Scan QR to Join'), findsWidgets);
+        expect(find.byKey(const Key('setup_currency_selector')), findsOneWidget);
+        expect(find.text('USD'), findsOneWidget);
+        expect(find.text('US Dollar'), findsOneWidget);
         expect(find.byType(LoginScreen), findsNothing);
       },
     );
 
     testWidgets(
-      'creating a family on FamilySetupScreen navigates to /home',
+      'creating a family on FamilySetupScreen defaults to USD and supports picking any world currency',
       (WidgetTester tester) async {
         final authRepo = _FakeAuthRepository(
           initialUser: const AuthUserSnapshot(
@@ -302,15 +316,33 @@ void main() {
           onboardingRepo: onboardingRepo,
         );
 
+        // Pick EUR from world currency picker
+        await tester.ensureVisible(
+          find.byKey(const Key('setup_currency_selector')),
+        );
+        await tester.tap(find.byKey(const Key('setup_currency_selector')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('currency_picker_search')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('currency_picker_search')),
+          'euro',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('currency_picker_item_EUR')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('EUR'), findsOneWidget);
+        expect(find.text('Euro'), findsOneWidget);
+
         final Finder familyNameField = find.widgetWithText(
           TextFormField,
-          AppStrings.of(AppLocale.bn).familyNameLabel,
+          AppStrings.of(AppLocale.en).familyNameLabel,
         );
         await tester.enterText(familyNameField, 'আহমেদ পরিবার');
 
         final Finder createBtn = find.widgetWithText(
           FilledButton,
-          AppStrings.of(AppLocale.bn).createNewFamily,
+          AppStrings.of(AppLocale.en).createNewFamily,
         );
         await tester.ensureVisible(createBtn);
         await tester.tap(createBtn);
@@ -318,6 +350,8 @@ void main() {
 
         expect(find.byType(FamilySetupScreen), findsNothing);
         expect(find.text('আহমেদ পরিবার'), findsOneWidget);
+        expect(onboardingRepo.lastCreatedCurrencyCode, 'EUR');
+        expect(onboardingRepo.lastCreatedCurrencySymbol, '€');
       },
     );
 
@@ -379,6 +413,7 @@ void main() {
           tester,
           authRepo: authRepo,
           onboardingRepo: onboardingRepo,
+          initialPrefs: const <String, Object>{'app_locale': 'bn'},
         );
 
         expect(find.byType(FamilySetupScreen), findsOneWidget);
@@ -438,7 +473,7 @@ void main() {
 
         final Finder scanButton = find.widgetWithText(
           OutlinedButton,
-          AppStrings.of(AppLocale.bn).scanQrToJoin,
+          AppStrings.of(AppLocale.en).scanQrToJoin,
         );
         await tester.ensureVisible(scanButton);
         await tester.tap(scanButton);
@@ -453,7 +488,7 @@ void main() {
 
         final Finder joinButton = find.widgetWithText(
           FilledButton,
-          AppStrings.of(AppLocale.bn).joinFamilyButton,
+          AppStrings.of(AppLocale.en).joinFamilyButton,
         );
         await tester.ensureVisible(joinButton);
         await tester.tap(joinButton);
@@ -461,7 +496,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(
-          find.text(AppStrings.of(AppLocale.bn).invalidQrError),
+          find.text(AppStrings.of(AppLocale.en).invalidQrError),
           findsWidgets,
         );
         expect(onboardingRepo.lastJoinedToken, validHexToken);

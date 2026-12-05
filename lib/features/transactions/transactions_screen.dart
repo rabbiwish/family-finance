@@ -99,7 +99,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final AsyncValue<List<JournalEntrySummary>> entriesAsync =
         ref.watch(transactionsListProvider);
 
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final List<FamilyMember> members =
         metadataAsync.value?.members ?? const <FamilyMember>[];
     final List<FamilyAccount> accounts =

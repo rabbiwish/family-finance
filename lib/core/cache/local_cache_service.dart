@@ -18,6 +18,7 @@ class LocalCacheService {
     return LocalCacheService(prefs);
   }
 
+  /// Returns the stored [AppLocale], defaulting to [AppLocale.en] when unset.
   AppLocale getLocale() => AppLocale.fromCode(_prefs.getString(_localeKey));
 
   Future<bool> setLocale(AppLocale locale) =>

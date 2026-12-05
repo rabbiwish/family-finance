@@ -623,8 +623,8 @@ class DemoLedgerStore
   Future<String> createFamily({
     required String familyName,
     required String displayName,
-    String currencyCode = 'BDT',
-    String currencySymbol = '৳',
+    String currencyCode = 'USD',
+    String currencySymbol = r'$',
   }) async {
     _family = Family(
       id: _family.id,

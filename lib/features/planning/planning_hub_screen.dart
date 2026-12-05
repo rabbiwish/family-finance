@@ -130,7 +130,7 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
         ref.watch(currentMembershipProvider).value;
     final bool isHead = membership?.member.isHead ?? false;
     final String familyId = membership?.family.id ?? '';
-    final String symbol = membership?.family.currencySymbol ?? '৳';
+    final String symbol = membership?.family.currencySymbol ?? r'$';
 
     return Scaffold(
       appBar: AppBar(
@@ -1443,7 +1443,7 @@ class _EditCategoryBudgetSheetState
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
 
     return PlanningSheetShell(
       title: widget.category.name,
@@ -1523,7 +1523,9 @@ class _EditCategoryBudgetSheetState
               key: const Key('clear_budget_button'),
               onPressed: _isSaving ? null : () => _saveAmount(0, strings),
               child: Text(
-                strings.isBengali ? 'বাজেট মুছুন (৳০)' : 'Clear Budget (0)',
+                strings.isBengali
+                    ? 'বাজেট মুছুন (${PaisaFormatter.format(0, symbol: symbol, locale: locale)})'
+                    : 'Clear Budget (${PaisaFormatter.format(0, symbol: symbol, locale: locale)})',
                 style: const TextStyle(color: AppColors.expenseRed),
               ),
             ),
@@ -1636,7 +1638,7 @@ class _CreateProjectSheetState extends ConsumerState<_CreateProjectSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            '৳';
+            r'$';
 
     return PlanningSheetShell(
       title: strings.isBengali ? 'নতুন প্রোজেক্ট' : 'New Project',

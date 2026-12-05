@@ -43,7 +43,7 @@ final Provider<LocalCacheService> localCacheServiceProvider =
   ),
 );
 
-/// Manages the active [AppLocale] (`bn` default) persisted in [LocalCacheService].
+/// Manages the active [AppLocale] (`en` default) persisted in [LocalCacheService].
 class AppLocaleNotifier extends Notifier<AppLocale> {
   @override
   AppLocale build() {

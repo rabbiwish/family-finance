@@ -162,8 +162,8 @@ class Family {
   const Family({
     required this.id,
     required this.name,
-    this.currencyCode = 'BDT',
-    this.currencySymbol = '৳',
+    this.currencyCode = 'USD',
+    this.currencySymbol = r'$',
     this.createdBy,
     this.createdAt,
   });
@@ -179,8 +179,8 @@ class Family {
     return Family(
       id: json['id'] as String,
       name: json['name'] as String,
-      currencyCode: (json['currency_code'] as String?) ?? 'BDT',
-      currencySymbol: (json['currency_symbol'] as String?) ?? '৳',
+      currencyCode: (json['currency_code'] as String?) ?? 'USD',
+      currencySymbol: (json['currency_symbol'] as String?) ?? r'$',
       createdBy: json['created_by'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String).toUtc()

@@ -34,7 +34,7 @@ class DashboardScreen extends ConsumerWidget {
 
     final String memberName = membership?.member.displayName ?? '';
     final String familyName = membership?.family.name ?? strings.appTitle;
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final String greetingText = memberName.isNotEmpty
         ? '${strings.greetingForHour(DateTime.now().hour, memberName)} 👋'
         : strings.appTitle;

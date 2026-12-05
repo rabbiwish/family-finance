@@ -324,7 +324,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             const <FamilyMember>[])
         .where((FamilyMember m) => m.isActive)
         .toList();
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
 
     return _SheetShell(
       title: strings.isBengali
@@ -609,7 +609,7 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
         ref.watch(currentMembershipProvider).value;
     final FamilyLedgerMetadata? metadata =
         ref.watch(familyLedgerMetadataProvider).value;
-    final String currencySymbol = membership?.family.currencySymbol ?? '৳';
+    final String currencySymbol = membership?.family.currencySymbol ?? r'$';
 
     final int? parsedInput = PaisaFormatter.parseToPaisa(_valueController.text);
     final int? deltaPaisa =

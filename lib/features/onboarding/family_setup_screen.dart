@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/money/world_currencies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
@@ -24,17 +25,27 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   final TextEditingController _familyNameController = TextEditingController();
   final TextEditingController _displayNameController = TextEditingController();
 
-  String _currencyCode = 'BDT';
-  String _currencySymbol = '৳';
+  String _currencyCode = 'USD';
+  String _currencySymbol = r'$';
   bool _isCreating = false;
   bool _prefilledName = false;
 
-  static const List<({String code, String symbol, String label})> _currencies =
-      <({String code, String symbol, String label})>[
-    (code: 'BDT', symbol: '৳', label: 'BDT (৳)'),
-    (code: 'USD', symbol: '\$', label: 'USD (\$)'),
-    (code: 'EUR', symbol: '€', label: 'EUR (€)'),
-  ];
+  Future<void> _pickCurrency(AppLocale locale) async {
+    if (_isCreating) {
+      return;
+    }
+    final WorldCurrency? picked = await showWorldCurrencyPicker(
+      context,
+      selectedCode: _currencyCode,
+      locale: locale,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _currencyCode = picked.code;
+        _currencySymbol = picked.symbol;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -273,28 +284,13 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                               style: textTheme.labelSmall,
                             ),
                             const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _currencies
-                                  .map(
-                                    (currency) => ChoiceChip(
-                                      label: Text(currency.label),
-                                      selected: _currencyCode == currency.code,
-                                      onSelected: _isCreating
-                                          ? null
-                                          : (bool selected) {
-                                              if (selected) {
-                                                setState(() {
-                                                  _currencyCode = currency.code;
-                                                  _currencySymbol =
-                                                      currency.symbol;
-                                                });
-                                              }
-                                            },
-                                    ),
-                                  )
-                                  .toList(),
+                            WorldCurrencySelectorCard(
+                              key: const Key('setup_currency_selector'),
+                              currencyCode: _currencyCode,
+                              currencySymbol: _currencySymbol,
+                              locale: locale,
+                              enabled: !_isCreating,
+                              onTap: () => _pickCurrency(locale),
                             ),
                             const SizedBox(height: 18),
                             FilledButton(

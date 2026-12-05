@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
+import '../../core/money/world_currencies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../assets/assets_repository.dart';
@@ -74,6 +75,52 @@ class SettingsScreen extends ConsumerWidget {
             .length
         : 0;
     final int entriesCount = monthEntriesCount ?? 0;
+    final String currentCurrencyCode = membership?.family.currencyCode ?? 'USD';
+    final String currentCurrencySymbol =
+        membership?.family.currencySymbol ?? r'$';
+    final WorldCurrency? matchedCurrency =
+        findCurrencyByCode(currentCurrencyCode);
+    final String currencyBadgeText = matchedCurrency != null
+        ? '${matchedCurrency.flag} $currentCurrencyCode ($currentCurrencySymbol)'
+        : '$currentCurrencyCode ($currentCurrencySymbol)';
+
+    Future<void> quickPickFamilyCurrency() async {
+      if (!isHead || membership == null) {
+        return;
+      }
+      final WorldCurrency? picked = await showWorldCurrencyPicker(
+        context,
+        selectedCode: membership.family.currencyCode,
+        locale: locale,
+      );
+      if (picked == null || !context.mounted) {
+        return;
+      }
+      try {
+        await ref.read(assetsAndSettingsRepositoryProvider).updateFamilySettings(
+              familyId: membership.family.id,
+              name: membership.family.name,
+              currencyCode: picked.code,
+              currencySymbol: picked.symbol,
+            );
+        ref.invalidate(currentMembershipProvider);
+        ref.invalidate(dashboardSummaryProvider);
+        ref.invalidate(monthlyReportProvider);
+      } catch (error) {
+        if (!context.mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(mapHeadAdminError(error, strings)),
+              backgroundColor: AppColors.expenseRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(strings.settingsTitle)),
@@ -182,11 +229,9 @@ class SettingsScreen extends ConsumerWidget {
                             icon: Icons.tune_rounded,
                             iconBg: AppColors.transferSoft,
                             iconFg: AppColors.royalBlue,
-                            title: strings.isBengali
-                                ? 'পরিবারের নাম ও কারেন্সি'
-                                : 'Family Name & Currency',
+                            title: strings.familyCurrencyTitle,
                             subtitle:
-                                '${membership?.family.name ?? ''} · ${membership?.family.currencyCode ?? 'BDT'} (${membership?.family.currencySymbol ?? '৳'})',
+                                '${membership?.family.name ?? ''} · $currencyBadgeText',
                             onTap: () => showBlurredModalSheet<void>(
                               context,
                               child: const _FamilyCurrencySheet(),
@@ -235,18 +280,97 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  strings.isBengali
-                                      ? 'ভাষা (বাংলা / English)'
-                                      : 'Language (বাংলা / English)',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      strings.isBengali
+                                          ? 'ভাষা (English / বাংলা)'
+                                          : 'Language (English / বাংলা)',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    Text(
+                                      strings.isBengali
+                                          ? 'সক্রিয়: বাংলা'
+                                          : 'Active: English',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall,
+                                    ),
+                                  ],
                                 ),
                               ),
                               const LanguageTogglePill(
                                 key: Key('settings_language_toggle'),
                               ),
                             ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        InkWell(
+                          key: const Key('settings_preferences_currency_tile'),
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: isHead && membership != null
+                              ? quickPickFamilyCurrency
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              children: <Widget>[
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.incomeSoft,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: matchedCurrency != null
+                                      ? Text(
+                                          matchedCurrency.flag,
+                                          style: const TextStyle(fontSize: 18),
+                                        )
+                                      : const Icon(
+                                          Icons.currency_exchange_rounded,
+                                          color: AppColors.incomeGreen,
+                                          size: 20,
+                                        ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        strings.currencyLabel,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                      Text(
+                                        isHead
+                                            ? '$currencyBadgeText · ${matchedCurrency?.localizedName(locale) ?? ''}'
+                                            : '$currencyBadgeText · ${strings.isBengali ? 'শুধু পরিবার প্রধান পরিবর্তনযোগ্য' : 'Managed by Family Head'}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (isHead)
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: AppColors.textSecondary,
+                                    size: 20,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                         const Divider(height: 1),
@@ -1056,15 +1180,6 @@ class _FamilyCurrencySheet extends ConsumerStatefulWidget {
 }
 
 class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
-  static const List<({String code, String symbol})> _presets =
-      <({String code, String symbol})>[
-    (code: 'BDT', symbol: '৳'),
-    (code: 'USD', symbol: '\$'),
-    (code: 'EUR', symbol: '€'),
-    (code: 'GBP', symbol: '£'),
-    (code: 'INR', symbol: '₹'),
-  ];
-
   late final TextEditingController _nameController;
   late final TextEditingController _codeController;
   late final TextEditingController _symbolController;
@@ -1086,6 +1201,24 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
     _codeController.dispose();
     _symbolController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCurrency(AppLocale locale) async {
+    if (_isSubmitting) {
+      return;
+    }
+    final WorldCurrency? picked = await showWorldCurrencyPicker(
+      context,
+      selectedCode: _codeController.text.trim(),
+      locale: locale,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _codeController.text = picked.code;
+        _symbolController.text = picked.symbol;
+        _errorMessage = null;
+      });
+    }
   }
 
   Future<void> _submit(Family family, AppStrings strings) async {
@@ -1161,32 +1294,35 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
                     labelText: strings.familyNameLabel,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _presets.map((({String code, String symbol}) p) {
-                    final bool selected =
-                        _codeController.text.trim().toUpperCase() == p.code;
-                    return ChoiceChip(
-                      label: Text('${p.code} (${p.symbol})'),
-                      selected: selected,
-                      onSelected: _isSubmitting
-                          ? null
-                          : (_) => setState(() {
-                                _codeController.text = p.code;
-                                _symbolController.text = p.symbol;
-                              }),
-                    );
-                  }).toList(),
+                const SizedBox(height: 14),
+                Text(
+                  strings.currencyLabel,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                const SizedBox(height: 8),
+                WorldCurrencySelectorCard(
+                  key: const Key('settings_currency_selector'),
+                  currencyCode: _codeController.text,
+                  currencySymbol: _symbolController.text,
+                  locale: locale,
+                  enabled: !_isSubmitting,
+                  onTap: () => _pickCurrency(locale),
                 ),
                 const SizedBox(height: 12),
+                Text(
+                  strings.isBengali
+                      ? 'অথবা কাস্টম কোড ও চিহ্ন লিখুন'
+                      : 'Or enter custom code & symbol',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                const SizedBox(height: 6),
                 Row(
                   children: <Widget>[
                     Expanded(
                       child: TextField(
                         key: const Key('currency_code_input'),
                         controller: _codeController,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: strings.isBengali
                               ? 'কারেন্সি কোড'
@@ -1199,6 +1335,7 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
                       child: TextField(
                         key: const Key('currency_symbol_input'),
                         controller: _symbolController,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText:
                               strings.isBengali ? 'চিহ্ন' : 'Symbol',

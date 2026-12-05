@@ -310,8 +310,10 @@ List<FamilyAccount> _sampleAccounts() => const <FamilyAccount>[
       ),
     ];
 
-Future<LocalCacheService> _createCache() async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+Future<LocalCacheService> _createCache([
+  Map<String, Object> initialValues = const <String, Object>{'app_locale': 'bn'},
+]) async {
+  SharedPreferences.setMockInitialValues(initialValues);
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   return LocalCacheService(prefs);
 }
