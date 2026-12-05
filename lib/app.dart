@@ -10,6 +10,9 @@ import 'features/auth/login_screen.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
+import 'features/planning/planning_hub_screen.dart';
+import 'features/planning/project_detail_screen.dart';
+import 'features/planning/shopping_list_detail_screen.dart';
 import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
@@ -107,6 +110,30 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: 'categories',
             builder: (BuildContext context, GoRouterState state) =>
                 const CategoryManagerScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/planning',
+        builder: (BuildContext context, GoRouterState state) {
+          final int tab =
+              int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+          return PlanningHubScreen(initialTab: tab.clamp(0, 2));
+        },
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'project/:id',
+            builder: (BuildContext context, GoRouterState state) {
+              final String projectId = state.pathParameters['id'] ?? '';
+              return ProjectDetailScreen(projectId: projectId);
+            },
+          ),
+          GoRoute(
+            path: 'shopping/:id',
+            builder: (BuildContext context, GoRouterState state) {
+              final String listId = state.pathParameters['id'] ?? '';
+              return ShoppingListDetailScreen(shoppingListId: listId);
+            },
           ),
         ],
       ),
