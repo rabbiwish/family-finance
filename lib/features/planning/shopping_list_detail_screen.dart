@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'market_item_catalog.dart';
 import 'planning_models.dart';
 import 'planning_repository.dart';
 import 'planning_widgets.dart';
@@ -60,15 +62,17 @@ class _ShoppingListDetailScreenState
     }
   }
 
-  void _openAddItemSheet({
+  void _openItemSheet({
     required FamilyShoppingList list,
     required List<FamilyAccount> expenseCategories,
+    ShoppingListItem? editingItem,
   }) {
     showBlurredModalSheet<void>(
       context,
-      child: _AddShoppingItemSheet(
+      child: _ShoppingItemSheet(
         shoppingListId: list.id,
         expenseCategories: expenseCategories,
+        editingItem: editingItem,
       ),
     );
   }
@@ -271,7 +275,7 @@ class _ShoppingListDetailScreenState
                               : 'Please create an expense category first',
                           isError: true,
                         )
-                    : () => _openAddItemSheet(
+                    : () => _openItemSheet(
                           list: list,
                           expenseCategories: expenseCategories,
                         ),
@@ -313,6 +317,11 @@ class _ShoppingListDetailScreenState
                 list: list,
                 item: item,
                 expenseCategories: expenseCategories,
+              ),
+              onEdit: () => _openItemSheet(
+                list: list,
+                expenseCategories: expenseCategories,
+                editingItem: item,
               ),
               onDelete: () => _deleteItem(item, strings),
             );
@@ -741,6 +750,7 @@ class _ShoppingItemCard extends StatelessWidget {
     required this.locale,
     required this.symbol,
     required this.onOpenPriceSheet,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -752,6 +762,7 @@ class _ShoppingItemCard extends StatelessWidget {
   final AppLocale locale;
   final String symbol;
   final VoidCallback onOpenPriceSheet;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -786,6 +797,7 @@ class _ShoppingItemCard extends StatelessWidget {
                 key: Key('shopping_item_checkbox_${item.id}'),
                 value: item.isBought,
                 activeColor: AppColors.incomeGreen,
+                visualDensity: VisualDensity.compact,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(5),
                 ),
@@ -800,12 +812,10 @@ class _ShoppingItemCard extends StatelessWidget {
                       item.quantityLabel.trim().isNotEmpty
                           ? '${item.itemName} · ${item.quantityLabel}'
                           : item.itemName,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: item.isBought
-                            ? AppColors.textPrimary
-                            : AppColors.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -847,7 +857,7 @@ class _ShoppingItemCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               if (isReadOnly)
                 Text(
                   hasActual ? actualText : '—',
@@ -893,9 +903,31 @@ class _ShoppingItemCard extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                      key: Key('edit_shopping_item_${item.id}'),
+                      onPressed: isDeleting ? null : onEdit,
+                      tooltip: strings.isBengali ? 'এডিট' : 'Edit',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    IconButton(
                       key: Key('delete_shopping_item_${item.id}'),
                       onPressed: isDeleting ? null : onDelete,
                       tooltip: strings.isBengali ? 'মুছুন' : 'Delete',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: const EdgeInsets.all(4),
                       icon: isDeleting
                           ? const SizedBox(
                               width: 16,
@@ -904,7 +936,7 @@ class _ShoppingItemCard extends StatelessWidget {
                             )
                           : const Icon(
                               Icons.delete_outline_rounded,
-                              size: 19,
+                              size: 18,
                               color: AppColors.textSecondary,
                             ),
                     ),
@@ -996,32 +1028,81 @@ class _BottomPostBar extends StatelessWidget {
   }
 }
 
-class _AddShoppingItemSheet extends ConsumerStatefulWidget {
-  const _AddShoppingItemSheet({
+class _ShoppingItemSheet extends ConsumerStatefulWidget {
+  const _ShoppingItemSheet({
     required this.shoppingListId,
     required this.expenseCategories,
+    this.editingItem,
   });
 
   final String shoppingListId;
   final List<FamilyAccount> expenseCategories;
+  final ShoppingListItem? editingItem;
 
   @override
-  ConsumerState<_AddShoppingItemSheet> createState() =>
-      _AddShoppingItemSheetState();
+  ConsumerState<_ShoppingItemSheet> createState() => _ShoppingItemSheetState();
 }
 
-class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _qtyController = TextEditingController();
-  final TextEditingController _estController = TextEditingController();
+class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
+  static const List<String> _quickQtyValues = <String>[
+    '0.5',
+    '1',
+    '2',
+    '5',
+    '250',
+    '500',
+  ];
+
+  late final TextEditingController _nameController;
+  late final TextEditingController _qtyController;
+  late final TextEditingController _estController;
   late String _selectedCategoryId;
+  late MarketUnit _selectedUnit;
+  List<MarketItemSuggestion> _suggestions = const <MarketItemSuggestion>[];
+  bool _showSuggestions = false;
   bool _isSaving = false;
   String? _error;
+
+  final Map<MarketUnit, GlobalKey> _unitChipKeys = <MarketUnit, GlobalKey>{
+    for (final MarketUnit unit in MarketUnit.values) unit: GlobalKey(),
+  };
+
+  bool get _isEditing => widget.editingItem != null;
 
   @override
   void initState() {
     super.initState();
-    _selectedCategoryId = widget.expenseCategories.first.id;
+    final ShoppingListItem? editing = widget.editingItem;
+    if (editing != null) {
+      final AppLocale locale = ref.read(appLocaleProvider);
+      _nameController = TextEditingController(text: editing.itemName);
+      final ({String quantity, MarketUnit unit}) parsed =
+          parseQuantityLabel(editing.quantityLabel);
+      _qtyController = TextEditingController(
+        text: parsed.quantity.isNotEmpty
+            ? PaisaFormatter.toLocalizedDigits(parsed.quantity, locale)
+            : '',
+      );
+      _selectedUnit = editing.quantityLabel.trim().isNotEmpty
+          ? parsed.unit
+          : (_matchCatalogDefaultUnit(editing.itemName) ?? MarketUnit.kg);
+      _estController = TextEditingController(
+        text: formatEditablePaisa(editing.estimatedPaisa),
+      );
+      final bool hasCategory = widget.expenseCategories.any(
+        (FamilyAccount c) => c.id == editing.expenseAccountId,
+      );
+      _selectedCategoryId = hasCategory
+          ? editing.expenseAccountId
+          : (widget.expenseCategories.firstOrNull?.id ??
+              editing.expenseAccountId);
+    } else {
+      _nameController = TextEditingController();
+      _qtyController = TextEditingController();
+      _estController = TextEditingController();
+      _selectedUnit = MarketUnit.kg;
+      _selectedCategoryId = widget.expenseCategories.firstOrNull?.id ?? '';
+    }
   }
 
   @override
@@ -1032,7 +1113,105 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
     super.dispose();
   }
 
-  Future<void> _submit(AppStrings strings) async {
+  MarketUnit? _matchCatalogDefaultUnit(String rawName) {
+    final String trimmed = rawName.trim().toLowerCase();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    for (final MarketItemSuggestion item in bangladeshiMarketCatalog) {
+      if (item.bnName.toLowerCase() == trimmed ||
+          item.enName.toLowerCase() == trimmed) {
+        return item.defaultUnit;
+      }
+    }
+    return null;
+  }
+
+  String? _findGroceryCategoryId(List<FamilyAccount> categories) {
+    for (final FamilyAccount category in categories) {
+      final String lower = category.name.toLowerCase();
+      if (category.name.contains('বাজার ও খাবার') ||
+          lower.contains('grocer')) {
+        return category.id;
+      }
+    }
+    for (final FamilyAccount category in categories) {
+      final String lower = category.name.toLowerCase();
+      if (category.name.contains('বাজার') ||
+          category.name.contains('খাবার') ||
+          lower.contains('food')) {
+        return category.id;
+      }
+    }
+    return null;
+  }
+
+  void _onNameChanged(String value) {
+    final List<MarketItemSuggestion> matches =
+        searchMarketItems(value, limit: 6);
+    setState(() {
+      _suggestions = matches;
+      _showSuggestions = matches.isNotEmpty;
+      _error = null;
+    });
+  }
+
+  void _clearNameInput() {
+    _nameController.clear();
+    setState(() {
+      _suggestions = const <MarketItemSuggestion>[];
+      _showSuggestions = false;
+      _error = null;
+    });
+  }
+
+  void _selectSuggestion(MarketItemSuggestion suggestion, AppLocale locale) {
+    final String selectedName = suggestion.localizedName(locale);
+    _nameController.value = TextEditingValue(
+      text: selectedName,
+      selection: TextSelection.collapsed(offset: selectedName.length),
+    );
+    final String? groceryCategoryId =
+        _findGroceryCategoryId(widget.expenseCategories);
+    setState(() {
+      _selectedUnit = suggestion.defaultUnit;
+      if (groceryCategoryId != null) {
+        _selectedCategoryId = groceryCategoryId;
+      }
+      _suggestions = const <MarketItemSuggestion>[];
+      _showSuggestions = false;
+      _error = null;
+    });
+    _scrollUnitChipIntoView(suggestion.defaultUnit);
+  }
+
+  void _scrollUnitChipIntoView(MarketUnit unit) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final BuildContext? chipContext = _unitChipKeys[unit]?.currentContext;
+      if (chipContext != null) {
+        Scrollable.ensureVisible(
+          chipContext,
+          alignment: 0.5,
+          duration: Duration.zero,
+        );
+      }
+    });
+  }
+
+  void _applyQuickQuantity(String rawAsciiValue, AppLocale locale) {
+    final String localized =
+        PaisaFormatter.toLocalizedDigits(rawAsciiValue, locale);
+    _qtyController.value = TextEditingValue(
+      text: localized,
+      selection: TextSelection.collapsed(offset: localized.length),
+    );
+    setState(() => _error = null);
+  }
+
+  Future<void> _submit(AppStrings strings, AppLocale locale) async {
     if (_isSaving) {
       return;
     }
@@ -1044,6 +1223,21 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
             : 'Please enter an item name';
       });
       return;
+    }
+
+    final String rawQty = _qtyController.text.trim();
+    if (rawQty.isNotEmpty) {
+      final String asciiQty =
+          PaisaFormatter.toLocalizedDigits(rawQty, AppLocale.en);
+      final double? parsedQty = double.tryParse(asciiQty);
+      if (parsedQty == null || parsedQty <= 0) {
+        setState(() {
+          _error = strings.isBengali
+              ? 'সঠিক পরিমাণ লিখুন'
+              : 'Please enter a valid quantity';
+        });
+        return;
+      }
     }
 
     int estimatedPaisa = 0;
@@ -1061,6 +1255,12 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
       estimatedPaisa = parsed;
     }
 
+    final String formattedQuantityLabel = formatQuantityLabel(
+      quantityText: rawQty,
+      unit: _selectedUnit,
+      locale: locale,
+    );
+
     setState(() {
       _isSaving = true;
       _error = null;
@@ -1069,12 +1269,13 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
     try {
       await ref.read(planningRepositoryProvider).upsertShoppingItem(
             shoppingListId: widget.shoppingListId,
+            itemId: widget.editingItem?.id,
             itemName: name,
-            quantityLabel: _qtyController.text.trim(),
+            quantityLabel: formattedQuantityLabel,
             expenseAccountId: _selectedCategoryId,
             estimatedPaisa: estimatedPaisa,
-            actualPaisa: 0,
-            isBought: false,
+            actualPaisa: widget.editingItem?.actualPaisa ?? 0,
+            isBought: widget.editingItem?.isBought ?? false,
           );
       invalidateAfterPlanningMutation(ref);
       if (mounted) {
@@ -1097,21 +1298,147 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
             '৳';
+    final String currentAsciiQty = PaisaFormatter.toLocalizedDigits(
+      _qtyController.text.trim(),
+      AppLocale.en,
+    );
 
     return PlanningSheetShell(
-      title: strings.isBengali ? 'নতুন আইটেম যোগ করুন' : 'Add Shopping Item',
+      title: _isEditing
+          ? (strings.isBengali ? 'আইটেম এডিট করুন' : 'Edit Item')
+          : (strings.isBengali ? 'নতুন আইটেম যোগ করুন' : 'Add Shopping Item'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           TextField(
             key: const Key('shopping_item_name_input'),
             controller: _nameController,
-            autofocus: true,
+            autofocus: !_isEditing,
+            onChanged: _onNameChanged,
             decoration: InputDecoration(
               labelText: strings.isBengali ? 'আইটেমের নাম' : 'Item Name',
-              hintText: strings.isBengali ? 'যেমন: চাল, ডিম, প্যারাসিটামল' : 'e.g. Rice, Eggs',
+              hintText: strings.isBengali
+                  ? 'লিখুন বা খুঁজুন: আলু, ইলিশ, পালং শাক...'
+                  : 'Search or type: Potato, Hilsa, Spinach...',
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: _nameController.text.isNotEmpty
+                  ? IconButton(
+                      key: const Key('clear_shopping_item_name_button'),
+                      onPressed: _clearNameInput,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    )
+                  : null,
             ),
           ),
+          if (_showSuggestions && _suggestions.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('market_suggestion_list'),
+              decoration: BoxDecoration(
+                color: AppColors.cardWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderSubtle),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.navyHeader.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _suggestions
+                      .asMap()
+                      .entries
+                      .map((MapEntry<int, MarketItemSuggestion> entry) {
+                    final int index = entry.key;
+                    final MarketItemSuggestion item = entry.value;
+                    final String primaryName = item.localizedName(locale);
+                    final String altName = locale == AppLocale.bn
+                        ? item.enName
+                        : item.bnName;
+                    final String groupName = item.localizedGroup(locale);
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (index > 0) const Divider(height: 1),
+                        InkWell(
+                          key: Key('market_suggestion_$index'),
+                          onTap: () => _selectSuggestion(item, locale),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                const Icon(
+                                  Icons.shopping_basket_outlined,
+                                  size: 16,
+                                  color: AppColors.indigoStart,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        primaryName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '$altName · $groupName',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.transferSoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    item.defaultUnit.label(locale),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.indigoStart,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
@@ -1119,11 +1446,17 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
                 child: TextField(
                   key: const Key('shopping_item_qty_input'),
                   controller: _qtyController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9০-৯.]')),
+                  ],
+                  onChanged: (_) => setState(() => _error = null),
                   decoration: InputDecoration(
-                    labelText: strings.isBengali
-                        ? 'পরিমাণ (ঐচ্ছিক)'
-                        : 'Qty (Optional)',
-                    hintText: strings.isBengali ? 'যেমন: ৫ কেজি' : 'e.g. 5 kg',
+                    labelText: strings.isBengali ? 'পরিমাণ' : 'Quantity',
+                    hintText: strings.isBengali
+                        ? 'যেমন: ১, ২, ২৫০'
+                        : 'e.g. 1, 2, 250',
                   ),
                 ),
               ),
@@ -1135,14 +1468,81 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: strings.isBengali
-                        ? 'আনুমানিক দাম'
-                        : 'Estimated',
+                    labelText:
+                        strings.isBengali ? 'আনুমানিক দাম' : 'Estimated',
                     prefixText: '$symbol ',
                   ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _quickQtyValues.map((String val) {
+                final bool selected = currentAsciiQty == val;
+                final String chipLabel =
+                    PaisaFormatter.toLocalizedDigits(val, locale);
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    key: Key('qty_chip_$val'),
+                    label: Text(chipLabel),
+                    selected: selected,
+                    showCheckmark: false,
+                    selectedColor: AppColors.transferSoft,
+                    visualDensity: VisualDensity.compact,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? AppColors.indigoStart
+                          : AppColors.textPrimary,
+                    ),
+                    onSelected: (_) => _applyQuickQuantity(val, locale),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            strings.isBengali ? 'একক (ইউনিট)' : 'Unit',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            key: const Key('shopping_item_unit_picker'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: MarketUnit.values.map((MarketUnit unit) {
+                final bool selected = unit == _selectedUnit;
+                return KeyedSubtree(
+                  key: _unitChipKeys[unit],
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: Key('unit_chip_${unit.name}'),
+                      label: Text(unit.label(locale)),
+                      selected: selected,
+                      selectedColor: AppColors.indigoStart,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? Colors.white : AppColors.textPrimary,
+                      ),
+                      onSelected: (_) => setState(() => _selectedUnit = unit),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
           const SizedBox(height: 14),
           Text(
@@ -1164,6 +1564,7 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
                 label: Text(cat.name),
                 selected: selected,
                 selectedColor: AppColors.indigoStart,
+                checkmarkColor: Colors.white,
                 labelStyle: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -1181,7 +1582,7 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('save_shopping_item_button'),
-            onPressed: _isSaving ? null : () => _submit(strings),
+            onPressed: _isSaving ? null : () => _submit(strings, locale),
             child: _isSaving
                 ? const SizedBox(
                     width: 20,
