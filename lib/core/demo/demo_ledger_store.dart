@@ -1181,6 +1181,29 @@ class DemoLedgerStore
     }
   }
 
+  @override
+  Future<void> deleteAccount(String accountId) async {
+    final _DemoAccountRecord acc = _accById(accountId);
+    if (acc.isSystem) {
+      throw StateError('CANNOT_DELETE_SYSTEM_ACCOUNT');
+    }
+    _entries.removeWhere((_DemoEntry e) =>
+        e.lines.any((_DemoLine l) => l.accountId == accountId));
+    _accounts.removeWhere((_DemoAccountRecord a) => a.id == accountId);
+    _demoBudgets.remove(accountId);
+  }
+
+  @override
+  Future<void> resetAllFinancialData(String familyId) async {
+    _entries.clear();
+    _accounts.removeWhere((_DemoAccountRecord a) =>
+        !a.isSystem &&
+        (a.accountType == AccountType.asset ||
+            a.accountType == AccountType.liability));
+    _lockedYearMonths.clear();
+    _demoBudgets.clear();
+  }
+
   // ---- ReportsRepository ----
 
   @override

@@ -126,6 +126,10 @@ abstract class AssetsAndSettingsRepository {
     String description = '',
   });
 
+  /// Head-only: permanently deletes an asset/liability account together with
+  /// every transaction that touches it.
+  Future<void> deleteAccount(String accountId);
+
   Future<FamilyInvitePayload> createFamilyInvite(String familyId);
 
   Future<void> revokeFamilyInvite(String inviteId);
@@ -146,6 +150,10 @@ abstract class AssetsAndSettingsRepository {
     required String yearMonth,
     required bool lock,
   });
+
+  /// Head-only: permanently erases all financial data (transactions, locks,
+  /// budgets, projects, shopping lists). Accounts, categories and members stay.
+  Future<void> resetAllFinancialData(String familyId);
 }
 
 /// Supabase PostgREST + RPC implementation of [AssetsAndSettingsRepository].
@@ -236,6 +244,15 @@ class SupabaseAssetsAndSettingsRepository
   }
 
   @override
+  Future<void> deleteAccount(String accountId) async {
+    final SupabaseClient client = _requireClient();
+    await client.rpc(
+      'delete_account',
+      params: <String, dynamic>{'p_account_id': accountId},
+    );
+  }
+
+  @override
   Future<FamilyInvitePayload> createFamilyInvite(String familyId) async {
     final SupabaseClient client = _requireClient();
     final dynamic raw = await client.rpc(
@@ -320,6 +337,15 @@ class SupabaseAssetsAndSettingsRepository
         'p_year_month': yearMonth,
         'p_lock': lock,
       },
+    );
+  }
+
+  @override
+  Future<void> resetAllFinancialData(String familyId) async {
+    final SupabaseClient client = _requireClient();
+    await client.rpc(
+      'reset_family_financial_data',
+      params: <String, dynamic>{'p_family_id': familyId},
     );
   }
 }

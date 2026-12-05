@@ -16,6 +16,7 @@ import 'package:family_finance/core/supabase/supabase_client_provider.dart';
 import 'package:family_finance/core/theme/app_theme.dart';
 import 'package:family_finance/features/assets/assets_repository.dart';
 import 'package:family_finance/features/assets/assets_screen.dart';
+import 'package:family_finance/features/assets/head_account_sheets.dart';
 import 'package:family_finance/features/auth/auth_repository.dart';
 import 'package:family_finance/features/dashboard/dashboard_provider.dart';
 import 'package:family_finance/features/onboarding/onboarding_repository.dart';
@@ -139,6 +140,20 @@ class _FakeDashboardRepository implements DashboardRepository {
 }
 
 class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
+  @override
+  Future<void> deleteAccount(String accountId) async {
+    deletedAccountIds.add(accountId);
+  }
+
+  final List<String> deletedAccountIds = <String>[];
+
+  @override
+  Future<void> resetAllFinancialData(String familyId) async {
+    resetCalls.add(familyId);
+  }
+
+  final List<String> resetCalls = <String>[];
+
   _FakeAssetsAndSettingsRepository({
     List<String>? lockedMonths,
   }) : lockedMonths = lockedMonths ?? <String>['2026-10', '2026-11'];
@@ -620,6 +635,7 @@ void main() {
         expect(find.byKey(const Key('settings_categories_tile')), findsNothing);
         expect(find.byKey(const Key('settings_month_lock_tile')), findsNothing);
         expect(find.byKey(const Key('settings_family_currency_tile')), findsNothing);
+        expect(find.byKey(const Key('settings_reset_all_data_tile')), findsNothing);
 
         // Language toggle & Privacy & Logout visible and functional
         expect(find.text('EN'), findsOneWidget);
@@ -873,6 +889,123 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(QrInviteSheet), findsNothing);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '5b. HEAD must type RESET before Reset All Data erases financial data',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache();
+        final _FakeAuthRepository authRepo = _FakeAuthRepository(
+          const AuthUserSnapshot(
+            id: 'user-head',
+            email: 'rokib@example.com',
+            displayName: 'রকিব',
+          ),
+        );
+        final _FakeOnboardingRepository onboardingRepo =
+            _FakeOnboardingRepository(
+          const ActiveFamilyContext(
+            family: _sampleFamily,
+            member: _headMember,
+          ),
+        );
+        final _FakeTransactionsRepository txRepo = _FakeTransactionsRepository(
+          metadata: _sampleMetadata(),
+          entries: _sampleEntries(),
+        );
+        final _FakeAssetsAndSettingsRepository assetsRepo =
+            _FakeAssetsAndSettingsRepository(
+          lockedMonths: const <String>['2026-10'],
+        );
+
+        await _pumpScopedWidget(
+          tester,
+          home: const SettingsScreen(),
+          currentMember: _headMember,
+          authRepo: authRepo,
+          onboardingRepo: onboardingRepo,
+          txRepo: txRepo,
+          assetsRepo: assetsRepo,
+          cache: cache,
+        );
+        await tester.pumpAndSettle();
+
+        final Finder tile = find.byKey(const Key('settings_reset_all_data_tile'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+
+        final Finder confirmButton =
+            find.byKey(const Key('confirm_reset_all_data_button'));
+        expect(tester.widget<FilledButton>(confirmButton).onPressed, isNull);
+
+        await tester.enterText(find.byKey(const Key('reset_confirm_input')), 'reset');
+        await tester.pump();
+        expect(tester.widget<FilledButton>(confirmButton).onPressed, isNull);
+        expect(assetsRepo.resetCalls, isEmpty);
+
+        await tester.enterText(find.byKey(const Key('reset_confirm_input')), 'RESET');
+        await tester.pump();
+        await tester.tap(confirmButton);
+        await tester.pumpAndSettle();
+
+        expect(assetsRepo.resetCalls, <String>[_sampleFamily.id]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '5c. HEAD can permanently delete an account from the edit sheet after confirming',
+      (WidgetTester tester) async {
+        final LocalCacheService cache = await _createCache();
+        final _FakeAuthRepository authRepo = _FakeAuthRepository(
+          const AuthUserSnapshot(
+            id: 'user-head',
+            email: 'rokib@example.com',
+            displayName: 'রকিব',
+          ),
+        );
+        final _FakeOnboardingRepository onboardingRepo =
+            _FakeOnboardingRepository(
+          const ActiveFamilyContext(
+            family: _sampleFamily,
+            member: _headMember,
+          ),
+        );
+        final FamilyLedgerMetadata metadata = _sampleMetadata();
+        final _FakeTransactionsRepository txRepo = _FakeTransactionsRepository(
+          metadata: metadata,
+          entries: _sampleEntries(),
+        );
+        final _FakeAssetsAndSettingsRepository assetsRepo =
+            _FakeAssetsAndSettingsRepository(lockedMonths: const <String>[]);
+        final FamilyAccount target = metadata.accounts.firstWhere(
+          (FamilyAccount a) =>
+              !a.isSystem && a.accountType == AccountType.asset,
+        );
+
+        await _pumpScopedWidget(
+          tester,
+          home: Scaffold(body: EditAccountSheet(account: target)),
+          currentMember: _headMember,
+          authRepo: authRepo,
+          onboardingRepo: onboardingRepo,
+          txRepo: txRepo,
+          assetsRepo: assetsRepo,
+          cache: cache,
+        );
+        await tester.pumpAndSettle();
+
+        final Finder deleteButton = find.byKey(const Key('delete_account_button'));
+        await tester.ensureVisible(deleteButton);
+        await tester.tap(deleteButton);
+        await tester.pumpAndSettle();
+        expect(assetsRepo.deletedAccountIds, isEmpty);
+
+        await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
+        await tester.pumpAndSettle();
+        expect(assetsRepo.deletedAccountIds, <String>[target.id]);
       },
     );
 

@@ -46,6 +46,11 @@ String mapHeadAdminError(Object error, AppStrings strings) {
         ? 'ব্যালেন্স শূন্য না হলে অ্যাকাউন্ট আর্কাইভ করা যাবে না'
         : 'Cannot archive an account with a non-zero balance';
   }
+  if (msg.contains('CANNOT_DELETE_SYSTEM_ACCOUNT')) {
+    return strings.isBengali
+        ? 'সিস্টেম অ্যাকাউন্ট ডিলিট করা যায় না'
+        : 'System accounts cannot be deleted';
+  }
   if (msg.contains('ACCOUNT_ARCHIVED')) {
     return strings.isBengali
         ? 'আর্কাইভ করা অ্যাকাউন্ট পুনর্মূল্যায়ন করা যায় না'
@@ -787,6 +792,66 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
     }
   }
 
+  Future<void> _confirmDelete(AppStrings strings) async {
+    if (_isSubmitting) {
+      return;
+    }
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          strings.isBengali ? 'অ্যাকাউন্ট ডিলিট?' : 'Delete account?',
+        ),
+        content: Text(
+          strings.isBengali
+              ? '"${widget.account.name}" এবং এর সাথে জড়িত সব লেনদেন স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।'
+              : '"${widget.account.name}" and every transaction involving it will be permanently deleted. This cannot be undone.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm_delete_account_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.expenseRed,
+              minimumSize: const Size(100, 42),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.isBengali ? 'ডিলিট করুন' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .deleteAccount(widget.account.id);
+      invalidateAfterAccountMutation(ref);
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = mapHeadAdminError(error, strings);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
@@ -858,6 +923,27 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                 ? const _ButtonLoader()
                 : Text(strings.save),
           ),
+          if (!widget.account.isSystem) ...<Widget>[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('delete_account_button'),
+              onPressed: _isSubmitting ? null : () => _confirmDelete(strings),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 48),
+                foregroundColor: AppColors.expenseRed,
+                side: BorderSide(
+                  color: AppColors.expenseRed.withValues(alpha: 0.45),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: Text(
+                strings.isBengali ? 'অ্যাকাউন্ট ডিলিট করুন' : 'Delete Account',
+              ),
+            ),
+          ],
         ],
       ),
     );

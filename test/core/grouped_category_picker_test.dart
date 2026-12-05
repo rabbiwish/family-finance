@@ -159,6 +159,16 @@ class _FakeTransactionsRepository implements TransactionsRepository {
 }
 
 class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
+  @override
+  Future<void> deleteAccount(String accountId) async {
+    deletedAccountIds.add(accountId);
+  }
+
+  final List<String> deletedAccountIds = <String>[];
+
+  @override
+  Future<void> resetAllFinancialData(String familyId) async {}
+
   String? createdName;
   AccountType? createdAccountType;
   String? createdCategoryGroup;

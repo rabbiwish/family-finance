@@ -14,6 +14,7 @@ import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
@@ -240,6 +241,37 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        strings.isBengali ? 'বিপজ্জনক এলাকা' : 'Danger Zone',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: AppColors.expenseRed,
+                            ),
+                      ),
+                    ),
+                    Container(
+                      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                      child: _SettingsActionTile(
+                        key: const Key('settings_reset_all_data_tile'),
+                        icon: Icons.delete_forever_rounded,
+                        iconBg: const Color(0xFFFEE2E2),
+                        iconFg: AppColors.expenseRed,
+                        title: strings.isBengali
+                            ? 'সব ডেটা রিসেট করুন'
+                            : 'Reset All Data',
+                        subtitle: strings.isBengali
+                            ? 'সকল অ্যাকাউন্ট, লেনদেন, বাজেট ও প্রকল্প মুছুন'
+                            : 'Permanently erase all accounts & financial data',
+                        onTap: () => _confirmAndResetAllData(
+                          context,
+                          ref,
+                          membership!.family.id,
+                          strings,
+                        ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 18),
                   Padding(
@@ -438,6 +470,131 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Confirmation word the Head must type before all financial data is erased.
+const String kResetConfirmWord = 'RESET';
+
+/// Invalidates every provider that renders ledger-derived data.
+void invalidateAllFinancialData(WidgetRef ref) {
+  invalidateAfterAccountMutation(ref);
+  ref.invalidate(_currentMonthEntriesCountProvider);
+  ref.invalidate(lockedMonthsProvider);
+  ref.invalidate(monthlyBudgetsProvider);
+  ref.invalidate(projectsOverviewProvider);
+  ref.invalidate(shoppingListsProvider);
+}
+
+Future<void> _confirmAndResetAllData(
+  BuildContext context,
+  WidgetRef ref,
+  String familyId,
+  AppStrings strings,
+) async {
+  final bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext dialogContext) => _ResetAllDataDialog(strings: strings),
+  );
+  if (confirmed != true || !context.mounted) {
+    return;
+  }
+
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(assetsAndSettingsRepositoryProvider).resetAllFinancialData(
+          familyId,
+        );
+    invalidateAllFinancialData(ref);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            strings.isBengali
+                ? 'সকল আর্থিক ডেটা মুছে ফেলা হয়েছে'
+                : 'All financial data has been erased',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  } catch (error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(mapHeadAdminError(error, strings)),
+          backgroundColor: AppColors.expenseRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+}
+
+class _ResetAllDataDialog extends StatefulWidget {
+  const _ResetAllDataDialog({required this.strings});
+
+  final AppStrings strings;
+
+  @override
+  State<_ResetAllDataDialog> createState() => _ResetAllDataDialogState();
+}
+
+class _ResetAllDataDialogState extends State<_ResetAllDataDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings strings = widget.strings;
+    final bool matches = _controller.text.trim() == kResetConfirmWord;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(strings.isBengali ? 'সব ডেটা রিসেট?' : 'Reset all data?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            strings.isBengali
+                ? 'সকল লেনদেন, অ্যাকাউন্ট, মাসিক লক, বাজেট, প্রকল্প ও শপিং লিস্ট স্থায়ীভাবে মুছে যাবে। আয়-ব্যয়ের ক্যাটাগরি ও সদস্যরা থাকবে। এটি আর ফেরানো যাবে না।'
+                : 'All transactions, accounts, month locks, budgets, projects and shopping lists will be permanently deleted. Income/expense categories and members are kept. This cannot be undone.',
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const Key('reset_confirm_input'),
+            controller: _controller,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: strings.isBengali
+                  ? 'নিশ্চিত করতে $kResetConfirmWord লিখুন'
+                  : 'Type $kResetConfirmWord to confirm',
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm_reset_all_data_button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.expenseRed,
+            minimumSize: const Size(100, 42),
+          ),
+          onPressed: matches ? () => Navigator.of(context).pop(true) : null,
+          child: Text(strings.isBengali ? 'সব মুছুন' : 'Erase All'),
+        ),
+      ],
     );
   }
 }
