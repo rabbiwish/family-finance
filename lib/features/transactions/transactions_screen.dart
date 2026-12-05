@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -8,6 +9,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reconciliation/daily_cash_reconciliation_screen.dart';
 import 'transaction_detail_sheet.dart';
 import 'transactions_repository.dart';
 
@@ -121,11 +123,24 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             children: <Widget>[
               _TransactionsHeader(
                 title: strings.navTransactions,
+                reconcileLabel: strings.reconcileQuickAction,
                 monthLabel: strings.formatMonthYear(filter.yearMonth),
                 onPreviousMonth: () =>
                     ref.read(transactionFilterProvider.notifier).previousMonth(),
                 onNextMonth: () =>
                     ref.read(transactionFilterProvider.notifier).nextMonth(),
+                onOpenReconcile: () {
+                  final GoRouter? router = GoRouter.maybeOf(context);
+                  if (router != null) {
+                    context.push('/reconcile-cash');
+                  } else {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DailyCashReconciliationScreen(),
+                      ),
+                    );
+                  }
+                },
                 isBengali: strings.isBengali,
               ),
               const SizedBox(height: 12),
@@ -359,71 +374,124 @@ class _DateGroup {
 class _TransactionsHeader extends StatelessWidget {
   const _TransactionsHeader({
     required this.title,
+    required this.reconcileLabel,
     required this.monthLabel,
     required this.onPreviousMonth,
     required this.onNextMonth,
+    required this.onOpenReconcile,
     required this.isBengali,
   });
 
   final String title;
+  final String reconcileLabel;
   final String monthLabel;
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
+  final VoidCallback onOpenReconcile;
   final bool isBengali;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.cardWhite,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              IconButton(
-                key: const Key('tx_prev_month_button'),
-                onPressed: onPreviousMonth,
-                tooltip: isBengali ? 'আগের মাস' : 'Previous month',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  monthLabel,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+            ),
+            const SizedBox(width: 8),
+            Material(
+              color: AppColors.cardWhite,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                key: const Key('transactions_reconcile_btn'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: onOpenReconcile,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: AppColors.indigoStart.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.fact_check_outlined,
+                        size: 16,
+                        color: AppColors.indigoStart,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        reconcileLabel,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.indigoStart,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              IconButton(
-                key: const Key('tx_next_month_button'),
-                onPressed: onNextMonth,
-                tooltip: isBengali ? 'পরের মাস' : 'Next month',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.cardWhite,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  key: const Key('tx_prev_month_button'),
+                  onPressed: onPreviousMonth,
+                  tooltip: isBengali ? 'আগের মাস' : 'Previous month',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    monthLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('tx_next_month_button'),
+                  onPressed: onNextMonth,
+                  tooltip: isBengali ? 'পরের মাস' : 'Next month',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                ),
+              ],
+            ),
           ),
         ),
       ],

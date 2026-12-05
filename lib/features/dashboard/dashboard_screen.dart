@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_hub_screen.dart';
 import '../planning/planning_widgets.dart';
+import '../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
 import 'dashboard_provider.dart';
@@ -338,53 +339,97 @@ class _PlanningQuickActionsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: _QuickActionTile(
-            key: const Key('quick_action_budgets'),
-            icon: Icons.pie_chart_rounded,
-            iconBg: const Color(0xFFD1FAE5),
-            iconFg: const Color(0xFF059669),
-            label: strings.isBengali ? 'মাসিক বাজেট' : 'Budgets',
-            onTap: () => navigateToPlanningRoute(
-              context,
-              path: '/planning?tab=0',
-              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
+    final Widget budgetsTile = _QuickActionTile(
+      key: const Key('quick_action_budgets'),
+      icon: Icons.pie_chart_rounded,
+      iconBg: const Color(0xFFD1FAE5),
+      iconFg: const Color(0xFF059669),
+      label: strings.isBengali ? 'মাসিক বাজেট' : 'Budgets',
+      onTap: () => navigateToPlanningRoute(
+        context,
+        path: '/planning?tab=0',
+        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
+      ),
+    );
+    final Widget projectsTile = _QuickActionTile(
+      key: const Key('quick_action_projects'),
+      icon: Icons.flag_rounded,
+      iconBg: const Color(0xFFEDE9FE),
+      iconFg: const Color(0xFF7C3AED),
+      label: strings.isBengali ? 'প্রোজেক্ট' : 'Projects',
+      onTap: () => navigateToPlanningRoute(
+        context,
+        path: '/planning?tab=1',
+        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 1),
+      ),
+    );
+    final Widget shoppingTile = _QuickActionTile(
+      key: const Key('quick_action_shopping'),
+      icon: Icons.shopping_basket_rounded,
+      iconBg: const Color(0xFFFEF3C7),
+      iconFg: const Color(0xFFD97706),
+      label: strings.isBengali ? 'বাজারের লিস্ট' : 'Shopping',
+      onTap: () => navigateToPlanningRoute(
+        context,
+        path: '/planning?tab=2',
+        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 2),
+      ),
+    );
+    final Widget reconcileTile = _QuickActionTile(
+      key: const Key('quick_action_reconcile'),
+      icon: Icons.fact_check_rounded,
+      iconBg: const Color(0xFFDBEAFE),
+      iconFg: const Color(0xFF2563EB),
+      label: strings.reconcileQuickAction,
+      onTap: () {
+        final GoRouter? router = GoRouter.maybeOf(context);
+        if (router != null) {
+          context.push('/reconcile-cash');
+        } else {
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const DailyCashReconciliationScreen(),
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _QuickActionTile(
-            key: const Key('quick_action_projects'),
-            icon: Icons.flag_rounded,
-            iconBg: const Color(0xFFEDE9FE),
-            iconFg: const Color(0xFF7C3AED),
-            label: strings.isBengali ? 'প্রোজেক্ট' : 'Projects',
-            onTap: () => navigateToPlanningRoute(
-              context,
-              path: '/planning?tab=1',
-              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 1),
+          );
+        }
+      },
+    );
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth >= 420) {
+          return Row(
+            children: <Widget>[
+              Expanded(child: budgetsTile),
+              const SizedBox(width: 10),
+              Expanded(child: projectsTile),
+              const SizedBox(width: 10),
+              Expanded(child: shoppingTile),
+              const SizedBox(width: 10),
+              Expanded(child: reconcileTile),
+            ],
+          );
+        }
+        return Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(child: budgetsTile),
+                const SizedBox(width: 10),
+                Expanded(child: projectsTile),
+              ],
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _QuickActionTile(
-            key: const Key('quick_action_shopping'),
-            icon: Icons.shopping_basket_rounded,
-            iconBg: const Color(0xFFFEF3C7),
-            iconFg: const Color(0xFFD97706),
-            label: strings.isBengali ? 'বাজারের লিস্ট' : 'Shopping',
-            onTap: () => navigateToPlanningRoute(
-              context,
-              path: '/planning?tab=2',
-              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 2),
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(child: shoppingTile),
+                const SizedBox(width: 10),
+                Expanded(child: reconcileTile),
+              ],
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

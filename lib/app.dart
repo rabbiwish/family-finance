@@ -13,6 +13,7 @@ import 'features/onboarding/qr_scan_join_screen.dart';
 import 'features/planning/planning_hub_screen.dart';
 import 'features/planning/project_detail_screen.dart';
 import 'features/planning/shopping_list_detail_screen.dart';
+import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
 import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
@@ -136,6 +137,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             },
           ),
         ],
+      ),
+      GoRoute(
+        path: '/reconcile-cash',
+        builder: (BuildContext context, GoRouterState state) =>
+            const DailyCashReconciliationScreen(),
       ),
     ],
   );

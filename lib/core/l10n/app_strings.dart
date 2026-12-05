@@ -310,4 +310,146 @@ class AppStrings {
   String get familyCurrencyTitle =>
       isBengali ? 'ফ্যামিলির নাম ও কারেন্সি' : 'Family Name & Currency';
   String get logout => isBengali ? 'লগ আউট' : 'Sign Out';
+
+  // Daily Cash Reconciliation
+  String get reconcileCashTitle =>
+      isBengali ? 'দৈনিক ক্যাশ মিলানো' : 'Daily Cash Reconciliation';
+  String get reconcileQuickAction =>
+      isBengali ? 'ক্যাশ মিলানো' : 'Cash Check';
+  String get reconcileStep1Title =>
+      isBengali ? '১ · অ্যাকাউন্ট, তারিখ ও ক্যাশ হিসাব' : '1 · Account, Date & Cash Count';
+  String get reconcileSelectAccount =>
+      isBengali ? 'তরল অ্যাকাউন্ট নির্বাচন করুন' : 'Liquid Account';
+  String get reconcileLedgerBalanceHint =>
+      isBengali ? 'বর্তমান লেজার ব্যালেন্স' : 'Current ledger balance';
+  String get reconcileOpeningBalance =>
+      isBengali ? 'শুরুর ক্যাশ' : 'Opening Cash';
+  String get reconcileClosingBalance =>
+      isBengali ? 'শেষের ক্যাশ' : 'Closing Cash';
+  String get reconcileInvalidAmount => isBengali
+      ? 'সঠিক অঙ্ক লিখুন (ঋণাত্মক নয়)'
+      : 'Enter a valid non-negative amount';
+  String get reconcileLockedDateWarning => isBengali
+      ? 'নির্বাচিত তারিখটি লক করা মাসের মধ্যে পড়েছে। আনলকড তারিখ বেছে নিন।'
+      : 'Selected date falls inside a locked month. Choose an unlocked date.';
+  String get reconcileNoLiquidAccounts => isBengali
+      ? 'অনুমোদিত কোনো ক্যাশ, ব্যাংক বা এমএফএস অ্যাকাউন্ট পাওয়া যায়নি।'
+      : 'No permitted liquid cash, bank, or MFS accounts found.';
+  String get reconcilePartialSaveLockHint => isBengali
+      ? 'বাকি এন্ট্রি সেভ করার সময় অ্যাকাউন্ট, তারিখ ও ব্যালেন্স পরিবর্তন করা যাবে না।'
+      : 'Account, date, and balances are locked while retrying remaining entries.';
+  String reconcileExistingEntriesNotice(
+    int count,
+    String accountName,
+    AppLocale targetLocale,
+  ) {
+    final String countDigits =
+        PaisaFormatter.toLocalizedDigits(count.toString(), targetLocale);
+    if (isBengali) {
+      return 'এই তারিখে $accountName-এ ইতিমধ্যে $countDigitsটি এন্ট্রি আছে — শুধু বাদ পড়া এন্ট্রি যোগ করুন।';
+    }
+    final String noun = count == 1 ? 'entry' : 'entries';
+    return '$countDigits $noun already posted for $accountName on this date — only add missing items.';
+  }
+
+  String get reconcileStep2Title =>
+      isBengali ? '২ · তাৎক্ষণিক হিসাবের অবস্থা' : '2 · Live Reconciliation Status';
+  String get reconcileExpectedMovement =>
+      isBengali ? 'প্রত্যাশিত নিট পরিবর্তন' : 'Expected Net Movement';
+  String get reconcileAddedIncome =>
+      isBengali ? 'যোগকৃত আয়' : 'Added Income';
+  String get reconcileAddedExpense =>
+      isBengali ? 'যোগকৃত খরচ' : 'Added Expense';
+  String get reconcileCalculatedClosing =>
+      isBengali ? 'হিসাবকৃত শেষের ক্যাশ' : 'Calculated Closing';
+  String get reconcileActualClosing =>
+      isBengali ? 'বাস্তব শেষের ক্যাশ' : 'Actual Closing';
+  String get reconcileRemainingLabel =>
+      isBengali ? 'বাকি অমিল পার্থক্য' : 'Remaining Unreconciled Difference';
+  String get reconcileEnterBalancesHint => isBengali
+      ? 'হিসাব দেখতে শুরুর ও শেষের ব্যালেন্স দিন'
+      : 'Enter opening & closing cash balances';
+  String get reconcileBalancedBadge =>
+      isBengali ? '✓ ব্যালেন্সড / মিল সম্পন্ন' : '✓ Balanced / Reconciled';
+  String get reconcileAlreadyBalancedMessage => isBengali
+      ? 'ইতিমধ্যেই ব্যালেন্সড — পোস্ট করার কিছু নেই'
+      : 'Already Balanced — Nothing to post';
+  String reconcileShortageBadge(String formattedAmount) => isBengali
+      ? 'অমিল ঘাটতি: $formattedAmount — বাদ পড়া খরচ যোগ করুন বা অঙ্ক ঠিক করুন'
+      : 'Unreconciled shortage: $formattedAmount — add missing expenses or adjust';
+  String reconcileSurplusBadge(String formattedAmount) => isBengali
+      ? 'অতিরিক্ত উদ্বৃত্ত: $formattedAmount — বাদ পড়া আয় যোগ করুন বা অঙ্ক ঠিক করুন'
+      : 'Unreconciled excess: $formattedAmount — add missing income or adjust';
+
+  String get reconcileStep3Title =>
+      isBengali ? '৩ · বাদ পড়া লেনদেন' : '3 · Missing Transactions';
+  String get reconcileAddExpense =>
+      isBengali ? '+ খরচ যোগ করুন' : '+ Add Expense';
+  String get reconcileAddIncome =>
+      isBengali ? '+ আয় যোগ করুন' : '+ Add Income';
+  String get reconcileNoItemsYet => isBengali
+      ? 'এখনো কোনো বাদ পড়া এন্ট্রি যোগ করা হয়নি। পার্থক্য মেলাতে খরচ বা আয় যোগ করুন।'
+      : 'No missing entries added yet. Add expenses or income to reconcile the difference.';
+  String get reconcileAddExpenseTitle =>
+      isBengali ? 'বাদ পড়া খরচ যোগ করুন' : 'Add Missing Expense';
+  String get reconcileEditExpenseTitle =>
+      isBengali ? 'বাদ পড়া খরচ সংশোধন' : 'Edit Missing Expense';
+  String get reconcileAddIncomeTitle =>
+      isBengali ? 'বাদ পড়া আয় যোগ করুন' : 'Add Missing Income';
+  String get reconcileEditIncomeTitle =>
+      isBengali ? 'বাদ পড়া আয় সংশোধন' : 'Edit Missing Income';
+  String reconcileFillRemaining(String formattedAmount) => isBengali
+      ? 'বাকি অঙ্ক বসিয়ে দিন ($formattedAmount)'
+      : 'Fill Remaining ($formattedAmount)';
+  String get reconcileSelectCategoryError => isBengali
+      ? 'অনুগ্রহ করে একটি ক্যাটাগরি নির্বাচন করুন'
+      : 'Please select a category';
+  String get reconcilePositiveAmountError => isBengali
+      ? 'অনুগ্রহ করে সঠিক ধনাত্মক অঙ্ক লিখুন'
+      : 'Please enter a valid positive amount';
+  String get reconcilePostedTag => isBengali ? 'পোস্ট হয়েছে ✓' : 'Posted ✓';
+
+  String get reconcileReviewAndSave =>
+      isBengali ? 'পর্যালোচনা ও সেভ করুন' : 'Review & Save Reconciliation';
+  String get reconcileSummaryTitle =>
+      isBengali ? 'রিকনসিলিয়েশন সারসংক্ষেপ' : 'Reconciliation Summary';
+  String get reconcileSummarySubtitle => isBengali
+      ? 'ফ্যামিলি লেজারে পোস্ট করার আগে সব এন্ট্রি যাচাই করুন।'
+      : 'Review all entries before posting to the family ledger.';
+  String reconcileEntriesCountLabel(int count, AppLocale targetLocale) {
+    final String countDigits =
+        PaisaFormatter.toLocalizedDigits(count.toString(), targetLocale);
+    if (isBengali) {
+      return 'পোস্ট হবে $countDigitsটি এন্ট্রি';
+    }
+    final String noun = count == 1 ? 'Entry' : 'Entries';
+    return '$countDigits $noun to Post';
+  }
+
+  String get reconcileConfirmAndSaveAll =>
+      isBengali ? 'সবগুলো নিশ্চিত ও সেভ করুন' : 'Confirm & Save All';
+  String reconcilePartialFailureHint(
+    int postedCount,
+    int totalCount,
+    AppLocale targetLocale,
+  ) {
+    final String postedStr =
+        PaisaFormatter.toLocalizedDigits(postedCount.toString(), targetLocale);
+    final String totalStr =
+        PaisaFormatter.toLocalizedDigits(totalCount.toString(), targetLocale);
+    if (isBengali) {
+      return '$totalStrটির মধ্যে $postedStrটি এন্ট্রি সেভ হয়েছে। ডুপ্লিকেট ছাড়া বাকিগুলো সেভ করতে আবার চেষ্টা করুন।';
+    }
+    return '$postedStr of $totalStr entries were saved. Tap Confirm & Save All to retry the remaining entries without duplicates.';
+  }
+
+  String reconcileSaveSuccess(int count, AppLocale targetLocale) {
+    final String countDigits =
+        PaisaFormatter.toLocalizedDigits(count.toString(), targetLocale);
+    if (isBengali) {
+      return 'ক্যাশ মিলানো সেভ হয়েছে — $countDigitsটি এন্ট্রি যুক্ত হয়েছে';
+    }
+    final String noun = count == 1 ? 'entry' : 'entries';
+    return 'Reconciliation saved — $countDigits $noun posted';
+  }
 }
