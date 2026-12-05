@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/accounting_models.dart';
 import '../../../core/money/paisa_formatter.dart';
+import '../../planning/planning_models.dart';
 
 /// Builds self-contained offline Bengali/English A4 HTML reports with embedded
 /// base64 TTF fonts (`NotoSansBengali` & `Inter`) and converts them to PDF bytes
@@ -52,6 +53,7 @@ class MonthlyReportPdfBuilder {
     required String interRegularBase64,
     required String interBoldBase64,
     DateTime? generatedAt,
+    MonthlyBudgetsOverview? budgets,
   }) {
     final AppStrings strings = AppStrings.of(locale);
     final DateTime created = (generatedAt ?? DateTime.now()).toLocal();
@@ -204,6 +206,17 @@ class MonthlyReportPdfBuilder {
   </div>
 </section>
 ''');
+
+    // 2B. Budget vs. Actual (when monthly budgets are configured)
+    if (budgets != null && budgets.totalBudgetPaisa > 0) {
+      _writeBudgetVsActualSection(
+        buffer,
+        budgets: budgets,
+        strings: strings,
+        money: money,
+        formatShare: formatShare,
+      );
+    }
 
     // 3. Income Breakdown by Category
     buffer.writeln('<section class="card section">');
@@ -370,6 +383,7 @@ class MonthlyReportPdfBuilder {
     required String currencySymbol,
     required AppLocale locale,
     DateTime? generatedAt,
+    MonthlyBudgetsOverview? budgets,
   }) async {
     final List<String> fonts = await Future.wait<String>(<Future<String>>[
       _getBengaliRegularBase64(),
@@ -388,6 +402,7 @@ class MonthlyReportPdfBuilder {
       interRegularBase64: fonts[2],
       interBoldBase64: fonts[3],
       generatedAt: generatedAt,
+      budgets: budgets,
     );
 
     // Using Printing.convertHtml intentionally: Android WebView/HarfBuzz
@@ -416,6 +431,97 @@ class MonthlyReportPdfBuilder {
     final Uint8List bytes =
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     return base64Encode(bytes);
+  }
+
+  static void _writeBudgetVsActualSection(
+    StringBuffer buffer, {
+    required MonthlyBudgetsOverview budgets,
+    required AppStrings strings,
+    required String Function(int paisa, {bool showSign}) money,
+    required String Function(int partPaisa, int totalPaisa) formatShare,
+  }) {
+    final List<MonthlyBudgetCategory> rows = budgets.categories
+        .where(
+          (MonthlyBudgetCategory c) => c.budgetPaisa > 0 || c.spentPaisa > 0,
+        )
+        .toList();
+
+    buffer.writeln('<section class="card section">');
+    buffer.writeln(
+      '<h2 class="section-title">${escapeHtml(strings.isBengali ? 'বাজেট বনাম প্রকৃত খরচ (Budget vs. Actual)' : 'Budget vs. Actual')}</h2>',
+    );
+    buffer.writeln('<table><thead><tr>');
+    buffer.writeln(
+      '<th>${escapeHtml(strings.categoryLabel)}</th>'
+      '<th class="num">${escapeHtml(strings.isBengali ? 'বাজেট' : 'Budget')}</th>'
+      '<th class="num">${escapeHtml(strings.isBengali ? 'প্রকৃত খরচ' : 'Actual Spent')}</th>'
+      '<th class="num">${escapeHtml(strings.isBengali ? 'বাকি / বেশি' : 'Remaining / Over')}</th>'
+      '<th class="num">${escapeHtml(strings.isBengali ? 'ব্যবহৃত %' : '% Used')}</th>',
+    );
+    buffer.writeln('</tr></thead><tbody>');
+
+    for (final MonthlyBudgetCategory cat in rows) {
+      final String budgetCell = cat.hasBudget ? money(cat.budgetPaisa) : '—';
+      final String spentCell = money(cat.spentPaisa);
+      final String remCell;
+      final String remClass;
+      if (!cat.hasBudget) {
+        remCell = '—';
+        remClass = 'muted';
+      } else if (cat.remainingPaisa >= 0) {
+        remCell = money(cat.remainingPaisa);
+        remClass = 'text-green';
+      } else {
+        final String overPrefix = strings.isBengali ? 'বেশি ' : 'Over ';
+        remCell = '${escapeHtml(overPrefix)}${money(cat.remainingPaisa.abs())}';
+        remClass = 'text-red';
+      }
+
+      final String pctCell = cat.hasBudget
+          ? escapeHtml(formatShare(cat.spentPaisa, cat.budgetPaisa))
+          : '—';
+      final String pctClass = !cat.hasBudget
+          ? 'muted'
+          : (cat.isOverBudget
+              ? 'text-red fw-bold'
+              : (cat.isNearLimit
+                  ? 'text-amber fw-bold'
+                  : 'text-green fw-bold'));
+
+      buffer.writeln(
+        '<tr>'
+        '<td>${escapeHtml(cat.name)}</td>'
+        '<td class="num">$budgetCell</td>'
+        '<td class="num">$spentCell</td>'
+        '<td class="num $remClass">$remCell</td>'
+        '<td class="num $pctClass">$pctCell</td>'
+        '</tr>',
+      );
+    }
+
+    final int totalRem = budgets.remainingPaisa;
+    final String totalRemText = totalRem >= 0
+        ? money(totalRem)
+        : '${escapeHtml(strings.isBengali ? 'বেশি ' : 'Over ')}${money(totalRem.abs())}';
+    final String totalRemClass = totalRem >= 0 ? 'text-green' : 'text-red';
+    final String totalPct = escapeHtml(
+      formatShare(budgets.totalSpentPaisa, budgets.totalBudgetPaisa),
+    );
+    final String totalPctClass = budgets.isOverBudget
+        ? 'text-red'
+        : (budgets.isNearLimit ? 'text-amber' : 'text-green');
+
+    buffer.writeln(
+      '<tr class="total-row">'
+      '<td class="fw-bold">${escapeHtml(strings.isBengali ? 'মোট' : 'Total')}</td>'
+      '<td class="num fw-bold">${money(budgets.totalBudgetPaisa)}</td>'
+      '<td class="num fw-bold">${money(budgets.totalSpentPaisa)}</td>'
+      '<td class="num fw-bold $totalRemClass">$totalRemText</td>'
+      '<td class="num fw-bold $totalPctClass">$totalPct</td>'
+      '</tr>',
+    );
+    buffer.writeln('</tbody></table>');
+    buffer.writeln('</section>');
   }
 
   static void _writeBalanceSheetGroup(
@@ -673,6 +779,14 @@ tr {
 }
 .text-indigo {
   color: #4F5DF5;
+}
+.text-amber {
+  color: #D97706;
+}
+.total-row td {
+  border-top: 1.5px solid #CBD5E1;
+  border-bottom: none;
+  background: #F8FAFC;
 }
 .muted {
   color: #6B7280;

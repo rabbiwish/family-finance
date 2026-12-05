@@ -125,8 +125,12 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
       await widget.onAddTaskExpense!(context, project, task);
       return;
     }
-    final bool? posted = await showQuickEntrySheet(context);
-    if (posted == true) {
+    final bool? posted = await showQuickEntrySheet(
+      context,
+      initialProjectId: project.id,
+      initialProjectTaskId: task.id,
+    );
+    if (posted == true && mounted) {
       invalidateAfterPlanningMutation(ref);
     }
   }

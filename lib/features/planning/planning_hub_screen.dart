@@ -295,13 +295,18 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    strings.isBengali
-                        ? 'ক্যাটাগরি অনুযায়ী বাজেট'
-                        : 'Category Budgets',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Expanded(
+                    child: Text(
+                      strings.isBengali
+                          ? 'ক্যাটাগরি অনুযায়ী বাজেট'
+                          : 'Category Budgets',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                  if (isHead)
+                  if (isHead) ...<Widget>[
+                    const SizedBox(width: 8),
                     Text(
                       strings.isBengali
                           ? 'সেট করতে ট্যাপ করুন'
@@ -312,6 +317,7 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                         color: AppColors.indigoStart,
                       ),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
@@ -783,23 +789,28 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                hasBudget
-                    ? (remaining >= 0
-                        ? (strings.isBengali ? 'অবশিষ্ট বাজেট' : 'Remaining')
-                        : (strings.isBengali
-                            ? 'বাজেট অতিক্রম করেছে'
-                            : 'Over budget by'))
-                    : (strings.isBengali
-                        ? 'এই মাসে এখনো কোনো বাজেট সেট করা হয়নি'
-                        : 'No budgets set for this month yet'),
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
+              Expanded(
+                child: Text(
+                  hasBudget
+                      ? (remaining >= 0
+                          ? (strings.isBengali ? 'অবশিষ্ট বাজেট' : 'Remaining')
+                          : (strings.isBengali
+                              ? 'বাজেট অতিক্রম করেছে'
+                              : 'Over budget by'))
+                      : (strings.isBengali
+                          ? 'এই মাসে এখনো কোনো বাজেট সেট করা হয়নি'
+                          : 'No budgets set for this month yet'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
-              if (hasBudget)
+              if (hasBudget) ...<Widget>[
+                const SizedBox(width: 8),
                 Text(
                   PaisaFormatter.format(
                     remaining.abs(),
@@ -814,6 +825,7 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
                         : AppColors.expenseRed,
                   ),
                 ),
+              ],
             ],
           ),
         ],
@@ -1090,16 +1102,21 @@ class _ProjectSummaryCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    hasBudget
-                        ? '${strings.isBengali ? 'খরচ' : 'Spent'}: ${PaisaFormatter.format(project.spentPaisa, symbol: symbol, locale: locale)} / ${PaisaFormatter.format(project.budgetPaisa, symbol: symbol, locale: locale)}'
-                        : '${strings.isBengali ? 'মোট খরচ' : 'Spent'}: ${PaisaFormatter.format(project.spentPaisa, symbol: symbol, locale: locale)}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                  Expanded(
+                    child: Text(
+                      hasBudget
+                          ? '${strings.isBengali ? 'খরচ' : 'Spent'}: ${PaisaFormatter.format(project.spentPaisa, symbol: symbol, locale: locale)} / ${PaisaFormatter.format(project.budgetPaisa, symbol: symbol, locale: locale)}'
+                          : '${strings.isBengali ? 'মোট খরচ' : 'Spent'}: ${PaisaFormatter.format(project.spentPaisa, symbol: symbol, locale: locale)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1307,12 +1324,18 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  Text(
-                    '${strings.isBengali ? 'আনুমানিক' : 'Est.'}: ${PaisaFormatter.format(list.totalEstimatedPaisa, symbol: symbol, locale: locale)} · ${strings.isBengali ? 'আসল' : 'Actual'}: ${PaisaFormatter.format(list.totalActualPaisa, symbol: symbol, locale: locale)}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${strings.isBengali ? 'আনুমানিক' : 'Est.'}: ${PaisaFormatter.format(list.totalEstimatedPaisa, symbol: symbol, locale: locale)} · ${strings.isBengali ? 'আসল' : 'Actual'}: ${PaisaFormatter.format(list.totalActualPaisa, symbol: symbol, locale: locale)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],

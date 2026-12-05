@@ -9,6 +9,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import 'quick_entry_sheet.dart';
 import 'transactions_repository.dart';
@@ -257,6 +258,8 @@ class _TransactionDetailSheetState
       ref.invalidate(transactionsListProvider);
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(monthlyBudgetsProvider);
+      ref.invalidate(projectsOverviewProvider);
       if (mounted) {
         Navigator.of(context).pop(true);
       }

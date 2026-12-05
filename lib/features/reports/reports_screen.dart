@@ -12,6 +12,10 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_hub_screen.dart';
+import '../planning/planning_models.dart';
+import '../planning/planning_repository.dart';
+import '../planning/planning_widgets.dart';
 import 'monthly_trend_chart.dart';
 import 'pdf/monthly_report_pdf_builder.dart';
 import 'reports_repository.dart';
@@ -31,6 +35,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Future<void> _exportPdf({
     required MonthlyReportData report,
+    MonthlyBudgetsOverview? budgets,
     required String familyName,
     required String currencySymbol,
     required AppLocale locale,
@@ -50,6 +55,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         familyName: familyName,
         currencySymbol: currencySymbol,
         locale: locale,
+        budgets: budgets,
       );
 
       if (!mounted) {
@@ -134,17 +140,27 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ref.watch(currentMembershipProvider).value;
     final AsyncValue<MonthlyReportFetchResult> reportAsync =
         ref.watch(monthlyReportProvider(selectedYearMonth));
+    final AsyncValue<MonthlyBudgetsOverview> budgetsAsync =
+        ref.watch(monthlyBudgetsProvider(selectedYearMonth));
 
     final String familyName = membership?.family.name ?? strings.appTitle;
     final String currencySymbol = membership?.family.currencySymbol ?? '৳';
     final MonthlyReportData? loadedReport = reportAsync.value?.report;
+    final MonthlyBudgetsOverview? loadedBudgets = budgetsAsync.value;
+    void openPlanning() => navigateToPlanningRoute(
+          context,
+          path: '/planning?tab=0',
+          fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
+        );
 
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
         color: AppColors.indigoStart,
-        onRefresh: () =>
-            ref.refresh(monthlyReportProvider(selectedYearMonth).future),
+        onRefresh: () {
+          ref.invalidate(monthlyBudgetsProvider(selectedYearMonth));
+          return ref.refresh(monthlyReportProvider(selectedYearMonth).future);
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
@@ -164,10 +180,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ref.read(selectedYearMonthProvider.notifier).nextMonth(),
                 onTogglePrivacy: () =>
                     ref.read(privacyHideBalancesProvider.notifier).toggle(),
+                onOpenPlanning: openPlanning,
                 onExportPdf: loadedReport == null
                     ? null
                     : () => _exportPdf(
                           report: loadedReport,
+                          budgets: loadedBudgets,
                           familyName: familyName,
                           currencySymbol: currencySymbol,
                           locale: locale,
@@ -179,12 +197,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ..._buildBody(
                 context: context,
                 reportAsync: reportAsync,
+                budgets: loadedBudgets,
                 familyName: familyName,
                 currencySymbol: currencySymbol,
                 locale: locale,
                 strings: strings,
                 hideBalances: hideBalances,
                 selectedYearMonth: selectedYearMonth,
+                onOpenPlanning: openPlanning,
               ),
             ],
           ),
@@ -196,12 +216,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   List<Widget> _buildBody({
     required BuildContext context,
     required AsyncValue<MonthlyReportFetchResult> reportAsync,
+    required MonthlyBudgetsOverview? budgets,
     required String familyName,
     required String currencySymbol,
     required AppLocale locale,
     required AppStrings strings,
     required bool hideBalances,
     required String selectedYearMonth,
+    required VoidCallback onOpenPlanning,
   }) {
     if (reportAsync.hasValue) {
       final MonthlyReportFetchResult result = reportAsync.value!;
@@ -219,6 +241,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           strings: strings,
           hideAmount: hideBalances,
         ),
+        if (budgets != null && budgets.totalBudgetPaisa > 0) ...<Widget>[
+          const SizedBox(height: 16),
+          _BudgetVsActualCard(
+            budgets: budgets,
+            currencySymbol: currencySymbol,
+            locale: locale,
+            strings: strings,
+            hideAmount: hideBalances,
+            onOpenPlanning: onOpenPlanning,
+          ),
+        ],
         const SizedBox(height: 16),
         MonthlyTrendChart(
           trendPoints: report.sixMonthTrend,
@@ -283,6 +316,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ? null
                     : () => _exportPdf(
                           report: report,
+                          budgets: budgets,
                           familyName: familyName,
                           currencySymbol: currencySymbol,
                           locale: locale,
@@ -315,6 +349,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ? null
                     : () => _exportPdf(
                           report: report,
+                          budgets: budgets,
                           familyName: familyName,
                           currencySymbol: currencySymbol,
                           locale: locale,
@@ -400,6 +435,7 @@ class _ReportsHeader extends StatelessWidget {
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onTogglePrivacy,
+    required this.onOpenPlanning,
     required this.onExportPdf,
   });
 
@@ -412,6 +448,7 @@ class _ReportsHeader extends StatelessWidget {
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
   final VoidCallback onTogglePrivacy;
+  final VoidCallback onOpenPlanning;
   final VoidCallback? onExportPdf;
 
   @override
@@ -511,65 +548,74 @@ class _ReportsHeader extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.cardWhite,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  IconButton(
-                    key: const Key('reports_prev_month_button'),
-                    onPressed: onPreviousMonth,
-                    tooltip: strings.isBengali ? 'আগের মাস' : 'Previous month',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.cardWhite,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    IconButton(
+                      key: const Key('reports_prev_month_button'),
+                      onPressed: onPreviousMonth,
+                      tooltip: strings.isBengali ? 'আগের মাস' : 'Previous month',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
                     ),
-                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 13,
-                          color: AppColors.indigoStart,
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const Icon(
+                              Icons.calendar_today_rounded,
+                              size: 13,
+                              color: AppColors.indigoStart,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                monthLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          monthLabel,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    key: const Key('reports_next_month_button'),
-                    onPressed: onNextMonth,
-                    tooltip: strings.isBengali ? 'পরের মাস' : 'Next month',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
+                    IconButton(
+                      key: const Key('reports_next_month_button'),
+                      onPressed: onNextMonth,
+                      tooltip: strings.isBengali ? 'পরের মাস' : 'Next month',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
                     ),
-                    icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             const Spacer(),
             Container(
               decoration: BoxDecoration(
@@ -593,6 +639,58 @@ class _ReportsHeader extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const Key('reports_planning_shortcut'),
+              borderRadius: BorderRadius.circular(999),
+              onTap: onOpenPlanning,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.indigoStart.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppColors.indigoStart.withValues(alpha: 0.24),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.pie_chart_outline_rounded,
+                      size: 16,
+                      color: AppColors.indigoStart,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      strings.isBengali
+                          ? 'বাজেট ও প্রোজেক্ট'
+                          : 'Budgets & Projects',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.indigoStart,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppColors.indigoStart,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -822,6 +920,312 @@ class _KpiTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BudgetVsActualCard extends StatelessWidget {
+  const _BudgetVsActualCard({
+    required this.budgets,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideAmount,
+    required this.onOpenPlanning,
+  });
+
+  final MonthlyBudgetsOverview budgets;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideAmount;
+  final VoidCallback onOpenPlanning;
+
+  String _formatPct(double pct) {
+    final double safe = pct.isFinite && !pct.isNaN && pct > 0 ? pct : 0.0;
+    final String raw = (safe - safe.roundToDouble()).abs() < 0.05
+        ? safe.round().toString()
+        : safe.toStringAsFixed(1);
+    return '${PaisaFormatter.toLocalizedDigits(raw, locale)}%';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double usedPercent = budgets.usedPercent;
+    final Color statusColor = planningProgressColor(usedPercent);
+    final int remaining = budgets.remainingPaisa;
+    final List<MonthlyBudgetCategory> visibleCategories = budgets.categories
+        .where(
+          (MonthlyBudgetCategory c) => c.hasBudget || c.spentPaisa > 0,
+        )
+        .toList();
+
+    return Container(
+      key: const Key('reports_budget_vs_actual_card'),
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  strings.isBengali
+                      ? 'মাসিক বাজেট বনাম প্রকৃত খরচ'
+                      : 'Monthly Budget vs. Actual',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: hideAmount
+                      ? AppColors.canvasBottom
+                      : planningProgressSoftColor(usedPercent),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  hideAmount
+                      ? '••%'
+                      : '${_formatPct(usedPercent)} ${strings.isBengali ? 'ব্যবহৃত' : 'used'}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: hideAmount ? AppColors.textSecondary : statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _BudgetMetricColumn(
+                  label: strings.isBengali ? 'মোট বাজেট' : 'Budget',
+                  value: PaisaFormatter.format(
+                    budgets.totalBudgetPaisa,
+                    symbol: currencySymbol,
+                    locale: locale,
+                    hideAmount: hideAmount,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _BudgetMetricColumn(
+                  label: strings.isBengali ? 'প্রকৃত খরচ' : 'Actual',
+                  value: PaisaFormatter.format(
+                    budgets.totalSpentPaisa,
+                    symbol: currencySymbol,
+                    locale: locale,
+                    hideAmount: hideAmount,
+                  ),
+                  valueColor: hideAmount
+                      ? AppColors.textSecondary
+                      : (budgets.isOverBudget
+                          ? AppColors.expenseRed
+                          : AppColors.textPrimary),
+                ),
+              ),
+              Expanded(
+                child: _BudgetMetricColumn(
+                  label: remaining >= 0
+                      ? (strings.isBengali ? 'বাকি' : 'Left')
+                      : (strings.isBengali ? 'বেশি' : 'Over'),
+                  value: PaisaFormatter.format(
+                    remaining.abs(),
+                    symbol: currencySymbol,
+                    locale: locale,
+                    hideAmount: hideAmount,
+                  ),
+                  valueColor: hideAmount
+                      ? AppColors.textSecondary
+                      : (remaining >= 0
+                          ? AppColors.incomeGreen
+                          : AppColors.expenseRed),
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          PlanningProgressBar(
+            usedPercent: usedPercent,
+            hasBudget: true,
+            height: 9,
+          ),
+          if (visibleCategories.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            ...List<Widget>.generate(visibleCategories.length, (int index) {
+              final MonthlyBudgetCategory cat = visibleCategories[index];
+              final String spentStr = PaisaFormatter.format(
+                cat.spentPaisa,
+                symbol: currencySymbol,
+                locale: locale,
+                hideAmount: hideAmount,
+              );
+              final String budgetStr = PaisaFormatter.format(
+                cat.budgetPaisa,
+                symbol: currencySymbol,
+                locale: locale,
+                hideAmount: hideAmount,
+              );
+              final Color catColor = cat.hasBudget
+                  ? planningProgressColor(cat.usedPercent)
+                  : AppColors.textSecondary;
+
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == visibleCategories.length - 1 ? 0 : 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            cat.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            cat.hasBudget ? '$spentStr / $budgetStr' : spentStr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        if (cat.hasBudget) ...<Widget>[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hideAmount
+                                  ? AppColors.canvasBottom
+                                  : planningProgressSoftColor(cat.usedPercent),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              hideAmount ? '••%' : _formatPct(cat.usedPercent),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: hideAmount
+                                    ? AppColors.textSecondary
+                                    : catColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (cat.hasBudget) ...<Widget>[
+                      const SizedBox(height: 6),
+                      PlanningProgressBar(
+                        usedPercent: cat.usedPercent,
+                        hasBudget: true,
+                        height: 6,
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onOpenPlanning,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.indigoStart,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 15),
+              label: Text(
+                strings.isBengali ? 'বাজেট পরিচালনা করুন' : 'Manage Budgets',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetMetricColumn extends StatelessWidget {
+  const _BudgetMetricColumn({
+    required this.label,
+    required this.value,
+    this.valueColor = AppColors.textPrimary,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final Alignment alignment = crossAxisAlignment == CrossAxisAlignment.end
+        ? Alignment.centerRight
+        : Alignment.centerLeft;
+    return Column(
+      crossAxisAlignment: crossAxisAlignment,
+      children: <Widget>[
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignment,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1585,7 +1989,15 @@ class _EquationLine extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: TextStyle(

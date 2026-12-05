@@ -12,6 +12,8 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_models.dart';
+import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import 'transactions_repository.dart';
 
@@ -54,19 +56,32 @@ Future<T?> showBlurredModalSheet<T>(
 Future<bool?> showQuickEntrySheet(
   BuildContext context, {
   JournalEntrySummary? editingEntry,
+  String? initialProjectId,
+  String? initialProjectTaskId,
 }) {
   return showBlurredModalSheet<bool>(
     context,
-    child: QuickEntrySheet(editingEntry: editingEntry),
+    child: QuickEntrySheet(
+      editingEntry: editingEntry,
+      initialProjectId: initialProjectId,
+      initialProjectTaskId: initialProjectTaskId,
+    ),
   );
 }
 
 /// Modal bottom sheet for fast daily transactions (Expense, Income, Transfer)
 /// and Head-only Loan Borrow / Repayment entries.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.editingEntry});
+  const QuickEntrySheet({
+    super.key,
+    this.editingEntry,
+    this.initialProjectId,
+    this.initialProjectTaskId,
+  });
 
   final JournalEntrySummary? editingEntry;
+  final String? initialProjectId;
+  final String? initialProjectTaskId;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -88,6 +103,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _toAccountId;
   String? _interestExpenseAccountId;
   String? _attributedMemberId;
+  String? _selectedProjectId;
+  String? _selectedProjectTaskId;
 
   bool _initializedDefaults = false;
   bool _isPreflighting = false;
@@ -103,6 +120,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _txKind = _initialTxKind(editing);
     _entryDate = editing?.entryDate ?? DateTime.now();
     _attributedMemberId = editing?.attributedMemberId;
+    _selectedProjectId = widget.initialProjectId;
+    _selectedProjectTaskId =
+        widget.initialProjectId != null ? widget.initialProjectTaskId : null;
 
     _amountController = TextEditingController(
       text: editing != null ? _formatEditableAmount(editing.amountPaisa) : '',
@@ -546,6 +566,158 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     return confirmed ?? false;
   }
 
+  Future<bool> _showOverBudgetDialog({
+    required String categoryName,
+    required int budgetPaisa,
+    required int currentSpentPaisa,
+    required int projectedSpentPaisa,
+    required String currencySymbol,
+    required AppLocale locale,
+    required AppStrings strings,
+  }) async {
+    String fmt(int paisa) => PaisaFormatter.format(
+          paisa,
+          symbol: currencySymbol,
+          locale: locale,
+        );
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Row(
+            children: <Widget>[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Color(0xFFD97706),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  strings.isBengali ? 'বাজেট সতর্কতা' : 'Budget Warning',
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                strings.isBengali
+                    ? '$categoryName ক্যাটাগরির মাসিক বাজেট অতিক্রম করছে। তবুও সেভ করবেন?'
+                    : 'This expense exceeds the monthly budget for $categoryName. Save anyway?',
+                style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasTop,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    _BudgetWarningRow(
+                      label: strings.isBengali
+                          ? 'মাসিক বাজেট'
+                          : 'Monthly Budget',
+                      value: fmt(budgetPaisa),
+                    ),
+                    const SizedBox(height: 6),
+                    _BudgetWarningRow(
+                      label: strings.isBengali
+                          ? 'বর্তমান খরচ'
+                          : 'Current Spend',
+                      value: fmt(currentSpentPaisa),
+                    ),
+                    const Divider(height: 14),
+                    _BudgetWarningRow(
+                      label: strings.isBengali
+                          ? 'নতুন মোট খরচ'
+                          : 'New Total Spend',
+                      value: fmt(projectedSpentPaisa),
+                      valueColor: AppColors.expenseRed,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              key: const Key('over_budget_cancel_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: const Key('over_budget_proceed_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFD97706),
+                minimumSize: const Size(96, 42),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                strings.isBengali ? 'চালিয়ে যান' : 'Proceed',
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
+  }
+
+  String _yearMonthOf(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
+
+  Future<MonthlyBudgetsOverview?> _fetchMonthlyBudgetsSafely(
+    String targetYearMonth,
+  ) async {
+    final AsyncValue<MonthlyBudgetsOverview> current =
+        ref.read(monthlyBudgetsProvider(targetYearMonth));
+    if (current.hasValue && !current.isLoading) {
+      return current.value;
+    }
+    try {
+      return await ref.read(monthlyBudgetsProvider(targetYearMonth).future);
+    } catch (_) {
+      return current.value;
+    }
+  }
+
+  int _alreadyCountedBudgetPaisa({
+    required JournalEntrySummary? editing,
+    required String targetYearMonth,
+    required String categoryName,
+  }) {
+    if (editing == null || editing.txKind != TxKind.expense) {
+      return 0;
+    }
+    if (_yearMonthOf(editing.entryDate) != targetYearMonth) {
+      return 0;
+    }
+    if (editing.primaryAccountName.trim() != categoryName.trim()) {
+      return 0;
+    }
+    return editing.amountPaisa;
+  }
+
   Future<void> _submit({
     required ActiveFamilyContext membership,
     required FamilyLedgerMetadata metadata,
@@ -649,15 +821,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
 
     // Soft Warning 2: Duplicate detection against unfiltered entries for target month.
+    // Also safely load monthly budgets for soft over-budget check on expenses.
     setState(() {
       _isPreflighting = true;
       _errorMessage = null;
     });
+    final String targetYearMonth = _yearMonthOf(_entryDate);
     final List<JournalEntrySummary> recentEntries =
         await _fetchRecentEntriesForDuplicateCheck(
       familyId: membership.family.id,
       entryDate: _entryDate,
     );
+    final MonthlyBudgetsOverview? budgets = _txKind == TxKind.expense
+        ? await _fetchMonthlyBudgetsSafely(targetYearMonth)
+        : null;
     if (!mounted) {
       return;
     }
@@ -684,6 +861,39 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       );
       if (!proceed || !mounted) {
         return;
+      }
+    }
+
+    // Soft Warning 3: Monthly category budget check for expenses.
+    if (_txKind == TxKind.expense && budgets != null) {
+      final MonthlyBudgetCategory? catBudget = budgets.categories
+          .where((MonthlyBudgetCategory c) => c.accountId == toAccount.id)
+          .firstOrNull;
+      if (catBudget != null && catBudget.budgetPaisa > 0) {
+        final int alreadyCounted = _alreadyCountedBudgetPaisa(
+          editing: widget.editingEntry,
+          targetYearMonth: targetYearMonth,
+          categoryName: toAccount.name,
+        );
+        final int effectiveCurrentSpent =
+            (catBudget.spentPaisa - alreadyCounted) < 0
+                ? 0
+                : (catBudget.spentPaisa - alreadyCounted);
+        final int projectedSpentPaisa = effectiveCurrentSpent + amountPaisa;
+        if (projectedSpentPaisa > catBudget.budgetPaisa) {
+          final bool proceed = await _showOverBudgetDialog(
+            categoryName: toAccount.name,
+            budgetPaisa: catBudget.budgetPaisa,
+            currentSpentPaisa: catBudget.spentPaisa,
+            projectedSpentPaisa: projectedSpentPaisa,
+            currencySymbol: membership.family.currencySymbol,
+            locale: strings.locale,
+            strings: strings,
+          );
+          if (!proceed || !mounted) {
+            return;
+          }
+        }
       }
     }
 
@@ -714,20 +924,31 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     try {
       final TransactionsRepository repository =
           ref.read(transactionsRepositoryProvider);
+      final String entryId;
       if (widget.editingEntry != null) {
-        await repository.voidOrReplaceTransaction(
+        entryId = await repository.voidOrReplaceTransaction(
           entryId: widget.editingEntry!.id,
           newClientTxId: _clientTxId,
           replacement: request,
         );
       } else {
-        await repository.postTransaction(request);
+        entryId = await repository.postTransaction(request);
+      }
+
+      if (_txKind == TxKind.expense && _selectedProjectId != null) {
+        await ref.read(planningRepositoryProvider).tagEntryProject(
+              entryId: entryId,
+              projectId: _selectedProjectId,
+              projectTaskId: _selectedProjectTaskId,
+            );
       }
 
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(transactionsListProvider);
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(monthlyBudgetsProvider);
+      ref.invalidate(projectsOverviewProvider);
 
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -944,6 +1165,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
     final List<FamilyAccount> expenseCats =
         _activeCategories(metadata.accounts, AccountType.expense);
+    final List<FamilyProject> allProjects = _txKind == TxKind.expense
+        ? (ref.watch(projectsOverviewProvider).value ?? const <FamilyProject>[])
+        : const <FamilyProject>[];
+    final List<FamilyProject> selectableProjects = allProjects
+        .where((FamilyProject p) => p.isActive || p.id == _selectedProjectId)
+        .toList();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -997,6 +1224,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (me.isHead) ...<Widget>[
           const SizedBox(height: 14),
           _buildAttributionSelector(strings, metadata.members),
+        ],
+        if (_txKind == TxKind.expense &&
+            selectableProjects.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 14),
+          _buildProjectTagSelector(strings, selectableProjects),
         ],
         const SizedBox(height: 14),
         Row(
@@ -1496,6 +1728,145 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           setState(() => _attributedMemberId = value);
         }
       },
+    );
+  }
+
+  Widget _buildProjectTagSelector(
+    AppStrings strings,
+    List<FamilyProject> projects,
+  ) {
+    final FamilyProject? selectedProject = projects
+        .where((FamilyProject p) => p.id == _selectedProjectId)
+        .firstOrNull;
+    final String? effectiveProjectId = selectedProject?.id;
+
+    final List<ProjectTaskItem> selectableTasks = selectedProject == null
+        ? const <ProjectTaskItem>[]
+        : selectedProject.tasks
+            .where(
+              (ProjectTaskItem t) =>
+                  !t.isCompleted || t.id == _selectedProjectTaskId,
+            )
+            .toList();
+    final String? effectiveTaskId = selectableTasks
+            .any((ProjectTaskItem t) => t.id == _selectedProjectTaskId)
+        ? _selectedProjectTaskId
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DropdownButtonFormField<String?>(
+          key: const Key('quick_entry_project_dropdown'),
+          initialValue: effectiveProjectId,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: strings.isBengali
+                ? 'প্রোজেক্ট / টাস্ক (ঐচ্ছিক)'
+                : 'Project / Task (Optional)',
+            prefixIcon: const Icon(Icons.flag_outlined, size: 18),
+          ),
+          items: <DropdownMenuItem<String?>>[
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Text(
+                strings.isBengali ? 'কোনো প্রোজেক্ট নয়' : 'None',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            ...projects.map(
+              (FamilyProject p) => DropdownMenuItem<String?>(
+                value: p.id,
+                child: Text(
+                  p.name,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+          onChanged: (String? value) {
+            setState(() {
+              _selectedProjectId = value;
+              _selectedProjectTaskId = null;
+            });
+          },
+        ),
+        if (selectedProject != null && selectableTasks.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String?>(
+            key: const Key('quick_entry_task_dropdown'),
+            initialValue: effectiveTaskId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: strings.isBengali
+                  ? 'প্রোজেক্টের টাস্ক (ঐচ্ছিক)'
+                  : 'Project Task (Optional)',
+              prefixIcon: const Icon(Icons.checklist_rounded, size: 18),
+            ),
+            items: <DropdownMenuItem<String?>>[
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(
+                  strings.isBengali ? 'নির্দিষ্ট টাস্ক নয়' : 'No specific task',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ...selectableTasks.map(
+                (ProjectTaskItem t) => DropdownMenuItem<String?>(
+                  value: t.id,
+                  child: Text(
+                    t.name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+            onChanged: (String? value) {
+              setState(() => _selectedProjectTaskId = value);
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BudgetWarningRow extends StatelessWidget {
+  const _BudgetWarningRow({
+    required this.label,
+    required this.value,
+    this.valueColor = AppColors.textPrimary,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: valueColor,
+          ),
+        ),
+      ],
     );
   }
 }

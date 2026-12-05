@@ -8,6 +8,8 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_hub_screen.dart';
+import '../planning/planning_widgets.dart';
 import '../shell/main_shell_scaffold.dart';
 import 'dashboard_provider.dart';
 import 'widgets/net_worth_hero_card.dart';
@@ -104,6 +106,8 @@ class DashboardScreen extends ConsumerWidget {
           onTogglePrivacy: () =>
               ref.read(privacyHideBalancesProvider.notifier).toggle(),
         ),
+        const SizedBox(height: 14),
+        _PlanningQuickActionsRow(strings: strings),
         const SizedBox(height: 16),
         _AccountsSummaryCard(
           accounts: summary.accounts,
@@ -320,6 +324,126 @@ class _MonthNavButton extends StatelessWidget {
         icon,
         size: 20,
         color: AppColors.textPrimary,
+      ),
+    );
+  }
+}
+
+class _PlanningQuickActionsRow extends StatelessWidget {
+  const _PlanningQuickActionsRow({required this.strings});
+
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _QuickActionTile(
+            key: const Key('quick_action_budgets'),
+            icon: Icons.pie_chart_rounded,
+            iconBg: const Color(0xFFD1FAE5),
+            iconFg: const Color(0xFF059669),
+            label: strings.isBengali ? 'মাসিক বাজেট' : 'Budgets',
+            onTap: () => navigateToPlanningRoute(
+              context,
+              path: '/planning?tab=0',
+              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickActionTile(
+            key: const Key('quick_action_projects'),
+            icon: Icons.flag_rounded,
+            iconBg: const Color(0xFFEDE9FE),
+            iconFg: const Color(0xFF7C3AED),
+            label: strings.isBengali ? 'প্রোজেক্ট' : 'Projects',
+            onTap: () => navigateToPlanningRoute(
+              context,
+              path: '/planning?tab=1',
+              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 1),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickActionTile(
+            key: const Key('quick_action_shopping'),
+            icon: Icons.shopping_basket_rounded,
+            iconBg: const Color(0xFFFEF3C7),
+            iconFg: const Color(0xFFD97706),
+            label: strings.isBengali ? 'বাজারের লিস্ট' : 'Shopping',
+            onTap: () => navigateToPlanningRoute(
+              context,
+              path: '/planning?tab=2',
+              fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    super.key,
+    required this.icon,
+    required this.iconBg,
+    required this.iconFg,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBg;
+  final Color iconFg;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: AppTheme.elevatedCardDecoration(radius: 18),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: iconFg, size: 20),
+                ),
+                const SizedBox(height: 7),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
