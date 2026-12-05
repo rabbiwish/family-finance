@@ -8,6 +8,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/grouped_category_picker.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
@@ -15,6 +16,75 @@ import 'market_item_catalog.dart';
 import 'planning_models.dart';
 import 'planning_repository.dart';
 import 'planning_widgets.dart';
+
+/// Resolves the best-matching expense category ID from [categories] for a
+/// tapped [MarketItemSuggestion], mapping fruits -> ফলমূল, spices/dry basics ->
+/// মুদি বাজার, fresh market items -> কাঁচাবাজার, and falling back gracefully to
+/// legacy `'বাজার ও খাবার'` / `'Groceries'`.
+String? smartCategoryIdForMarketSuggestion(
+  MarketItemSuggestion suggestion,
+  List<FamilyAccount> categories,
+) {
+  String? findFirstMatching(bool Function(String normalizedName) test) {
+    for (final FamilyAccount category in categories) {
+      final String normName = normalizeCategorySearchText(category.name);
+      if (test(normName)) {
+        return category.id;
+      }
+    }
+    return null;
+  }
+
+  final String groupNorm = normalizeCategorySearchText(suggestion.groupBn);
+  final String fruitGroup = normalizeCategorySearchText('ফলমূল');
+  final String spiceGroup = normalizeCategorySearchText('মসলা ও শুকনা বাজার');
+
+  if (groupNorm == fruitGroup) {
+    final String fruitKey = normalizeCategorySearchText('ফলমূল');
+    final String? fruitMatch = findFirstMatching(
+      (String norm) => norm.contains(fruitKey) || norm.contains('fruit'),
+    );
+    if (fruitMatch != null) {
+      return fruitMatch;
+    }
+  } else if (groupNorm == spiceGroup) {
+    final String mudiBazarKey = normalizeCategorySearchText('মুদি বাজার');
+    final String mudiKey = normalizeCategorySearchText('মুদি');
+    final String? pantryMatch = findFirstMatching(
+      (String norm) => norm.contains(mudiBazarKey) || norm.contains(mudiKey),
+    );
+    if (pantryMatch != null) {
+      return pantryMatch;
+    }
+  } else {
+    final String kachaKey = normalizeCategorySearchText('কাঁচাবাজার');
+    final String? freshMatch = findFirstMatching(
+      (String norm) => norm.contains(kachaKey),
+    );
+    if (freshMatch != null) {
+      return freshMatch;
+    }
+  }
+
+  final String legacyBn = normalizeCategorySearchText('বাজার ও খাবার');
+  final String? legacyMatch = findFirstMatching(
+    (String norm) => norm.contains(legacyBn) || norm.contains('grocer'),
+  );
+  if (legacyMatch != null) {
+    return legacyMatch;
+  }
+
+  final String fallbackKacha = normalizeCategorySearchText('কাঁচাবাজার');
+  final String fallbackBazar = normalizeCategorySearchText('বাজার');
+  final String fallbackKhabar = normalizeCategorySearchText('খাবার');
+  return findFirstMatching(
+    (String norm) =>
+        norm.contains(fallbackKacha) ||
+        norm.contains(fallbackBazar) ||
+        norm.contains(fallbackKhabar) ||
+        norm.contains('food'),
+  );
+}
 
 /// Collaborative family shopping list detail screen supporting pre-market item
 /// planning, 2-tap actual price entry with category override, live category
@@ -1101,7 +1171,10 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
       _qtyController = TextEditingController();
       _estController = TextEditingController();
       _selectedUnit = MarketUnit.kg;
-      _selectedCategoryId = widget.expenseCategories.firstOrNull?.id ?? '';
+      _selectedCategoryId =
+          _findDefaultShoppingCategoryId(widget.expenseCategories) ??
+              widget.expenseCategories.firstOrNull?.id ??
+              '';
     }
   }
 
@@ -1127,19 +1200,18 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
     return null;
   }
 
-  String? _findGroceryCategoryId(List<FamilyAccount> categories) {
+  String? _findDefaultShoppingCategoryId(List<FamilyAccount> categories) {
+    final String kachaKey = normalizeCategorySearchText('কাঁচাবাজার');
+    final String legacyKey = normalizeCategorySearchText('বাজার ও খাবার');
     for (final FamilyAccount category in categories) {
-      final String lower = category.name.toLowerCase();
-      if (category.name.contains('বাজার ও খাবার') ||
-          lower.contains('grocer')) {
+      final String norm = normalizeCategorySearchText(category.name);
+      if (norm.contains(kachaKey)) {
         return category.id;
       }
     }
     for (final FamilyAccount category in categories) {
-      final String lower = category.name.toLowerCase();
-      if (category.name.contains('বাজার') ||
-          category.name.contains('খাবার') ||
-          lower.contains('food')) {
+      final String norm = normalizeCategorySearchText(category.name);
+      if (norm.contains(legacyKey) || norm.contains('grocer')) {
         return category.id;
       }
     }
@@ -1171,18 +1243,32 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
       text: selectedName,
       selection: TextSelection.collapsed(offset: selectedName.length),
     );
-    final String? groceryCategoryId =
-        _findGroceryCategoryId(widget.expenseCategories);
+    final String? matchedCategoryId = smartCategoryIdForMarketSuggestion(
+      suggestion,
+      widget.expenseCategories,
+    );
     setState(() {
       _selectedUnit = suggestion.defaultUnit;
-      if (groceryCategoryId != null) {
-        _selectedCategoryId = groceryCategoryId;
+      if (matchedCategoryId != null) {
+        _selectedCategoryId = matchedCategoryId;
       }
       _suggestions = const <MarketItemSuggestion>[];
       _showSuggestions = false;
       _error = null;
     });
     _scrollUnitChipIntoView(suggestion.defaultUnit);
+  }
+
+  Future<void> _openCategoryPicker(AppLocale locale) async {
+    final FamilyAccount? picked = await showGroupedCategoryPicker(
+      context,
+      categories: widget.expenseCategories,
+      selectedCategoryId: _selectedCategoryId,
+      locale: locale,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedCategoryId = picked.id);
+    }
   }
 
   void _scrollUnitChipIntoView(MarketUnit unit) {
@@ -1554,26 +1640,13 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
+          GroupedCategorySelectorField(
             key: const Key('shopping_item_category_picker'),
-            spacing: 8,
-            runSpacing: 8,
-            children: widget.expenseCategories.map((FamilyAccount cat) {
-              final bool selected = cat.id == _selectedCategoryId;
-              return ChoiceChip(
-                label: Text(cat.name),
-                selected: selected,
-                selectedColor: AppColors.indigoStart,
-                checkmarkColor: Colors.white,
-                labelStyle: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.textPrimary,
-                ),
-                onSelected: (_) =>
-                    setState(() => _selectedCategoryId = cat.id),
-              );
-            }).toList(),
+            selectedCategory: widget.expenseCategories
+                .where((FamilyAccount c) => c.id == _selectedCategoryId)
+                .firstOrNull,
+            locale: locale,
+            onTap: () => _openCategoryPicker(locale),
           ),
           if (_error != null) ...<Widget>[
             const SizedBox(height: 12),
@@ -1742,24 +1815,23 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: widget.expenseCategories.map((FamilyAccount cat) {
-                final bool selected = cat.id == _selectedCategoryId;
-                return ChoiceChip(
-                  label: Text(cat.name),
-                  selected: selected,
-                  selectedColor: AppColors.indigoStart,
-                  labelStyle: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppColors.textPrimary,
-                  ),
-                  onSelected: (_) =>
-                      setState(() => _selectedCategoryId = cat.id),
+            GroupedCategorySelectorField(
+              key: const Key('shopping_price_category_picker'),
+              selectedCategory: widget.expenseCategories
+                  .where((FamilyAccount c) => c.id == _selectedCategoryId)
+                  .firstOrNull,
+              locale: locale,
+              onTap: () async {
+                final FamilyAccount? picked = await showGroupedCategoryPicker(
+                  context,
+                  categories: widget.expenseCategories,
+                  selectedCategoryId: _selectedCategoryId,
+                  locale: locale,
                 );
-              }).toList(),
+                if (picked != null && mounted) {
+                  setState(() => _selectedCategoryId = picked.id);
+                }
+              },
             ),
           ],
           if (_error != null) ...<Widget>[

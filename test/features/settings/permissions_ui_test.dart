@@ -159,6 +159,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
   AccountType? lastCreatedAccountType;
   AccountSubtype? lastCreatedAccountSubtype;
   int? lastCreatedOpeningPaisa;
+  String? lastCreatedCategoryGroup;
   String? lastRevaluedAccountId;
   int? lastRevaluedPaisa;
   String? lastUpdatedFamilyName;
@@ -169,6 +170,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
   String? lastUpdatedAccountId;
   String? lastUpdatedAccountName;
   bool? lastUpdatedAccountArchived;
+  String? lastUpdatedCategoryGroup;
 
   @override
   Future<String> createAccount({
@@ -180,12 +182,14 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     int openingBalancePaisa = 0,
     DateTime? openingDate,
     String? clientTxId,
+    String? categoryGroup,
   }) async {
     createAccountCalls++;
     lastCreatedAccountName = name;
     lastCreatedAccountType = accountType;
     lastCreatedAccountSubtype = subtype;
     lastCreatedOpeningPaisa = openingBalancePaisa;
+    lastCreatedCategoryGroup = categoryGroup;
     return 'acc-created-$createAccountCalls';
   }
 
@@ -253,11 +257,13 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required String accountId,
     required String name,
     required bool isArchived,
+    String? categoryGroup,
   }) async {
     updateAccountCalls++;
     lastUpdatedAccountId = accountId;
     lastUpdatedAccountName = name;
     lastUpdatedAccountArchived = isArchived;
+    lastUpdatedCategoryGroup = categoryGroup;
   }
 
   @override

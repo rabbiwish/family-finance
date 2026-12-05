@@ -10,6 +10,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/grouped_category_picker.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
@@ -1092,7 +1093,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           child: SafeArea(
             top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: _buildSheetBody(
                 context: context,
                 strings: strings,
@@ -1195,25 +1196,26 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         _buildPrimaryKindSwitch(strings, metadata, me),
         if (me.isHead) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _buildHeadLoanSwitch(strings, metadata, me),
         ],
-        const SizedBox(height: 16),
-        _buildAmountHeroInput(strings, locale, symbol),
         const SizedBox(height: 10),
+        _buildAmountHeroInput(strings, locale, symbol),
+        const SizedBox(height: 8),
         _buildQuickAmountChips(locale, symbol),
         if (_txKind == TxKind.loanRepayment) ...<Widget>[
           const SizedBox(height: 14),
           _buildLoanInterestSection(
             strings: strings,
+            locale: locale,
             symbol: symbol,
             expenseCats: expenseCats,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         ..._buildAccountSelectors(
           strings: strings,
           locale: locale,
@@ -1222,15 +1224,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           toList: toList,
         ),
         if (me.isHead) ...<Widget>[
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           _buildAttributionSelector(strings, metadata.members),
         ],
         if (_txKind == TxKind.expense &&
             selectableProjects.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           _buildProjectTagSelector(strings, selectableProjects),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Row(
           children: <Widget>[
             Expanded(
@@ -1396,7 +1398,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     String symbol,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.canvasTop,
         borderRadius: BorderRadius.circular(20),
@@ -1479,6 +1481,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         );
         return ActionChip(
           key: Key('quick_chip_$taka'),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           label: Text(
             label,
             style: const TextStyle(
@@ -1500,11 +1504,32 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
+  Future<void> _openExpenseCategoryPicker({
+    required List<FamilyAccount> categories,
+    required String? selectedId,
+    required AppLocale locale,
+    required ValueChanged<String> onSelected,
+  }) async {
+    final FamilyAccount? picked = await showGroupedCategoryPicker(
+      context,
+      categories: categories,
+      selectedCategoryId: selectedId,
+      locale: locale,
+    );
+    if (picked != null && mounted) {
+      setState(() => onSelected(picked.id));
+    }
+  }
+
   Widget _buildLoanInterestSection({
     required AppStrings strings,
+    required AppLocale locale,
     required String symbol,
     required List<FamilyAccount> expenseCats,
   }) {
+    final FamilyAccount? selectedInterestCat = expenseCats
+        .where((FamilyAccount c) => c.id == _interestExpenseAccountId)
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1530,19 +1555,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ),
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: expenseCats.map((FamilyAccount cat) {
-              final bool selected = cat.id == _interestExpenseAccountId;
-              return _ChoicePill(
-                label: cat.name,
-                selected: selected,
-                onTap: () => setState(() {
-                  _interestExpenseAccountId = cat.id;
-                }),
-              );
-            }).toList(),
+          GroupedCategorySelectorField(
+            selectedCategory: selectedInterestCat,
+            locale: locale,
+            onTap: () => _openExpenseCategoryPicker(
+              categories: expenseCats,
+              selectedId: _interestExpenseAccountId,
+              locale: locale,
+              onSelected: (String id) => _interestExpenseAccountId = id,
+            ),
           ),
         ],
       ],
@@ -1558,6 +1579,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }) {
     switch (_txKind) {
       case TxKind.expense:
+        final FamilyAccount? selectedCategory = toList
+            .where((FamilyAccount a) => a.id == _toAccountId)
+            .firstOrNull;
         return <Widget>[
           _AccountSelectorBlock(
             title: strings.fromAccountLabel,
@@ -1568,15 +1592,19 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             showBalance: true,
             onSelect: (String id) => setState(() => _fromAccountId = id),
           ),
-          const SizedBox(height: 14),
-          _AccountSelectorBlock(
+          const SizedBox(height: 10),
+          _ExpenseCategorySelectorSection(
             title: strings.categoryLabel,
-            accounts: toList,
-            selectedId: _toAccountId,
+            categories: toList,
+            selectedCategory: selectedCategory,
             locale: locale,
-            symbol: symbol,
-            showBalance: false,
             onSelect: (String id) => setState(() => _toAccountId = id),
+            onOpenAllPicker: () => _openExpenseCategoryPicker(
+              categories: toList,
+              selectedId: _toAccountId,
+              locale: locale,
+              onSelected: (String id) => _toAccountId = id,
+            ),
           ),
         ];
 
@@ -1792,7 +1820,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           },
         ),
         if (selectedProject != null && selectableTasks.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
             key: const Key('quick_entry_task_dropdown'),
             initialValue: effectiveTaskId,
@@ -1973,6 +2001,138 @@ class _SubtlePill extends StatelessWidget {
   }
 }
 
+class _ExpenseCategorySelectorSection extends StatelessWidget {
+  const _ExpenseCategorySelectorSection({
+    required this.title,
+    required this.categories,
+    required this.selectedCategory,
+    required this.locale,
+    required this.onSelect,
+    required this.onOpenAllPicker,
+  });
+
+  final String title;
+  final List<FamilyAccount> categories;
+  final FamilyAccount? selectedCategory;
+  final AppLocale locale;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onOpenAllPicker;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<FamilyAccount> quickPicks =
+        selectQuickPickExpenseCategories(categories, maxCount: 6);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (categories.isEmpty)
+          Text(
+            locale == AppLocale.bn
+                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
+                : 'No permitted accounts available',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.expenseRed,
+            ),
+          )
+        else ...<Widget>[
+          GroupedCategorySelectorField(
+            key: const Key('expense_category_selector'),
+            selectedCategory: selectedCategory,
+            locale: locale,
+            onTap: onOpenAllPicker,
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: quickPicks.map((FamilyAccount cat) {
+                      final bool selected = cat.id == selectedCategory?.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(cat.name),
+                          selected: selected,
+                          selectedColor: AppColors.indigoStart,
+                          backgroundColor: AppColors.canvasTop,
+                          checkmarkColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          side: BorderSide(
+                            color: selected
+                                ? AppColors.indigoStart
+                                : AppColors.borderSubtle,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                          onSelected: (_) => onSelect(cat.id),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                key: const Key('open_all_categories_chip'),
+                avatar: const Icon(
+                  Icons.grid_view_rounded,
+                  size: 14,
+                  color: AppColors.indigoStart,
+                ),
+                label: Text(
+                  locale == AppLocale.bn
+                      ? 'সব (১৩ গ্রুপ)'
+                      : 'All (13 Groups)',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.indigoStart,
+                  ),
+                ),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor:
+                    AppColors.indigoStart.withValues(alpha: 0.08),
+                side: BorderSide(
+                  color: AppColors.indigoStart.withValues(alpha: 0.24),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                onPressed: onOpenAllPicker,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _AccountSelectorBlock extends StatelessWidget {
   const _AccountSelectorBlock({
     required this.title,
@@ -2005,7 +2165,7 @@ class _AccountSelectorBlock extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         if (accounts.isEmpty)
           Text(
             locale == AppLocale.bn
@@ -2055,7 +2215,7 @@ class _ChoicePill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? AppColors.indigoStart : AppColors.canvasTop,
           borderRadius: BorderRadius.circular(999),

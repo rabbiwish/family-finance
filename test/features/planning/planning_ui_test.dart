@@ -165,6 +165,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     int openingBalancePaisa = 0,
     DateTime? openingDate,
     String? clientTxId,
+    String? categoryGroup,
   }) async =>
       'acc-new';
 
@@ -208,6 +209,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required String accountId,
     required String name,
     required bool isArchived,
+    String? categoryGroup,
   }) async {}
 
   @override

@@ -403,7 +403,10 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
 
     final List<dynamic> accountRows = await client
         .from('accounts')
-        .select('id, name, account_type, subtype, owner_member_id, is_system, is_archived, sort_order')
+        .select(
+          'id, name, account_type, subtype, category_group, '
+          'owner_member_id, is_system, is_archived, sort_order',
+        )
         .eq('family_id', familyId)
         .order('sort_order', ascending: true)
         .order('name', ascending: true);
@@ -467,6 +470,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         name: row['name'] as String,
         accountType: type,
         subtype: AccountSubtype.fromDb(row['subtype'] as String),
+        categoryGroup: row['category_group'] as String?,
         ownerMemberId: ownerId,
         ownerDisplayName: owner?.displayName,
         ownerIsActive: owner?.isActive ?? true,

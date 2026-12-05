@@ -298,6 +298,7 @@ class FamilyAccount {
     required this.name,
     required this.accountType,
     required this.subtype,
+    this.categoryGroup,
     this.ownerMemberId,
     this.ownerDisplayName,
     this.ownerIsActive = true,
@@ -310,6 +311,7 @@ class FamilyAccount {
   final String name;
   final AccountType accountType;
   final AccountSubtype subtype;
+  final String? categoryGroup;
   final String? ownerMemberId;
   final String? ownerDisplayName;
   final bool ownerIsActive;
@@ -331,6 +333,7 @@ class FamilyAccount {
       name: json['name'] as String,
       accountType: AccountType.fromDb(json['account_type'] as String),
       subtype: AccountSubtype.fromDb(json['subtype'] as String),
+      categoryGroup: json['category_group'] as String?,
       ownerMemberId: json['owner_member_id'] as String?,
       ownerDisplayName: json['owner_display_name'] as String?,
       ownerIsActive: (json['owner_is_active'] as bool?) ?? true,
@@ -345,6 +348,7 @@ class FamilyAccount {
         'name': name,
         'account_type': accountType.dbValue,
         'subtype': subtype.dbValue,
+        'category_group': categoryGroup,
         'owner_member_id': ownerMemberId,
         'owner_display_name': ownerDisplayName,
         'owner_is_active': ownerIsActive,
@@ -362,6 +366,7 @@ class FamilyAccount {
           name == other.name &&
           accountType == other.accountType &&
           subtype == other.subtype &&
+          categoryGroup == other.categoryGroup &&
           ownerMemberId == other.ownerMemberId &&
           ownerDisplayName == other.ownerDisplayName &&
           ownerIsActive == other.ownerIsActive &&
@@ -375,6 +380,7 @@ class FamilyAccount {
         name,
         accountType,
         subtype,
+        categoryGroup,
         ownerMemberId,
         ownerDisplayName,
         ownerIsActive,

@@ -8,6 +8,7 @@ import 'package:family_finance/core/l10n/app_strings.dart';
 import 'package:family_finance/core/models/accounting_models.dart';
 import 'package:family_finance/core/supabase/supabase_client_provider.dart';
 import 'package:family_finance/core/theme/app_theme.dart';
+import 'package:family_finance/core/widgets/grouped_category_picker.dart';
 import 'package:family_finance/features/assets/assets_repository.dart';
 import 'package:family_finance/features/auth/auth_repository.dart';
 import 'package:family_finance/features/dashboard/dashboard_provider.dart';
@@ -164,6 +165,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     int openingBalancePaisa = 0,
     DateTime? openingDate,
     String? clientTxId,
+    String? categoryGroup,
   }) async =>
       'acc-new';
 
@@ -207,6 +209,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required String accountId,
     required String name,
     required bool isArchived,
+    String? categoryGroup,
   }) async {}
 
   @override
@@ -702,10 +705,11 @@ void main() {
         );
         expect(bunchChip.selected, isTrue);
 
-        final ChoiceChip groceryChip = tester.widget<ChoiceChip>(
-          find.widgetWithText(ChoiceChip, 'বাজার ও খাবার'),
+        final GroupedCategorySelectorField categoryField =
+            tester.widget<GroupedCategorySelectorField>(
+          find.byKey(const Key('shopping_item_category_picker')),
         );
-        expect(groceryChip.selected, isTrue);
+        expect(categoryField.selectedCategory?.name, 'বাজার ও খাবার');
 
         await tester.enterText(
           find.byKey(const Key('shopping_item_qty_input')),
@@ -760,10 +764,11 @@ void main() {
         );
         expect(literChip.selected, isTrue);
 
-        final ChoiceChip groceryChip = tester.widget<ChoiceChip>(
-          find.widgetWithText(ChoiceChip, 'Groceries'),
+        final GroupedCategorySelectorField categoryField =
+            tester.widget<GroupedCategorySelectorField>(
+          find.byKey(const Key('shopping_item_category_picker')),
         );
-        expect(groceryChip.selected, isTrue);
+        expect(categoryField.selectedCategory?.name, 'Groceries');
 
         await tester.tap(find.byKey(const Key('qty_chip_5')));
         await tester.pump();

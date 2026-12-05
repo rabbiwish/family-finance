@@ -56,6 +56,7 @@ class _DemoAccountRecord {
     required this.name,
     required this.accountType,
     required this.subtype,
+    this.categoryGroup,
     this.ownerMemberId,
     this.isSystem = false,
     this.sortOrder = 0,
@@ -65,6 +66,7 @@ class _DemoAccountRecord {
   String name;
   final AccountType accountType;
   final AccountSubtype subtype;
+  String? categoryGroup;
   final String? ownerMemberId;
   final bool isSystem;
   bool isArchived = false;
@@ -258,6 +260,7 @@ class DemoLedgerStore
         name: 'বাজার ও খাবার',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'খাবার ও বাজার খরচ',
         sortOrder: 1,
       ),
       _DemoAccountRecord(
@@ -265,6 +268,7 @@ class DemoLedgerStore
         name: 'বাসা ভাড়া ও ইউটিলিটি',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'আবাসন ও ঘরবাড়ি',
         sortOrder: 2,
       ),
       _DemoAccountRecord(
@@ -272,6 +276,7 @@ class DemoLedgerStore
         name: 'শিক্ষা',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'শিক্ষা ও দক্ষতা উন্নয়ন',
         sortOrder: 3,
       ),
       _DemoAccountRecord(
@@ -279,6 +284,7 @@ class DemoLedgerStore
         name: 'চিকিৎসা ও ওষুধ',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'স্বাস্থ্য ও চিকিৎসা',
         sortOrder: 4,
       ),
       _DemoAccountRecord(
@@ -286,6 +292,7 @@ class DemoLedgerStore
         name: 'যাতায়াত ও জ্বালানি',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'যাতায়াত ও যানবাহন',
         sortOrder: 5,
       ),
       _DemoAccountRecord(
@@ -293,6 +300,7 @@ class DemoLedgerStore
         name: 'পোশাক ও শপিং',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'পোশাক ও ফ্যাশন',
         sortOrder: 6,
       ),
       _DemoAccountRecord(
@@ -300,6 +308,7 @@ class DemoLedgerStore
         name: 'মেরামত ও রক্ষণাবেক্ষণ',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'আবাসন ও ঘরবাড়ি',
         sortOrder: 7,
       ),
       _DemoAccountRecord(
@@ -307,6 +316,7 @@ class DemoLedgerStore
         name: 'ঋণের সুদ ও ব্যাংক চার্জ',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'আর্থিক, ব্যাংকিং ও আইনি খরচ',
         sortOrder: 8,
       ),
       _DemoAccountRecord(
@@ -314,6 +324,7 @@ class DemoLedgerStore
         name: 'দান ও যাকাত',
         accountType: AccountType.expense,
         subtype: AccountSubtype.category,
+        categoryGroup: 'সামাজিকতা, উপহার ও দান',
         sortOrder: 9,
       ),
     ]);
@@ -680,6 +691,7 @@ class DemoLedgerStore
       name: a.name,
       accountType: a.accountType,
       subtype: a.subtype,
+      categoryGroup: a.categoryGroup,
       ownerMemberId: a.ownerMemberId,
       ownerDisplayName: owner?.displayName,
       ownerIsActive: owner?.isActive ?? true,
@@ -1002,14 +1014,19 @@ class DemoLedgerStore
     int openingBalancePaisa = 0,
     DateTime? openingDate,
     String? clientTxId,
+    String? categoryGroup,
   }) async {
     final String id = _uuid.v4();
+    final String? trimmedGroup = categoryGroup?.trim();
     _accounts.add(
       _DemoAccountRecord(
         id: id,
         name: name.trim(),
         accountType: accountType,
         subtype: subtype,
+        categoryGroup: (trimmedGroup == null || trimmedGroup.isEmpty)
+            ? null
+            : trimmedGroup,
         ownerMemberId: ownerMemberId,
         sortOrder: _accounts.length + 1,
       ),
@@ -1046,10 +1063,15 @@ class DemoLedgerStore
     required String accountId,
     required String name,
     required bool isArchived,
+    String? categoryGroup,
   }) async {
     final _DemoAccountRecord acc = _accById(accountId);
     acc.name = name.trim();
     acc.isArchived = isArchived;
+    if (categoryGroup != null) {
+      final String trimmedGroup = categoryGroup.trim();
+      acc.categoryGroup = trimmedGroup.isEmpty ? null : trimmedGroup;
+    }
   }
 
   @override
