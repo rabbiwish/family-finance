@@ -1,0 +1,4232 @@
+-- Family Finance ERP: All-in-One Supabase Database Setup (Migrations 0001-0005)
+
+
+-- ============================================================================
+-- FILE: 202612030001_core_schema_and_rls.sql
+-- ============================================================================
+-- Core double-entry accounting schema, RLS policies, and deferred balance trigger.
+-- Requires PostgreSQL 15+ on Supabase (auth.users, auth.uid(), pgcrypto).
+
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+-- ---------------------------------------------------------------------------
+-- 1. Domain Enums
+-- ---------------------------------------------------------------------------
+
+CREATE TYPE public.member_role AS ENUM (
+  'HEAD',
+  'MEMBER'
+);
+
+CREATE TYPE public.account_type AS ENUM (
+  'ASSET',
+  'LIABILITY',
+  'EQUITY',
+  'INCOME',
+  'EXPENSE'
+);
+
+CREATE TYPE public.account_subtype AS ENUM (
+  'CASH',
+  'BANK',
+  'MFS',
+  'SAVINGS',
+  'FIXED_ASSET',
+  'LOAN',
+  'CREDIT_CARD',
+  'SYSTEM_EQUITY',
+  'CATEGORY'
+);
+
+CREATE TYPE public.tx_kind AS ENUM (
+  'INCOME',
+  'EXPENSE',
+  'TRANSFER',
+  'LOAN_BORROW',
+  'LOAN_REPAYMENT',
+  'OPENING_BALANCE',
+  'REVALUATION'
+);
+
+CREATE TYPE public.transfer_subtype AS ENUM (
+  'MEMBER_TRANSFER',
+  'SELF_TRANSFER',
+  'SAVINGS_CONTRIBUTION',
+  'ASSET_PURCHASE',
+  'CREDIT_CARD_PAYMENT'
+);
+
+CREATE TYPE public.entry_status AS ENUM (
+  'POSTED',
+  'VOIDED'
+);
+
+-- ---------------------------------------------------------------------------
+-- 2. Core Tables
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE public.families (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  currency_code text NOT NULL DEFAULT 'BDT',
+  currency_symbol text NOT NULL DEFAULT '৳',
+  created_by uuid NOT NULL REFERENCES auth.users (id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.family_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users (id),
+  display_name text NOT NULL,
+  role public.member_role NOT NULL,
+  is_active boolean NOT NULL DEFAULT true,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT family_members_family_user_unique UNIQUE (family_id, user_id)
+);
+
+CREATE UNIQUE INDEX family_members_one_active_family_per_user
+  ON public.family_members (user_id)
+  WHERE is_active = true;
+
+CREATE TABLE public.family_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  created_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz
+);
+
+CREATE TABLE public.accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  name text NOT NULL,
+  account_type public.account_type NOT NULL,
+  subtype public.account_subtype NOT NULL,
+  owner_member_id uuid REFERENCES public.family_members (id),
+  is_system boolean NOT NULL DEFAULT false,
+  is_archived boolean NOT NULL DEFAULT false,
+  sort_order int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT accounts_valid_type_subtype CHECK (
+    (account_type = 'ASSET' AND subtype IN ('CASH', 'BANK', 'MFS', 'SAVINGS', 'FIXED_ASSET'))
+    OR (account_type = 'LIABILITY' AND subtype IN ('LOAN', 'CREDIT_CARD'))
+    OR (account_type = 'EQUITY' AND subtype = 'SYSTEM_EQUITY')
+    OR (account_type IN ('INCOME', 'EXPENSE') AND subtype = 'CATEGORY')
+  )
+);
+
+CREATE TABLE public.journal_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  client_tx_id uuid NOT NULL,
+  entry_date date NOT NULL,
+  tx_kind public.tx_kind NOT NULL,
+  transfer_subtype public.transfer_subtype,
+  description text NOT NULL DEFAULT '',
+  created_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  attributed_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  status public.entry_status NOT NULL DEFAULT 'POSTED',
+  replaces_entry_id uuid REFERENCES public.journal_entries (id),
+  voided_by_member_id uuid REFERENCES public.family_members (id),
+  voided_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT journal_entries_family_client_tx_unique UNIQUE (family_id, client_tx_id)
+);
+
+CREATE TABLE public.journal_lines (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  journal_entry_id uuid NOT NULL REFERENCES public.journal_entries (id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES public.accounts (id),
+  debit_paisa bigint NOT NULL DEFAULT 0 CHECK (debit_paisa >= 0),
+  credit_paisa bigint NOT NULL DEFAULT 0 CHECK (credit_paisa >= 0),
+  CONSTRAINT journal_lines_single_side_positive CHECK (
+    (debit_paisa > 0 AND credit_paisa = 0)
+    OR (credit_paisa > 0 AND debit_paisa = 0)
+  )
+);
+
+CREATE TABLE public.monthly_locks (
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  year_month text NOT NULL CHECK (year_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  month_end_date date NOT NULL,
+  locked_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  locked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (family_id, year_month)
+);
+
+-- ---------------------------------------------------------------------------
+-- 3. Performance Indexes
+-- ---------------------------------------------------------------------------
+
+CREATE INDEX idx_journal_entries_family_entry_date_posted
+  ON public.journal_entries (family_id, entry_date DESC)
+  WHERE status = 'POSTED';
+
+CREATE INDEX idx_journal_lines_journal_entry_id
+  ON public.journal_lines (journal_entry_id);
+
+CREATE INDEX idx_journal_lines_account_id
+  ON public.journal_lines (account_id);
+
+CREATE INDEX idx_accounts_family_type_archived
+  ON public.accounts (family_id, account_type, is_archived);
+
+CREATE INDEX idx_family_members_family_active
+  ON public.family_members (family_id, is_active);
+
+CREATE INDEX idx_family_invites_family_id
+  ON public.family_invites (family_id);
+
+-- ---------------------------------------------------------------------------
+-- 4. RLS Helper Function
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.current_active_member(p_family_id uuid)
+RETURNS public.family_members
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    fm.id,
+    fm.family_id,
+    fm.user_id,
+    fm.display_name,
+    fm.role,
+    fm.is_active,
+    fm.joined_at
+  FROM public.family_members AS fm
+  WHERE fm.family_id = p_family_id
+    AND fm.user_id = auth.uid()
+    AND fm.is_active = true
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.current_active_member(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.current_active_member(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 5. Deferred Double-Entry Balance Constraint Trigger
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.verify_journal_entry_balanced()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_entry_ids    uuid[];
+  v_entry_id     uuid;
+  v_total_debit  numeric;
+  v_total_credit numeric;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_entry_ids := ARRAY[NEW.journal_entry_id];
+  ELSIF TG_OP = 'DELETE' THEN
+    v_entry_ids := ARRAY[OLD.journal_entry_id];
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF OLD.journal_entry_id IS DISTINCT FROM NEW.journal_entry_id THEN
+      v_entry_ids := ARRAY[OLD.journal_entry_id, NEW.journal_entry_id];
+    ELSE
+      v_entry_ids := ARRAY[NEW.journal_entry_id];
+    END IF;
+  END IF;
+
+  FOREACH v_entry_id IN ARRAY v_entry_ids LOOP
+    -- Skip check when parent journal_entry was already deleted (e.g. ON DELETE CASCADE).
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.journal_entries AS je
+      WHERE je.id = v_entry_id
+    ) THEN
+      CONTINUE;
+    END IF;
+
+    SELECT
+      COALESCE(SUM(jl.debit_paisa), 0),
+      COALESCE(SUM(jl.credit_paisa), 0)
+    INTO v_total_debit, v_total_credit
+    FROM public.journal_lines AS jl
+    WHERE jl.journal_entry_id = v_entry_id;
+
+    IF v_total_debit <> v_total_credit OR v_total_debit <= 0 THEN
+      RAISE EXCEPTION 'UNBALANCED_JOURNAL_ENTRY: journal_entry_id=% has debit_sum=% and credit_sum=%',
+        v_entry_id, v_total_debit, v_total_credit
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END LOOP;
+
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_verify_journal_entry_balanced ON public.journal_lines;
+CREATE CONSTRAINT TRIGGER trg_verify_journal_entry_balanced
+  AFTER INSERT OR UPDATE OR DELETE ON public.journal_lines
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW
+  EXECUTE FUNCTION public.verify_journal_entry_balanced();
+
+-- ---------------------------------------------------------------------------
+-- 6. Row-Level Security (Open Family Read, Zero Direct Client Writes)
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE public.families ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.family_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.family_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.journal_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.journal_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.monthly_locks ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY families_select_active_member
+  ON public.families
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(id) IS NOT NULL);
+
+CREATE POLICY family_members_select_active_member
+  ON public.family_members
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY family_invites_select_active_member
+  ON public.family_invites
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY accounts_select_active_member
+  ON public.accounts
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY journal_entries_select_active_member
+  ON public.journal_entries
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY journal_lines_select_active_member
+  ON public.journal_lines
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.journal_entries AS je
+      WHERE je.id = journal_lines.journal_entry_id
+        AND public.current_active_member(je.family_id) IS NOT NULL
+    )
+  );
+
+CREATE POLICY monthly_locks_select_active_member
+  ON public.monthly_locks
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+
+-- ============================================================================
+-- FILE: 202612030002_onboarding_rpcs.sql
+-- ============================================================================
+-- Family onboarding, QR invite, and member lifecycle RPCs.
+-- Builds on 202612030001_core_schema_and_rls.sql (PostgreSQL 15+ on Supabase).
+
+-- ---------------------------------------------------------------------------
+-- 1. create_family
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.create_family(
+  p_name text,
+  p_display_name text,
+  p_currency_code text DEFAULT 'BDT',
+  p_currency_symbol text DEFAULT '৳'
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_user_id         uuid;
+  v_name            text;
+  v_display_name    text;
+  v_currency_code   text;
+  v_currency_symbol text;
+  v_family_id       uuid;
+  v_head_member_id  uuid;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  v_name            := btrim(p_name, E' \t\r\n');
+  v_display_name    := btrim(p_display_name, E' \t\r\n');
+  v_currency_code   := btrim(p_currency_code, E' \t\r\n');
+  v_currency_symbol := btrim(p_currency_symbol, E' \t\r\n');
+
+  IF v_name IS NULL OR v_name = ''
+    OR v_display_name IS NULL OR v_display_name = ''
+    OR v_currency_code IS NULL OR v_currency_code = ''
+    OR v_currency_symbol IS NULL OR v_currency_symbol = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Family name, display name, currency code, and currency symbol must be non-blank';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.family_members AS fm
+    WHERE fm.user_id = v_user_id
+      AND fm.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'ALREADY_IN_FAMILY: User already belongs to an active family';
+  END IF;
+
+  INSERT INTO public.families (
+    name,
+    currency_code,
+    currency_symbol,
+    created_by
+  ) VALUES (
+    v_name,
+    v_currency_code,
+    v_currency_symbol,
+    v_user_id
+  )
+  RETURNING id INTO v_family_id;
+
+  INSERT INTO public.family_members (
+    family_id,
+    user_id,
+    display_name,
+    role,
+    is_active
+  ) VALUES (
+    v_family_id,
+    v_user_id,
+    v_display_name,
+    'HEAD',
+    true
+  )
+  RETURNING id INTO v_head_member_id;
+
+  -- Seed starter personal CASH wallet, 2 system equity accounts,
+  -- 6 default INCOME categories, and 11 default EXPENSE categories.
+  INSERT INTO public.accounts (
+    family_id,
+    name,
+    account_type,
+    subtype,
+    owner_member_id,
+    is_system,
+    sort_order
+  ) VALUES
+    -- Starter personal CASH wallet for HEAD
+    (v_family_id, 'হাতের টাকা - ' || v_display_name, 'ASSET', 'CASH', v_head_member_id, false, 1),
+    -- 2 System Equity accounts
+    (v_family_id, 'Opening Balance Equity', 'EQUITY', 'SYSTEM_EQUITY', NULL, true, 1),
+    (v_family_id, 'Asset Revaluation Reserve', 'EQUITY', 'SYSTEM_EQUITY', NULL, true, 2),
+    -- 6 Default INCOME categories
+    (v_family_id, 'বেতন (Salary)', 'INCOME', 'CATEGORY', NULL, false, 1),
+    (v_family_id, 'ব্যবসা (Business)', 'INCOME', 'CATEGORY', NULL, false, 2),
+    (v_family_id, 'ফ্রিল্যান্সিং ও অতিরিক্ত আয় (Side Income)', 'INCOME', 'CATEGORY', NULL, false, 3),
+    (v_family_id, 'ভাড়া আয় (Rental Income)', 'INCOME', 'CATEGORY', NULL, false, 4),
+    (v_family_id, 'মুনাফা ও সুদ (Profit & Return)', 'INCOME', 'CATEGORY', NULL, false, 5),
+    (v_family_id, 'উপহার ও অন্যান্য (Gifts & Other)', 'INCOME', 'CATEGORY', NULL, false, 6),
+    -- 11 Default EXPENSE categories
+    (v_family_id, 'বাজার ও খাবার (Groceries & Food)', 'EXPENSE', 'CATEGORY', NULL, false, 1),
+    (v_family_id, 'বাসা ভাড়া ও ইউটিলিটি (Rent & Utilities)', 'EXPENSE', 'CATEGORY', NULL, false, 2),
+    (v_family_id, 'শিক্ষা (Education)', 'EXPENSE', 'CATEGORY', NULL, false, 3),
+    (v_family_id, 'চিকিৎসা ও ওষুধ (Medical & Health)', 'EXPENSE', 'CATEGORY', NULL, false, 4),
+    (v_family_id, 'যাতায়াত ও জ্বালানি (Transport & Fuel)', 'EXPENSE', 'CATEGORY', NULL, false, 5),
+    (v_family_id, 'পোশাক ও শপিং (Clothing & Shopping)', 'EXPENSE', 'CATEGORY', NULL, false, 6),
+    (v_family_id, 'পরিবার ও আপ্যায়ন (Family & Guests)', 'EXPENSE', 'CATEGORY', NULL, false, 7),
+    (v_family_id, 'মেরামত ও রক্ষণাবেক্ষণ (Maintenance)', 'EXPENSE', 'CATEGORY', NULL, false, 8),
+    (v_family_id, 'ঋণের সুদ ও ব্যাংক চার্জ (Interest & Bank Charges)', 'EXPENSE', 'CATEGORY', NULL, false, 9),
+    (v_family_id, 'দান ও যাকাত (Charity & Zakat)', 'EXPENSE', 'CATEGORY', NULL, false, 10),
+    (v_family_id, 'অন্যান্য (Other)', 'EXPENSE', 'CATEGORY', NULL, false, 11);
+
+  RETURN v_family_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_family(text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_family(text, text, text, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 2. create_family_invite
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.create_family_invite(
+  p_family_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller     public.family_members;
+  v_token      text;
+  v_token_hash text;
+  v_expires_at timestamptz;
+  v_invite_id  uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can create invites';
+  END IF;
+
+  v_token := encode(extensions.gen_random_bytes(32), 'hex');
+  v_token_hash := encode(extensions.digest(v_token, 'sha256'), 'hex');
+  v_expires_at := now() + interval '15 minutes';
+
+  INSERT INTO public.family_invites (
+    family_id,
+    token_hash,
+    created_by_member_id,
+    expires_at
+  ) VALUES (
+    p_family_id,
+    v_token_hash,
+    v_caller.id,
+    v_expires_at
+  )
+  RETURNING id INTO v_invite_id;
+
+  RETURN jsonb_build_object(
+    'invite_id', v_invite_id,
+    'token', v_token,
+    'expires_at', v_expires_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_family_invite(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_family_invite(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. revoke_family_invite
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.revoke_family_invite(
+  p_invite_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_family_id uuid;
+  v_caller    public.family_members;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  SELECT fi.family_id
+  INTO v_family_id
+  FROM public.family_invites AS fi
+  WHERE fi.id = p_invite_id;
+
+  IF v_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVITE_NOT_FOUND: Family invite not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can revoke invites';
+  END IF;
+
+  UPDATE public.family_invites
+  SET revoked_at = now()
+  WHERE id = p_invite_id
+    AND revoked_at IS NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.revoke_family_invite(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.revoke_family_invite(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. join_family_by_invite
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.join_family_by_invite(
+  p_token text,
+  p_display_name text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_user_id           uuid;
+  v_token             text;
+  v_display_name      text;
+  v_token_hash        text;
+  v_family_id         uuid;
+  v_member_id         uuid;
+  v_cash_account_id   uuid;
+  v_needs_cash_wallet boolean := false;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  v_token        := btrim(p_token, E' \t\r\n');
+  v_display_name := btrim(p_display_name, E' \t\r\n');
+
+  IF v_token IS NULL OR v_token = ''
+    OR v_display_name IS NULL OR v_display_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Invite token and display name must be non-blank';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.family_members AS fm
+    WHERE fm.user_id = v_user_id
+      AND fm.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'ALREADY_IN_FAMILY: User already belongs to an active family';
+  END IF;
+
+  v_token_hash := encode(extensions.digest(v_token, 'sha256'), 'hex');
+
+  SELECT fi.family_id
+  INTO v_family_id
+  FROM public.family_invites AS fi
+  WHERE fi.token_hash = v_token_hash
+    AND fi.revoked_at IS NULL
+    AND fi.expires_at > now()
+  LIMIT 1;
+
+  IF v_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_OR_EXPIRED_INVITE: Invite token is invalid, revoked, or expired';
+  END IF;
+
+  -- Serialize concurrent re-join attempts for the same (family_id, user_id).
+  SELECT fm.id
+  INTO v_member_id
+  FROM public.family_members AS fm
+  WHERE fm.family_id = v_family_id
+    AND fm.user_id = v_user_id
+  FOR UPDATE;
+
+  IF v_member_id IS NOT NULL THEN
+    UPDATE public.family_members
+    SET
+      is_active = true,
+      display_name = v_display_name,
+      role = 'MEMBER'
+    WHERE id = v_member_id;
+
+    -- Keep an existing unarchived CASH wallet without duplicating; otherwise
+    -- unarchive an existing CASH wallet or create one only if none exists.
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.accounts AS a
+      WHERE a.family_id = v_family_id
+        AND a.owner_member_id = v_member_id
+        AND a.account_type = 'ASSET'
+        AND a.subtype = 'CASH'
+        AND a.is_archived = false
+    ) THEN
+      SELECT a.id
+      INTO v_cash_account_id
+      FROM public.accounts AS a
+      WHERE a.family_id = v_family_id
+        AND a.owner_member_id = v_member_id
+        AND a.account_type = 'ASSET'
+        AND a.subtype = 'CASH'
+        AND a.is_archived = true
+      ORDER BY a.sort_order ASC, a.created_at ASC
+      LIMIT 1;
+
+      IF v_cash_account_id IS NOT NULL THEN
+        UPDATE public.accounts
+        SET is_archived = false
+        WHERE id = v_cash_account_id;
+      ELSE
+        v_needs_cash_wallet := true;
+      END IF;
+    END IF;
+  ELSE
+    INSERT INTO public.family_members (
+      family_id,
+      user_id,
+      display_name,
+      role,
+      is_active
+    ) VALUES (
+      v_family_id,
+      v_user_id,
+      v_display_name,
+      'MEMBER',
+      true
+    )
+    RETURNING id INTO v_member_id;
+
+    v_needs_cash_wallet := true;
+  END IF;
+
+  IF v_needs_cash_wallet THEN
+    INSERT INTO public.accounts (
+      family_id,
+      name,
+      account_type,
+      subtype,
+      owner_member_id,
+      is_system,
+      sort_order
+    ) VALUES (
+      v_family_id,
+      'হাতের টাকা - ' || v_display_name,
+      'ASSET',
+      'CASH',
+      v_member_id,
+      false,
+      1
+    );
+  END IF;
+
+  RETURN v_family_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.join_family_by_invite(text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.join_family_by_invite(text, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. remove_family_member
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.remove_family_member(
+  p_member_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_target public.family_members;
+  v_caller public.family_members;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  SELECT *
+  INTO v_target
+  FROM public.family_members AS fm
+  WHERE fm.id = p_member_id;
+
+  IF v_target.id IS NULL THEN
+    RAISE EXCEPTION 'MEMBER_NOT_FOUND: Family member not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_target.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can remove members';
+  END IF;
+
+  IF v_target.id = v_caller.id THEN
+    RAISE EXCEPTION 'CANNOT_REMOVE_SELF: Family head cannot remove themselves';
+  END IF;
+
+  IF v_target.role = 'HEAD' THEN
+    RAISE EXCEPTION 'CANNOT_REMOVE_HEAD: Cannot remove another family head';
+  END IF;
+
+  -- Deactivate membership immediately while keeping all accounts and balances intact.
+  UPDATE public.family_members
+  SET is_active = false
+  WHERE id = p_member_id
+    AND is_active = true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.remove_family_member(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.remove_family_member(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. update_family_settings
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.update_family_settings(
+  p_family_id uuid,
+  p_name text,
+  p_currency_code text,
+  p_currency_symbol text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller          public.family_members;
+  v_name            text;
+  v_currency_code   text;
+  v_currency_symbol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can update family settings';
+  END IF;
+
+  v_name            := btrim(p_name, E' \t\r\n');
+  v_currency_code   := btrim(p_currency_code, E' \t\r\n');
+  v_currency_symbol := btrim(p_currency_symbol, E' \t\r\n');
+
+  IF v_name IS NULL OR v_name = ''
+    OR v_currency_code IS NULL OR v_currency_code = ''
+    OR v_currency_symbol IS NULL OR v_currency_symbol = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Family name, currency code, and currency symbol must be non-blank';
+  END IF;
+
+  UPDATE public.families
+  SET
+    name = v_name,
+    currency_code = v_currency_code,
+    currency_symbol = v_currency_symbol
+  WHERE id = p_family_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_family_settings(uuid, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_family_settings(uuid, text, text, text) TO authenticated;
+
+
+-- ============================================================================
+-- FILE: 202612030003_ledger_rpcs.sql
+-- ============================================================================
+-- Double-entry ledger posting, account management, void/replace, asset revaluation,
+-- and sequential month-lock RPCs.
+-- Builds on 202612030001_core_schema_and_rls.sql and 202612030002_onboarding_rpcs.sql.
+
+-- ---------------------------------------------------------------------------
+-- 1. Internal Helpers (not callable by clients)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public._assert_entry_date_unlocked(
+  p_family_id uuid,
+  p_entry_date date
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_max_locked_end date;
+BEGIN
+  IF p_family_id IS NULL OR p_entry_date IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id and p_entry_date are required';
+  END IF;
+
+  -- Coordinate with toggle_month_lock (which takes FOR UPDATE on families).
+  PERFORM 1
+  FROM public.families AS f
+  WHERE f.id = p_family_id
+  FOR SHARE;
+
+  SELECT max(ml.month_end_date)
+  INTO v_max_locked_end
+  FROM public.monthly_locks AS ml
+  WHERE ml.family_id = p_family_id;
+
+  IF v_max_locked_end IS NOT NULL AND p_entry_date <= v_max_locked_end THEN
+    RAISE EXCEPTION 'MONTH_LOCKED: Entry date % is on or before locked month end %',
+      p_entry_date, v_max_locked_end;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._assert_entry_date_unlocked(uuid, date) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public._post_transaction_internal(
+  p_caller public.family_members,
+  p_family_id uuid,
+  p_client_tx_id uuid,
+  p_entry_date date,
+  p_tx_kind public.tx_kind,
+  p_amount_paisa bigint,
+  p_from_account_id uuid,
+  p_to_account_id uuid,
+  p_description text DEFAULT '',
+  p_interest_paisa bigint DEFAULT 0,
+  p_interest_expense_account_id uuid DEFAULT NULL,
+  p_attributed_member_id uuid DEFAULT NULL,
+  p_replaces_entry_id uuid DEFAULT NULL,
+  p_allow_idempotent boolean DEFAULT true
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_existing_entry_id    uuid;
+  v_from_acc             public.accounts;
+  v_to_acc               public.accounts;
+  v_interest_acc         public.accounts;
+  v_attributed_member_id uuid;
+  v_transfer_subtype     public.transfer_subtype;
+  v_entry_id             uuid;
+  v_description          text;
+  v_lock_ids             uuid[];
+  v_from_is_liquid       boolean;
+  v_to_is_liquid         boolean;
+BEGIN
+  IF p_caller.id IS NULL OR p_caller.family_id IS DISTINCT FROM p_family_id THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: Caller is not an active member of this family';
+  END IF;
+
+  IF p_client_tx_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_client_tx_id is required';
+  END IF;
+
+  -- Idempotency check before lock/validation so safe retries always return original entry id.
+  SELECT je.id
+  INTO v_existing_entry_id
+  FROM public.journal_entries AS je
+  WHERE je.family_id = p_family_id
+    AND je.client_tx_id = p_client_tx_id;
+
+  IF v_existing_entry_id IS NOT NULL THEN
+    IF p_allow_idempotent THEN
+      RETURN v_existing_entry_id;
+    END IF;
+    RAISE EXCEPTION 'DUPLICATE_CLIENT_TX_ID: client_tx_id % already exists in this family', p_client_tx_id;
+  END IF;
+
+  IF p_entry_date IS NULL OR p_tx_kind IS NULL OR p_from_account_id IS NULL OR p_to_account_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: entry_date, tx_kind, from_account_id, and to_account_id are required';
+  END IF;
+
+  IF p_tx_kind IN ('OPENING_BALANCE', 'REVALUATION') THEN
+    RAISE EXCEPTION 'USE_DEDICATED_RPC: tx_kind % must use its dedicated RPC', p_tx_kind;
+  END IF;
+
+  IF p_amount_paisa IS NULL OR p_amount_paisa <= 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_amount_paisa must be greater than 0';
+  END IF;
+
+  IF p_interest_paisa IS NULL OR p_interest_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_interest_paisa must be >= 0';
+  END IF;
+
+  IF p_tx_kind <> 'LOAN_REPAYMENT' AND p_interest_paisa > 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_interest_paisa is only valid for LOAN_REPAYMENT';
+  END IF;
+
+  IF p_from_account_id = p_to_account_id THEN
+    RAISE EXCEPTION 'SAME_ACCOUNT: Source and destination accounts must be different';
+  END IF;
+
+  -- Enforce sequential month lock before reading/locking accounts.
+  PERFORM public._assert_entry_date_unlocked(p_family_id, p_entry_date);
+
+  -- Lock involved accounts in ascending UUID order to prevent deadlocks with update_account.
+  v_lock_ids := ARRAY[p_from_account_id, p_to_account_id];
+  IF p_tx_kind = 'LOAN_REPAYMENT' AND p_interest_paisa > 0 THEN
+    IF p_interest_expense_account_id IS NULL THEN
+      RAISE EXCEPTION 'INVALID_INPUT: p_interest_expense_account_id is required when p_interest_paisa > 0';
+    END IF;
+    v_lock_ids := array_append(v_lock_ids, p_interest_expense_account_id);
+  END IF;
+
+  PERFORM 1
+  FROM public.accounts AS a
+  WHERE a.id = ANY(v_lock_ids)
+  ORDER BY a.id
+  FOR SHARE;
+
+  -- Cross-family and archived account checks (Review Focus #1).
+  SELECT * INTO v_from_acc FROM public.accounts WHERE id = p_from_account_id;
+  IF v_from_acc.id IS NULL OR v_from_acc.family_id IS DISTINCT FROM p_family_id THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Source account does not belong to this family';
+  END IF;
+  IF v_from_acc.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Source account is archived';
+  END IF;
+
+  SELECT * INTO v_to_acc FROM public.accounts WHERE id = p_to_account_id;
+  IF v_to_acc.id IS NULL OR v_to_acc.family_id IS DISTINCT FROM p_family_id THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Destination account does not belong to this family';
+  END IF;
+  IF v_to_acc.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Destination account is archived';
+  END IF;
+
+  IF p_tx_kind = 'LOAN_REPAYMENT' AND p_interest_paisa > 0 THEN
+    SELECT * INTO v_interest_acc FROM public.accounts WHERE id = p_interest_expense_account_id;
+    IF v_interest_acc.id IS NULL OR v_interest_acc.family_id IS DISTINCT FROM p_family_id THEN
+      RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Interest expense account does not belong to this family';
+    END IF;
+    IF v_interest_acc.is_archived THEN
+      RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Interest expense account is archived';
+    END IF;
+  END IF;
+
+  -- Validate attributed_member_id based on caller role.
+  IF p_caller.role = 'MEMBER' THEN
+    IF p_attributed_member_id IS NOT NULL AND p_attributed_member_id <> p_caller.id THEN
+      RAISE EXCEPTION 'FORBIDDEN_ATTRIBUTION: Members cannot attribute entries to another member';
+    END IF;
+    v_attributed_member_id := p_caller.id;
+  ELSE
+    v_attributed_member_id := COALESCE(p_attributed_member_id, p_caller.id);
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.family_members AS fm
+      WHERE fm.id = v_attributed_member_id
+        AND fm.family_id = p_family_id
+    ) THEN
+      RAISE EXCEPTION 'INVALID_ATTRIBUTED_MEMBER: Attributed member does not belong to this family';
+    END IF;
+  END IF;
+
+  -- Validate tx_kind account pairings, role authorization, and derive transfer_subtype.
+  v_from_is_liquid := (v_from_acc.account_type = 'ASSET' AND v_from_acc.subtype IN ('CASH', 'BANK', 'MFS'));
+  v_to_is_liquid   := (v_to_acc.account_type = 'ASSET' AND v_to_acc.subtype IN ('CASH', 'BANK', 'MFS'));
+  v_transfer_subtype := NULL;
+
+  IF p_tx_kind = 'INCOME' THEN
+    IF NOT (v_from_acc.account_type = 'INCOME' AND v_from_acc.subtype = 'CATEGORY' AND v_to_is_liquid) THEN
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: INCOME requires from=INCOME(CATEGORY) and to=liquid ASSET';
+    END IF;
+    IF p_caller.role = 'MEMBER' AND (v_to_acc.owner_member_id IS NOT NULL AND v_to_acc.owner_member_id <> p_caller.id) THEN
+      RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Members can only record income into own or joint liquid accounts';
+    END IF;
+
+  ELSIF p_tx_kind = 'EXPENSE' THEN
+    IF NOT (
+      (v_from_is_liquid OR (v_from_acc.account_type = 'LIABILITY' AND v_from_acc.subtype = 'CREDIT_CARD'))
+      AND v_to_acc.account_type = 'EXPENSE'
+      AND v_to_acc.subtype = 'CATEGORY'
+    ) THEN
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: EXPENSE requires from=liquid ASSET or CREDIT_CARD and to=EXPENSE(CATEGORY)';
+    END IF;
+    IF p_caller.role = 'MEMBER' THEN
+      IF NOT v_from_is_liquid OR (v_from_acc.owner_member_id IS NOT NULL AND v_from_acc.owner_member_id <> p_caller.id) THEN
+        RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Members can only record expenses from own or joint liquid accounts';
+      END IF;
+    END IF;
+
+  ELSIF p_tx_kind = 'TRANSFER' THEN
+    IF v_from_is_liquid AND v_to_acc.account_type = 'LIABILITY' AND v_to_acc.subtype = 'CREDIT_CARD' THEN
+      v_transfer_subtype := 'CREDIT_CARD_PAYMENT';
+      IF p_caller.role <> 'HEAD' THEN
+        RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Only family head can post credit card payments';
+      END IF;
+
+    ELSIF (v_from_is_liquid AND v_to_acc.account_type = 'ASSET' AND v_to_acc.subtype = 'SAVINGS')
+       OR (v_from_acc.account_type = 'ASSET' AND v_from_acc.subtype = 'SAVINGS' AND v_to_is_liquid) THEN
+      v_transfer_subtype := 'SAVINGS_CONTRIBUTION';
+      IF p_caller.role <> 'HEAD' THEN
+        RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Only family head can post savings contributions or maturity returns';
+      END IF;
+
+    ELSIF (v_from_is_liquid AND v_to_acc.account_type = 'ASSET' AND v_to_acc.subtype = 'FIXED_ASSET')
+       OR (v_from_acc.account_type = 'ASSET' AND v_from_acc.subtype = 'FIXED_ASSET' AND v_to_is_liquid) THEN
+      v_transfer_subtype := 'ASSET_PURCHASE';
+      IF p_caller.role <> 'HEAD' THEN
+        RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Only family head can post fixed asset purchases or disposals';
+      END IF;
+
+    ELSIF v_from_is_liquid AND v_to_is_liquid THEN
+      IF v_from_acc.owner_member_id IS NOT DISTINCT FROM v_to_acc.owner_member_id THEN
+        v_transfer_subtype := 'SELF_TRANSFER';
+      ELSE
+        v_transfer_subtype := 'MEMBER_TRANSFER';
+      END IF;
+      IF p_caller.role = 'MEMBER' AND (v_from_acc.owner_member_id IS NOT NULL AND v_from_acc.owner_member_id <> p_caller.id) THEN
+        RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Members can only transfer from own or joint liquid accounts';
+      END IF;
+
+    ELSE
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: Unsupported account pairing for TRANSFER';
+    END IF;
+
+  ELSIF p_tx_kind = 'LOAN_BORROW' THEN
+    IF p_caller.role <> 'HEAD' THEN
+      RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Only family head can record loan borrowings';
+    END IF;
+    IF NOT (v_from_acc.account_type = 'LIABILITY' AND v_from_acc.subtype = 'LOAN' AND v_to_is_liquid) THEN
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: LOAN_BORROW requires from=LIABILITY(LOAN) and to=liquid ASSET';
+    END IF;
+
+  ELSIF p_tx_kind = 'LOAN_REPAYMENT' THEN
+    IF p_caller.role <> 'HEAD' THEN
+      RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Only family head can record loan repayments';
+    END IF;
+    IF NOT (v_from_is_liquid AND v_to_acc.account_type = 'LIABILITY' AND v_to_acc.subtype = 'LOAN') THEN
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: LOAN_REPAYMENT requires from=liquid ASSET and to=LIABILITY(LOAN)';
+    END IF;
+    IF p_interest_paisa > 0 AND NOT (v_interest_acc.account_type = 'EXPENSE' AND v_interest_acc.subtype = 'CATEGORY') THEN
+      RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: Interest account must be an EXPENSE(CATEGORY) account';
+    END IF;
+  END IF;
+
+  v_description := COALESCE(btrim(p_description, E' \t\r\n'), '');
+
+  INSERT INTO public.journal_entries (
+    family_id,
+    client_tx_id,
+    entry_date,
+    tx_kind,
+    transfer_subtype,
+    description,
+    created_by_member_id,
+    attributed_member_id,
+    replaces_entry_id
+  ) VALUES (
+    p_family_id,
+    p_client_tx_id,
+    p_entry_date,
+    p_tx_kind,
+    v_transfer_subtype,
+    v_description,
+    p_caller.id,
+    v_attributed_member_id,
+    p_replaces_entry_id
+  )
+  ON CONFLICT (family_id, client_tx_id) DO NOTHING
+  RETURNING id INTO v_entry_id;
+
+  -- Handle concurrent identical client_tx_id submission cleanly without duplicating lines.
+  IF v_entry_id IS NULL THEN
+    SELECT je.id
+    INTO v_existing_entry_id
+    FROM public.journal_entries AS je
+    WHERE je.family_id = p_family_id
+      AND je.client_tx_id = p_client_tx_id;
+
+    IF p_allow_idempotent AND v_existing_entry_id IS NOT NULL THEN
+      RETURN v_existing_entry_id;
+    END IF;
+    RAISE EXCEPTION 'DUPLICATE_CLIENT_TX_ID: client_tx_id % already exists in this family', p_client_tx_id;
+  END IF;
+
+  IF p_tx_kind = 'LOAN_REPAYMENT' THEN
+    IF p_interest_paisa > 0 THEN
+      INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+      VALUES
+        (v_entry_id, p_to_account_id, p_amount_paisa, 0),
+        (v_entry_id, p_interest_expense_account_id, p_interest_paisa, 0),
+        (v_entry_id, p_from_account_id, 0, p_amount_paisa + p_interest_paisa);
+    ELSE
+      INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+      VALUES
+        (v_entry_id, p_to_account_id, p_amount_paisa, 0),
+        (v_entry_id, p_from_account_id, 0, p_amount_paisa);
+    END IF;
+  ELSE
+    INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+    VALUES
+      (v_entry_id, p_to_account_id, p_amount_paisa, 0),
+      (v_entry_id, p_from_account_id, 0, p_amount_paisa);
+  END IF;
+
+  RETURN v_entry_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._post_transaction_internal(
+  public.family_members, uuid, uuid, date, public.tx_kind, bigint, uuid, uuid, text, bigint, uuid, uuid, uuid, boolean
+) FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 2. create_account
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.create_account(
+  p_family_id uuid,
+  p_name text,
+  p_account_type public.account_type,
+  p_subtype public.account_subtype,
+  p_owner_member_id uuid DEFAULT NULL,
+  p_opening_balance_paisa bigint DEFAULT 0,
+  p_opening_date date DEFAULT CURRENT_DATE,
+  p_client_tx_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller            public.family_members;
+  v_name              text;
+  v_opening_date      date;
+  v_account_id        uuid;
+  v_opening_equity_id uuid;
+  v_entry_id          uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can create accounts';
+  END IF;
+
+  IF p_account_type IS NULL OR p_subtype IS NULL THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_TYPE: Account type and subtype are required';
+  END IF;
+
+  IF p_account_type = 'EQUITY' OR p_subtype = 'SYSTEM_EQUITY' THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_TYPE: System equity accounts cannot be created by clients';
+  END IF;
+
+  IF NOT (
+    (p_account_type = 'ASSET' AND p_subtype IN ('CASH', 'BANK', 'MFS', 'SAVINGS', 'FIXED_ASSET'))
+    OR (p_account_type = 'LIABILITY' AND p_subtype IN ('LOAN', 'CREDIT_CARD'))
+    OR (p_account_type IN ('INCOME', 'EXPENSE') AND p_subtype = 'CATEGORY')
+  ) THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_TYPE: Invalid account_type (%) and subtype (%) combination',
+      p_account_type, p_subtype;
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Account name must be non-blank';
+  END IF;
+
+  IF p_opening_balance_paisa IS NULL OR p_opening_balance_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: Opening balance must be >= 0';
+  END IF;
+
+  IF p_owner_member_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.family_members AS fm
+      WHERE fm.id = p_owner_member_id
+        AND fm.family_id = p_family_id
+    ) THEN
+      RAISE EXCEPTION 'INVALID_OWNER_MEMBER: Owner member does not belong to this family';
+    END IF;
+  END IF;
+
+  IF p_opening_balance_paisa > 0 THEN
+    IF p_account_type NOT IN ('ASSET', 'LIABILITY') THEN
+      RAISE EXCEPTION 'OPENING_BALANCE_NOT_ALLOWED: Opening balance is only allowed for ASSET or LIABILITY accounts';
+    END IF;
+
+    v_opening_date := COALESCE(p_opening_date, CURRENT_DATE);
+    PERFORM public._assert_entry_date_unlocked(p_family_id, v_opening_date);
+
+    SELECT a.id
+    INTO v_opening_equity_id
+    FROM public.accounts AS a
+    WHERE a.family_id = p_family_id
+      AND a.account_type = 'EQUITY'
+      AND a.subtype = 'SYSTEM_EQUITY'
+      AND a.name = 'Opening Balance Equity'
+      AND a.is_system = true
+    LIMIT 1;
+
+    IF v_opening_equity_id IS NULL THEN
+      RAISE EXCEPTION 'SYSTEM_ACCOUNT_NOT_FOUND: Opening Balance Equity account not found for family';
+    END IF;
+  END IF;
+
+  INSERT INTO public.accounts (
+    family_id,
+    name,
+    account_type,
+    subtype,
+    owner_member_id,
+    is_system
+  ) VALUES (
+    p_family_id,
+    v_name,
+    p_account_type,
+    p_subtype,
+    p_owner_member_id,
+    false
+  )
+  RETURNING id INTO v_account_id;
+
+  IF p_opening_balance_paisa > 0 THEN
+    INSERT INTO public.journal_entries (
+      family_id,
+      client_tx_id,
+      entry_date,
+      tx_kind,
+      description,
+      created_by_member_id,
+      attributed_member_id
+    ) VALUES (
+      p_family_id,
+      COALESCE(p_client_tx_id, gen_random_uuid()),
+      v_opening_date,
+      'OPENING_BALANCE',
+      'Opening balance: ' || v_name,
+      v_caller.id,
+      COALESCE(p_owner_member_id, v_caller.id)
+    )
+    RETURNING id INTO v_entry_id;
+
+    IF p_account_type = 'ASSET' THEN
+      INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+      VALUES
+        (v_entry_id, v_account_id, p_opening_balance_paisa, 0),
+        (v_entry_id, v_opening_equity_id, 0, p_opening_balance_paisa);
+    ELSE
+      INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+      VALUES
+        (v_entry_id, v_opening_equity_id, p_opening_balance_paisa, 0),
+        (v_entry_id, v_account_id, 0, p_opening_balance_paisa);
+    END IF;
+  END IF;
+
+  RETURN v_account_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_account(
+  uuid, text, public.account_type, public.account_subtype, uuid, bigint, date, uuid
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_account(
+  uuid, text, public.account_type, public.account_subtype, uuid, bigint, date, uuid
+) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. update_account
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.update_account(
+  p_account_id uuid,
+  p_name text,
+  p_is_archived boolean
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_account public.accounts;
+  v_caller  public.family_members;
+  v_name    text;
+  v_balance numeric;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  SELECT *
+  INTO v_account
+  FROM public.accounts AS a
+  WHERE a.id = p_account_id
+  FOR UPDATE;
+
+  IF v_account.id IS NULL THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_FOUND: Account not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_account.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can update accounts';
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Account name must be non-blank';
+  END IF;
+
+  IF p_is_archived IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_is_archived must not be null';
+  END IF;
+
+  IF p_is_archived AND v_account.is_system THEN
+    RAISE EXCEPTION 'CANNOT_ARCHIVE_SYSTEM_ACCOUNT: System equity accounts cannot be archived';
+  END IF;
+
+  IF v_account.is_system AND v_name <> v_account.name THEN
+    RAISE EXCEPTION 'CANNOT_RENAME_SYSTEM_ACCOUNT: System equity accounts cannot be renamed';
+  END IF;
+
+  IF p_is_archived AND v_account.account_type IN ('ASSET', 'LIABILITY') THEN
+    SELECT COALESCE(
+      SUM(
+        CASE
+          WHEN v_account.account_type = 'ASSET' THEN jl.debit_paisa - jl.credit_paisa
+          ELSE jl.credit_paisa - jl.debit_paisa
+        END
+      ),
+      0
+    )
+    INTO v_balance
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    WHERE jl.account_id = v_account.id
+      AND je.status = 'POSTED';
+
+    IF v_balance <> 0 THEN
+      RAISE EXCEPTION 'CANNOT_ARCHIVE_NONZERO_ACCOUNT: Cannot archive account with non-zero balance (%)', v_balance;
+    END IF;
+  END IF;
+
+  UPDATE public.accounts
+  SET
+    name = v_name,
+    is_archived = p_is_archived
+  WHERE id = p_account_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_account(uuid, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_account(uuid, text, boolean) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. post_transaction
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.post_transaction(
+  p_family_id uuid,
+  p_client_tx_id uuid,
+  p_entry_date date,
+  p_tx_kind public.tx_kind,
+  p_amount_paisa bigint,
+  p_from_account_id uuid,
+  p_to_account_id uuid,
+  p_description text DEFAULT '',
+  p_interest_paisa bigint DEFAULT 0,
+  p_interest_expense_account_id uuid DEFAULT NULL,
+  p_attributed_member_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller public.family_members;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  RETURN public._post_transaction_internal(
+    p_caller => v_caller,
+    p_family_id => p_family_id,
+    p_client_tx_id => p_client_tx_id,
+    p_entry_date => p_entry_date,
+    p_tx_kind => p_tx_kind,
+    p_amount_paisa => p_amount_paisa,
+    p_from_account_id => p_from_account_id,
+    p_to_account_id => p_to_account_id,
+    p_description => p_description,
+    p_interest_paisa => p_interest_paisa,
+    p_interest_expense_account_id => p_interest_expense_account_id,
+    p_attributed_member_id => p_attributed_member_id,
+    p_replaces_entry_id => NULL,
+    p_allow_idempotent => true
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.post_transaction(
+  uuid, uuid, date, public.tx_kind, bigint, uuid, uuid, text, bigint, uuid, uuid
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.post_transaction(
+  uuid, uuid, date, public.tx_kind, bigint, uuid, uuid, text, bigint, uuid, uuid
+) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. void_or_replace_transaction
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.void_or_replace_transaction(
+  p_entry_id uuid,
+  p_new_client_tx_id uuid DEFAULT NULL,
+  p_replacement jsonb DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_existing                 public.journal_entries;
+  v_caller                   public.family_members;
+  v_new_entry_id             uuid;
+  v_new_client_tx_id         uuid;
+  v_rep_entry_date           date;
+  v_rep_tx_kind              public.tx_kind;
+  v_rep_amount_paisa         bigint;
+  v_rep_from_account_id      uuid;
+  v_rep_to_account_id        uuid;
+  v_rep_description          text;
+  v_rep_interest_paisa       bigint;
+  v_rep_interest_account_id  uuid;
+  v_rep_attributed_member_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_entry_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_entry_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_existing
+  FROM public.journal_entries AS je
+  WHERE je.id = p_entry_id
+  FOR UPDATE;
+
+  IF v_existing.id IS NULL THEN
+    RAISE EXCEPTION 'ENTRY_NOT_FOUND: Journal entry not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_existing.family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF v_existing.status = 'VOIDED' THEN
+    RAISE EXCEPTION 'ALREADY_VOIDED: Journal entry is already voided';
+  END IF;
+
+  -- Enforce sequential month lock on the existing entry being voided/replaced.
+  PERFORM public._assert_entry_date_unlocked(v_existing.family_id, v_existing.entry_date);
+
+  IF v_caller.role = 'MEMBER' THEN
+    IF v_existing.created_by_member_id <> v_caller.id THEN
+      RAISE EXCEPTION 'FORBIDDEN_OTHER_MEMBER_ENTRY: Members can only void or replace their own entries';
+    END IF;
+    IF now() - v_existing.created_at > interval '24 hours' THEN
+      RAISE EXCEPTION 'EDIT_WINDOW_EXPIRED: Members can only void or replace entries within 24 hours of creation';
+    END IF;
+  END IF;
+
+  UPDATE public.journal_entries
+  SET
+    status = 'VOIDED',
+    voided_by_member_id = v_caller.id,
+    voided_at = now()
+  WHERE id = p_entry_id;
+
+  IF p_replacement IS NULL OR jsonb_typeof(p_replacement) = 'null' THEN
+    RETURN p_entry_id;
+  END IF;
+
+  IF jsonb_typeof(p_replacement) <> 'object' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_replacement must be a JSON object';
+  END IF;
+
+  v_new_client_tx_id := COALESCE(
+    p_new_client_tx_id,
+    NULLIF(btrim(p_replacement->>'client_tx_id', E' \t\r\n'), '')::uuid,
+    gen_random_uuid()
+  );
+  v_rep_entry_date := COALESCE(
+    NULLIF(btrim(p_replacement->>'entry_date', E' \t\r\n'), '')::date,
+    v_existing.entry_date
+  );
+  v_rep_tx_kind := COALESCE(
+    NULLIF(btrim(p_replacement->>'tx_kind', E' \t\r\n'), '')::public.tx_kind,
+    v_existing.tx_kind
+  );
+  v_rep_amount_paisa := NULLIF(btrim(p_replacement->>'amount_paisa', E' \t\r\n'), '')::bigint;
+  v_rep_from_account_id := NULLIF(btrim(p_replacement->>'from_account_id', E' \t\r\n'), '')::uuid;
+  v_rep_to_account_id := NULLIF(btrim(p_replacement->>'to_account_id', E' \t\r\n'), '')::uuid;
+  v_rep_description := COALESCE(p_replacement->>'description', '');
+  v_rep_interest_paisa := COALESCE(
+    NULLIF(btrim(p_replacement->>'interest_paisa', E' \t\r\n'), '')::bigint,
+    0
+  );
+  v_rep_interest_account_id := NULLIF(btrim(p_replacement->>'interest_expense_account_id', E' \t\r\n'), '')::uuid;
+
+  IF v_caller.role = 'MEMBER' THEN
+    v_rep_attributed_member_id := COALESCE(
+      NULLIF(btrim(p_replacement->>'attributed_member_id', E' \t\r\n'), '')::uuid,
+      v_caller.id
+    );
+  ELSE
+    v_rep_attributed_member_id := COALESCE(
+      NULLIF(btrim(p_replacement->>'attributed_member_id', E' \t\r\n'), '')::uuid,
+      v_existing.attributed_member_id
+    );
+  END IF;
+
+  v_new_entry_id := public._post_transaction_internal(
+    p_caller => v_caller,
+    p_family_id => v_existing.family_id,
+    p_client_tx_id => v_new_client_tx_id,
+    p_entry_date => v_rep_entry_date,
+    p_tx_kind => v_rep_tx_kind,
+    p_amount_paisa => v_rep_amount_paisa,
+    p_from_account_id => v_rep_from_account_id,
+    p_to_account_id => v_rep_to_account_id,
+    p_description => v_rep_description,
+    p_interest_paisa => v_rep_interest_paisa,
+    p_interest_expense_account_id => v_rep_interest_account_id,
+    p_attributed_member_id => v_rep_attributed_member_id,
+    p_replaces_entry_id => p_entry_id,
+    p_allow_idempotent => false
+  );
+
+  RETURN v_new_entry_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.void_or_replace_transaction(uuid, uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.void_or_replace_transaction(uuid, uuid, jsonb) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. revalue_asset
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.revalue_asset(
+  p_account_id uuid,
+  p_client_tx_id uuid,
+  p_entry_date date,
+  p_new_value_paisa bigint,
+  p_description text DEFAULT ''
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_account            public.accounts;
+  v_caller             public.family_members;
+  v_existing_entry_id  uuid;
+  v_current_value      bigint;
+  v_delta              bigint;
+  v_abs_delta          bigint;
+  v_reserve_account_id uuid;
+  v_entry_id           uuid;
+  v_description        text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  SELECT *
+  INTO v_account
+  FROM public.accounts AS a
+  WHERE a.id = p_account_id;
+
+  IF v_account.id IS NULL THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_FOUND: Account not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_account.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can revalue assets';
+  END IF;
+
+  IF p_client_tx_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_client_tx_id is required';
+  END IF;
+
+  SELECT je.id
+  INTO v_existing_entry_id
+  FROM public.journal_entries AS je
+  WHERE je.family_id = v_account.family_id
+    AND je.client_tx_id = p_client_tx_id;
+
+  IF v_existing_entry_id IS NOT NULL THEN
+    RETURN v_existing_entry_id;
+  END IF;
+
+  IF NOT (v_account.account_type = 'ASSET' AND v_account.subtype IN ('SAVINGS', 'FIXED_ASSET')) THEN
+    RAISE EXCEPTION 'INVALID_REVALUATION_ACCOUNT: Only SAVINGS or FIXED_ASSET accounts can be revalued';
+  END IF;
+
+  IF p_new_value_paisa IS NULL OR p_new_value_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: New asset value must be >= 0';
+  END IF;
+
+  PERFORM public._assert_entry_date_unlocked(v_account.family_id, p_entry_date);
+
+  -- Lock target account after families FOR SHARE to preserve lock ordering.
+  SELECT *
+  INTO v_account
+  FROM public.accounts AS a
+  WHERE a.id = p_account_id
+  FOR UPDATE;
+
+  IF v_account.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Cannot revalue an archived account';
+  END IF;
+
+  SELECT COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint
+  INTO v_current_value
+  FROM public.journal_lines AS jl
+  JOIN public.journal_entries AS je
+    ON je.id = jl.journal_entry_id
+  WHERE jl.account_id = p_account_id
+    AND je.family_id = v_account.family_id
+    AND je.status = 'POSTED'
+    AND je.entry_date <= p_entry_date;
+
+  v_delta := p_new_value_paisa - v_current_value;
+  IF v_delta = 0 THEN
+    RAISE EXCEPTION 'NO_VALUE_CHANGE: Asset value is already % as of %', p_new_value_paisa, p_entry_date;
+  END IF;
+
+  SELECT a.id
+  INTO v_reserve_account_id
+  FROM public.accounts AS a
+  WHERE a.family_id = v_account.family_id
+    AND a.account_type = 'EQUITY'
+    AND a.subtype = 'SYSTEM_EQUITY'
+    AND a.name = 'Asset Revaluation Reserve'
+    AND a.is_system = true
+  LIMIT 1;
+
+  IF v_reserve_account_id IS NULL THEN
+    RAISE EXCEPTION 'SYSTEM_ACCOUNT_NOT_FOUND: Asset Revaluation Reserve account not found for family';
+  END IF;
+
+  v_description := COALESCE(btrim(p_description, E' \t\r\n'), '');
+
+  INSERT INTO public.journal_entries (
+    family_id,
+    client_tx_id,
+    entry_date,
+    tx_kind,
+    description,
+    created_by_member_id,
+    attributed_member_id
+  ) VALUES (
+    v_account.family_id,
+    p_client_tx_id,
+    p_entry_date,
+    'REVALUATION',
+    v_description,
+    v_caller.id,
+    COALESCE(v_account.owner_member_id, v_caller.id)
+  )
+  ON CONFLICT (family_id, client_tx_id) DO NOTHING
+  RETURNING id INTO v_entry_id;
+
+  IF v_entry_id IS NULL THEN
+    SELECT je.id
+    INTO v_existing_entry_id
+    FROM public.journal_entries AS je
+    WHERE je.family_id = v_account.family_id
+      AND je.client_tx_id = p_client_tx_id;
+    RETURN v_existing_entry_id;
+  END IF;
+
+  v_abs_delta := abs(v_delta);
+  IF v_delta > 0 THEN
+    INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+    VALUES
+      (v_entry_id, p_account_id, v_abs_delta, 0),
+      (v_entry_id, v_reserve_account_id, 0, v_abs_delta);
+  ELSE
+    INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+    VALUES
+      (v_entry_id, v_reserve_account_id, v_abs_delta, 0),
+      (v_entry_id, p_account_id, 0, v_abs_delta);
+  END IF;
+
+  RETURN v_entry_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.revalue_asset(uuid, uuid, date, bigint, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.revalue_asset(uuid, uuid, date, bigint, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7. toggle_month_lock
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.toggle_month_lock(
+  p_family_id uuid,
+  p_year_month text,
+  p_lock boolean
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller        public.family_members;
+  v_month_start   date;
+  v_month_end     date;
+  v_latest_locked text;
+  v_expected_next text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL OR p_lock IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id and p_lock are required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can toggle month locks';
+  END IF;
+
+  IF p_year_month IS NULL
+    OR length(p_year_month) <> 7
+    OR p_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: year_month must match YYYY-MM';
+  END IF;
+
+  -- Serialize lock mutations against concurrent ledger writes and lock toggles.
+  PERFORM 1
+  FROM public.families AS f
+  WHERE f.id = p_family_id
+  FOR UPDATE;
+
+  v_month_start := to_date(p_year_month || '-01', 'YYYY-MM-DD');
+  v_month_end   := (v_month_start + interval '1 month' - interval '1 day')::date;
+
+  IF p_lock THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.monthly_locks AS ml
+      WHERE ml.family_id = p_family_id
+        AND ml.year_month = p_year_month
+    ) THEN
+      RETURN;
+    END IF;
+
+    SELECT max(ml.year_month)
+    INTO v_latest_locked
+    FROM public.monthly_locks AS ml
+    WHERE ml.family_id = p_family_id;
+
+    IF v_latest_locked IS NOT NULL THEN
+      v_expected_next := to_char(
+        to_date(v_latest_locked || '-01', 'YYYY-MM-DD') + interval '1 month',
+        'YYYY-MM'
+      );
+      IF p_year_month <> v_expected_next THEN
+        RAISE EXCEPTION 'NON_SEQUENTIAL_LOCK: Expected next lock month % instead of % (latest locked: %)',
+          v_expected_next, p_year_month, v_latest_locked;
+      END IF;
+    END IF;
+
+    INSERT INTO public.monthly_locks (
+      family_id,
+      year_month,
+      month_end_date,
+      locked_by_member_id
+    ) VALUES (
+      p_family_id,
+      p_year_month,
+      v_month_end,
+      v_caller.id
+    );
+  ELSE
+    SELECT max(ml.year_month)
+    INTO v_latest_locked
+    FROM public.monthly_locks AS ml
+    WHERE ml.family_id = p_family_id;
+
+    IF v_latest_locked IS NULL OR v_latest_locked <> p_year_month THEN
+      RAISE EXCEPTION 'NON_SEQUENTIAL_UNLOCK: Can only unlock the latest locked month (%)',
+        COALESCE(v_latest_locked, 'none');
+    END IF;
+
+    DELETE FROM public.monthly_locks
+    WHERE family_id = p_family_id
+      AND year_month = p_year_month;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.toggle_month_lock(uuid, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.toggle_month_lock(uuid, text, boolean) TO authenticated;
+
+
+-- ============================================================================
+-- FILE: 202612030004_reporting_rpcs.sql
+-- ============================================================================
+-- Dashboard summary and monthly cumulative reporting RPCs.
+-- Builds on 202612030001_core_schema_and_rls.sql, 202612030002_onboarding_rpcs.sql,
+-- and 202612030003_ledger_rpcs.sql (PostgreSQL 15+ on Supabase).
+
+-- ---------------------------------------------------------------------------
+-- 1. get_dashboard_summary
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.get_dashboard_summary(
+  p_family_id uuid,
+  p_year_month text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller               public.family_members;
+  v_month_start          date;
+  v_month_end            date;
+  v_prev_month_end       date;
+  v_total_assets_paisa   bigint := 0;
+  v_total_liab_paisa     bigint := 0;
+  v_net_worth_paisa      bigint := 0;
+  v_prev_net_worth_paisa bigint := 0;
+  v_month_income_paisa   bigint := 0;
+  v_month_expense_paisa  bigint := 0;
+  v_month_surplus_paisa  bigint := 0;
+  v_accounts             jsonb;
+  v_spending_by_category jsonb;
+  v_recent_entries       jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF p_year_month IS NULL
+    OR length(p_year_month) <> 7
+    OR p_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: year_month must match YYYY-MM';
+  END IF;
+
+  v_month_start    := to_date(p_year_month || '-01', 'YYYY-MM-DD');
+  v_month_end      := (v_month_start + interval '1 month' - interval '1 day')::date;
+  v_prev_month_end := (v_month_start - interval '1 day')::date;
+
+  -- Cumulative balance sheet figures as of v_month_end / v_prev_month_end and monthly P&L.
+  SELECT
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'ASSET' AND je.entry_date <= v_month_end
+        THEN jl.debit_paisa - jl.credit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'LIABILITY' AND je.entry_date <= v_month_end
+        THEN jl.credit_paisa - jl.debit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    (
+      COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'ASSET' AND je.entry_date <= v_prev_month_end
+          THEN jl.debit_paisa - jl.credit_paisa
+          ELSE 0
+        END
+      ), 0)
+      - COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'LIABILITY' AND je.entry_date <= v_prev_month_end
+          THEN jl.credit_paisa - jl.debit_paisa
+          ELSE 0
+        END
+      ), 0)
+    )::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'INCOME'
+         AND je.entry_date BETWEEN v_month_start AND v_month_end
+        THEN jl.credit_paisa - jl.debit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'EXPENSE'
+         AND je.entry_date BETWEEN v_month_start AND v_month_end
+        THEN jl.debit_paisa - jl.credit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint
+  INTO
+    v_total_assets_paisa,
+    v_total_liab_paisa,
+    v_prev_net_worth_paisa,
+    v_month_income_paisa,
+    v_month_expense_paisa
+  FROM public.journal_lines AS jl
+  JOIN public.journal_entries AS je
+    ON je.id = jl.journal_entry_id
+  JOIN public.accounts AS a
+    ON a.id = jl.account_id
+  WHERE je.family_id = p_family_id
+    AND je.status = 'POSTED'
+    AND je.entry_date <= v_month_end;
+
+  v_net_worth_paisa     := v_total_assets_paisa - v_total_liab_paisa;
+  v_month_surplus_paisa := v_month_income_paisa - v_month_expense_paisa;
+
+  -- Active ASSET/LIABILITY accounts plus any archived or inactive-member account
+  -- carrying a non-zero cumulative balance as of v_month_end.
+  WITH account_balances AS (
+    SELECT
+      jl.account_id,
+      COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'ASSET' THEN jl.debit_paisa - jl.credit_paisa
+          ELSE jl.credit_paisa - jl.debit_paisa
+        END
+      ), 0)::bigint AS balance_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date <= v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type IN ('ASSET', 'LIABILITY')
+    GROUP BY jl.account_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', a.id,
+        'name', a.name,
+        'account_type', a.account_type,
+        'subtype', a.subtype,
+        'owner_member_id', a.owner_member_id,
+        'owner_display_name', fm.display_name,
+        'owner_is_active', COALESCE(fm.is_active, true),
+        'is_archived', a.is_archived,
+        'balance_paisa', COALESCE(ab.balance_paisa, 0)::bigint
+      )
+      ORDER BY a.account_type ASC, a.subtype ASC, a.sort_order ASC, a.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_accounts
+  FROM public.accounts AS a
+  LEFT JOIN account_balances AS ab
+    ON ab.account_id = a.id
+  LEFT JOIN public.family_members AS fm
+    ON fm.id = a.owner_member_id
+  WHERE a.family_id = p_family_id
+    AND a.account_type IN ('ASSET', 'LIABILITY')
+    AND (
+      (a.is_archived = false AND COALESCE(fm.is_active, true) = true)
+      OR COALESCE(ab.balance_paisa, 0) <> 0
+    );
+
+  -- Expense categories with net spend > 0 in the selected month.
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'account_id', cat.account_id,
+        'name', cat.name,
+        'amount_paisa', cat.amount_paisa
+      )
+      ORDER BY cat.amount_paisa DESC, cat.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_spending_by_category
+  FROM (
+    SELECT
+      a.id AS account_id,
+      a.name,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS amount_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY a.id, a.name
+    HAVING COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0) > 0
+  ) AS cat;
+
+  -- Latest 10 POSTED journal entries across the family.
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', re.id,
+        'entry_date', to_char(re.entry_date, 'YYYY-MM-DD'),
+        'tx_kind', re.tx_kind,
+        'transfer_subtype', re.transfer_subtype,
+        'description', re.description,
+        'amount_paisa', re.amount_paisa,
+        'primary_account_name', re.primary_account_name,
+        'secondary_account_name', re.secondary_account_name,
+        'attributed_member_id', re.attributed_member_id,
+        'attributed_member_name', re.attributed_member_name,
+        'created_by_member_id', re.created_by_member_id,
+        'created_at', re.created_at
+      )
+      ORDER BY re.entry_date DESC, re.created_at DESC, re.id DESC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_recent_entries
+  FROM (
+    SELECT
+      je.id,
+      je.entry_date,
+      je.tx_kind,
+      je.transfer_subtype,
+      je.description,
+      COALESCE(SUM(jl.debit_paisa), 0)::bigint AS amount_paisa,
+      COALESCE(
+        CASE je.tx_kind
+          WHEN 'INCOME' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.credit_paisa > 0
+            ORDER BY (a2.account_type = 'INCOME') DESC, jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'EXPENSE' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.debit_paisa > 0
+            ORDER BY (a2.account_type = 'EXPENSE') DESC, jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'TRANSFER' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.credit_paisa > 0
+            ORDER BY jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'LOAN_BORROW' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.credit_paisa > 0
+            ORDER BY (a2.account_type = 'LIABILITY') DESC, jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'LOAN_REPAYMENT' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.debit_paisa > 0
+            ORDER BY (a2.account_type = 'LIABILITY') DESC, jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          ELSE (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id
+            ORDER BY (a2.account_type <> 'EQUITY') DESC, jl2.debit_paisa DESC, jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+        END,
+        ''
+      ) AS primary_account_name,
+      COALESCE(
+        CASE je.tx_kind
+          WHEN 'INCOME' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.debit_paisa > 0
+            ORDER BY (a2.account_type = 'ASSET') DESC, jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'EXPENSE' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.credit_paisa > 0
+            ORDER BY jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'TRANSFER' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.debit_paisa > 0
+            ORDER BY jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'LOAN_BORROW' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.debit_paisa > 0
+            ORDER BY (a2.account_type = 'ASSET') DESC, jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          WHEN 'LOAN_REPAYMENT' THEN (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id AND jl2.credit_paisa > 0
+            ORDER BY (a2.account_type = 'ASSET') DESC, jl2.credit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+          ELSE (
+            SELECT a2.name
+            FROM public.journal_lines AS jl2
+            JOIN public.accounts AS a2 ON a2.id = jl2.account_id
+            WHERE jl2.journal_entry_id = je.id
+            ORDER BY (a2.account_type = 'EQUITY') DESC, jl2.credit_paisa DESC, jl2.debit_paisa DESC, a2.name ASC
+            LIMIT 1
+          )
+        END,
+        ''
+      ) AS secondary_account_name,
+      je.attributed_member_id,
+      am.display_name AS attributed_member_name,
+      je.created_by_member_id,
+      je.created_at
+    FROM public.journal_entries AS je
+    JOIN public.family_members AS am
+      ON am.id = je.attributed_member_id
+    JOIN public.journal_lines AS jl
+      ON jl.journal_entry_id = je.id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+    GROUP BY
+      je.id,
+      je.entry_date,
+      je.tx_kind,
+      je.transfer_subtype,
+      je.description,
+      je.attributed_member_id,
+      am.display_name,
+      je.created_by_member_id,
+      je.created_at
+    ORDER BY je.entry_date DESC, je.created_at DESC, je.id DESC
+    LIMIT 10
+  ) AS re;
+
+  RETURN jsonb_build_object(
+    'year_month', p_year_month,
+    'total_assets_paisa', v_total_assets_paisa,
+    'total_liabilities_paisa', v_total_liab_paisa,
+    'net_worth_paisa', v_net_worth_paisa,
+    'prev_month_net_worth_paisa', v_prev_net_worth_paisa,
+    'month_income_paisa', v_month_income_paisa,
+    'month_expense_paisa', v_month_expense_paisa,
+    'month_surplus_paisa', v_month_surplus_paisa,
+    'accounts', v_accounts,
+    'spending_by_category', v_spending_by_category,
+    'recent_entries', v_recent_entries
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_dashboard_summary(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_dashboard_summary(uuid, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 2. get_monthly_report
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.get_monthly_report(
+  p_family_id uuid,
+  p_year_month text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller                      public.family_members;
+  v_month_start                 date;
+  v_month_end                   date;
+  v_prev_month_end              date;
+  v_is_locked                   boolean := false;
+  v_month_income_paisa          bigint := 0;
+  v_month_expense_paisa         bigint := 0;
+  v_month_surplus_paisa         bigint := 0;
+  v_prev_net_worth_paisa        bigint := 0;
+  v_end_total_assets_paisa      bigint := 0;
+  v_end_total_liabilities_paisa bigint := 0;
+  v_end_total_equity_paisa      bigint := 0;
+  v_end_net_worth_paisa         bigint := 0;
+  v_is_balanced                 boolean := true;
+  v_income_by_category          jsonb;
+  v_spent_expense_categories    jsonb;
+  v_unspent_expense_categories  jsonb;
+  v_member_summary              jsonb;
+  v_balance_sheet_accounts      jsonb;
+  v_six_month_trend             jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF p_year_month IS NULL
+    OR length(p_year_month) <> 7
+    OR p_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: year_month must match YYYY-MM';
+  END IF;
+
+  v_month_start    := to_date(p_year_month || '-01', 'YYYY-MM-DD');
+  v_month_end      := (v_month_start + interval '1 month' - interval '1 day')::date;
+  v_prev_month_end := (v_month_start - interval '1 day')::date;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.monthly_locks AS ml
+    WHERE ml.family_id = p_family_id
+      AND ml.year_month = p_year_month
+  )
+  INTO v_is_locked;
+
+  -- Monthly P&L and cumulative Balance Sheet totals (Assets, Liabilities, Equity + Retained Earnings).
+  SELECT
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'INCOME'
+         AND je.entry_date BETWEEN v_month_start AND v_month_end
+        THEN jl.credit_paisa - jl.debit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'EXPENSE'
+         AND je.entry_date BETWEEN v_month_start AND v_month_end
+        THEN jl.debit_paisa - jl.credit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    (
+      COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'ASSET' AND je.entry_date <= v_prev_month_end
+          THEN jl.debit_paisa - jl.credit_paisa
+          ELSE 0
+        END
+      ), 0)
+      - COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'LIABILITY' AND je.entry_date <= v_prev_month_end
+          THEN jl.credit_paisa - jl.debit_paisa
+          ELSE 0
+        END
+      ), 0)
+    )::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'ASSET'
+        THEN jl.debit_paisa - jl.credit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN a.account_type = 'LIABILITY'
+        THEN jl.credit_paisa - jl.debit_paisa
+        ELSE 0
+      END
+    ), 0)::bigint,
+    (
+      COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'EQUITY'
+          THEN jl.credit_paisa - jl.debit_paisa
+          ELSE 0
+        END
+      ), 0)
+      + COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'INCOME'
+          THEN jl.credit_paisa - jl.debit_paisa
+          ELSE 0
+        END
+      ), 0)
+      - COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'EXPENSE'
+          THEN jl.debit_paisa - jl.credit_paisa
+          ELSE 0
+        END
+      ), 0)
+    )::bigint
+  INTO
+    v_month_income_paisa,
+    v_month_expense_paisa,
+    v_prev_net_worth_paisa,
+    v_end_total_assets_paisa,
+    v_end_total_liabilities_paisa,
+    v_end_total_equity_paisa
+  FROM public.journal_lines AS jl
+  JOIN public.journal_entries AS je
+    ON je.id = jl.journal_entry_id
+  JOIN public.accounts AS a
+    ON a.id = jl.account_id
+  WHERE je.family_id = p_family_id
+    AND je.status = 'POSTED'
+    AND je.entry_date <= v_month_end;
+
+  v_month_surplus_paisa := v_month_income_paisa - v_month_expense_paisa;
+  v_end_net_worth_paisa := v_end_total_assets_paisa - v_end_total_liabilities_paisa;
+  v_is_balanced         := (v_end_total_assets_paisa = (v_end_total_liabilities_paisa + v_end_total_equity_paisa));
+
+  -- Income categories with net income > 0 in the selected month.
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'account_id', cat.account_id,
+        'name', cat.name,
+        'amount_paisa', cat.amount_paisa
+      )
+      ORDER BY cat.amount_paisa DESC, cat.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_income_by_category
+  FROM (
+    SELECT
+      a.id AS account_id,
+      a.name,
+      COALESCE(SUM(jl.credit_paisa - jl.debit_paisa), 0)::bigint AS amount_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type = 'INCOME'
+    GROUP BY a.id, a.name
+    HAVING COALESCE(SUM(jl.credit_paisa - jl.debit_paisa), 0) > 0
+  ) AS cat;
+
+  -- Expense categories with net spend > 0 in the selected month.
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'account_id', cat.account_id,
+        'name', cat.name,
+        'amount_paisa', cat.amount_paisa
+      )
+      ORDER BY cat.amount_paisa DESC, cat.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_spent_expense_categories
+  FROM (
+    SELECT
+      a.id AS account_id,
+      a.name,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS amount_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY a.id, a.name
+    HAVING COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0) > 0
+  ) AS cat;
+
+  -- Active EXPENSE categories with 0 net spend in the selected month.
+  WITH month_expense_by_cat AS (
+    SELECT
+      jl.account_id,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS amount_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY jl.account_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'account_id', a.id,
+        'name', a.name
+      )
+      ORDER BY a.sort_order ASC, a.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_unspent_expense_categories
+  FROM public.accounts AS a
+  LEFT JOIN month_expense_by_cat AS me
+    ON me.account_id = a.id
+  WHERE a.family_id = p_family_id
+    AND a.account_type = 'EXPENSE'
+    AND a.is_archived = false
+    AND COALESCE(me.amount_paisa, 0) = 0;
+
+  -- Per-member summary: income/expense by attributed_member_id; MEMBER_TRANSFER kept separate.
+  WITH attributed_totals AS (
+    SELECT
+      je.attributed_member_id AS member_id,
+      COALESCE(SUM(
+        CASE WHEN a.account_type = 'INCOME' THEN jl.credit_paisa - jl.debit_paisa ELSE 0 END
+      ), 0)::bigint AS income_paisa,
+      COALESCE(SUM(
+        CASE WHEN a.account_type = 'EXPENSE' THEN jl.debit_paisa - jl.credit_paisa ELSE 0 END
+      ), 0)::bigint AS expense_paisa
+    FROM public.journal_entries AS je
+    JOIN public.journal_lines AS jl
+      ON jl.journal_entry_id = je.id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.account_type IN ('INCOME', 'EXPENSE')
+    GROUP BY je.attributed_member_id
+  ),
+  transfer_totals AS (
+    SELECT
+      a.owner_member_id AS member_id,
+      COALESCE(SUM(jl.credit_paisa), 0)::bigint AS sent_paisa,
+      COALESCE(SUM(jl.debit_paisa), 0)::bigint AS received_paisa
+    FROM public.journal_entries AS je
+    JOIN public.journal_lines AS jl
+      ON jl.journal_entry_id = je.id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND je.tx_kind = 'TRANSFER'
+      AND je.transfer_subtype = 'MEMBER_TRANSFER'
+      AND a.owner_member_id IS NOT NULL
+    GROUP BY a.owner_member_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'member_id', m.id,
+        'display_name', m.display_name,
+        'is_active', m.is_active,
+        'income_paisa', COALESCE(attr.income_paisa, 0)::bigint,
+        'expense_paisa', COALESCE(attr.expense_paisa, 0)::bigint,
+        'internal_transfer_sent_paisa', COALESCE(tt.sent_paisa, 0)::bigint,
+        'internal_transfer_received_paisa', COALESCE(tt.received_paisa, 0)::bigint
+      )
+      ORDER BY (m.role = 'HEAD') DESC, m.is_active DESC, m.joined_at ASC, m.display_name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_member_summary
+  FROM public.family_members AS m
+  LEFT JOIN attributed_totals AS attr
+    ON attr.member_id = m.id
+  LEFT JOIN transfer_totals AS tt
+    ON tt.member_id = m.id
+  WHERE m.family_id = p_family_id
+    AND (
+      m.is_active = true
+      OR COALESCE(attr.income_paisa, 0) <> 0
+      OR COALESCE(attr.expense_paisa, 0) <> 0
+      OR COALESCE(tt.sent_paisa, 0) <> 0
+      OR COALESCE(tt.received_paisa, 0) <> 0
+    );
+
+  -- Balance sheet accounts as of v_month_end (preserving inactive-member / archived non-zero balances).
+  WITH account_balances AS (
+    SELECT
+      jl.account_id,
+      COALESCE(SUM(
+        CASE
+          WHEN a.account_type = 'ASSET' THEN jl.debit_paisa - jl.credit_paisa
+          ELSE jl.credit_paisa - jl.debit_paisa
+        END
+      ), 0)::bigint AS balance_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date <= v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type IN ('ASSET', 'LIABILITY')
+    GROUP BY jl.account_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', a.id,
+        'name', a.name,
+        'account_type', a.account_type,
+        'subtype', a.subtype,
+        'owner_member_id', a.owner_member_id,
+        'owner_display_name', fm.display_name,
+        'owner_is_active', COALESCE(fm.is_active, true),
+        'balance_paisa', COALESCE(ab.balance_paisa, 0)::bigint
+      )
+      ORDER BY a.account_type ASC, a.subtype ASC, a.sort_order ASC, a.name ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_balance_sheet_accounts
+  FROM public.accounts AS a
+  LEFT JOIN account_balances AS ab
+    ON ab.account_id = a.id
+  LEFT JOIN public.family_members AS fm
+    ON fm.id = a.owner_member_id
+  WHERE a.family_id = p_family_id
+    AND a.account_type IN ('ASSET', 'LIABILITY')
+    AND (
+      (a.is_archived = false AND COALESCE(fm.is_active, true) = true)
+      OR COALESCE(ab.balance_paisa, 0) <> 0
+    );
+
+  -- 6 consecutive months ending with p_year_month in chronological order.
+  WITH trend_months AS (
+    SELECT
+      gs.month_start::date AS month_start,
+      to_char(gs.month_start::date, 'YYYY-MM') AS year_month
+    FROM generate_series(
+      (v_month_start - interval '5 months')::timestamp,
+      v_month_start::timestamp,
+      interval '1 month'
+    ) AS gs(month_start)
+  ),
+  monthly_deltas AS (
+    SELECT
+      date_trunc('month', je.entry_date::timestamp)::date AS entry_month,
+      COALESCE(SUM(
+        CASE WHEN a.account_type = 'INCOME' THEN jl.credit_paisa - jl.debit_paisa ELSE 0 END
+      ), 0)::bigint AS income_paisa,
+      COALESCE(SUM(
+        CASE WHEN a.account_type = 'EXPENSE' THEN jl.debit_paisa - jl.credit_paisa ELSE 0 END
+      ), 0)::bigint AS expense_paisa,
+      (
+        COALESCE(SUM(
+          CASE WHEN a.account_type = 'ASSET' THEN jl.debit_paisa - jl.credit_paisa ELSE 0 END
+        ), 0)
+        - COALESCE(SUM(
+          CASE WHEN a.account_type = 'LIABILITY' THEN jl.credit_paisa - jl.debit_paisa ELSE 0 END
+        ), 0)
+      )::bigint AS net_worth_delta_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date <= v_month_end
+    GROUP BY date_trunc('month', je.entry_date::timestamp)::date
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'year_month', t.year_month,
+        'income_paisa', t.income_paisa,
+        'expense_paisa', t.expense_paisa,
+        'net_worth_paisa', t.net_worth_paisa
+      )
+      ORDER BY t.month_start ASC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_six_month_trend
+  FROM (
+    SELECT
+      tm.month_start,
+      tm.year_month,
+      COALESCE(SUM(CASE WHEN md.entry_month = tm.month_start THEN md.income_paisa ELSE 0 END), 0)::bigint AS income_paisa,
+      COALESCE(SUM(CASE WHEN md.entry_month = tm.month_start THEN md.expense_paisa ELSE 0 END), 0)::bigint AS expense_paisa,
+      COALESCE(SUM(md.net_worth_delta_paisa), 0)::bigint AS net_worth_paisa
+    FROM trend_months AS tm
+    LEFT JOIN monthly_deltas AS md
+      ON md.entry_month <= tm.month_start
+    GROUP BY tm.month_start, tm.year_month
+  ) AS t;
+
+  RETURN jsonb_build_object(
+    'year_month', p_year_month,
+    'is_locked', v_is_locked,
+    'month_income_paisa', v_month_income_paisa,
+    'month_expense_paisa', v_month_expense_paisa,
+    'month_surplus_paisa', v_month_surplus_paisa,
+    'prev_net_worth_paisa', v_prev_net_worth_paisa,
+    'end_total_assets_paisa', v_end_total_assets_paisa,
+    'end_total_liabilities_paisa', v_end_total_liabilities_paisa,
+    'end_total_equity_paisa', v_end_total_equity_paisa,
+    'end_net_worth_paisa', v_end_net_worth_paisa,
+    'is_balanced', v_is_balanced,
+    'income_by_category', v_income_by_category,
+    'spent_expense_categories', v_spent_expense_categories,
+    'unspent_expense_categories', v_unspent_expense_categories,
+    'member_summary', v_member_summary,
+    'balance_sheet_accounts', v_balance_sheet_accounts,
+    'six_month_trend', v_six_month_trend
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_monthly_report(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_monthly_report(uuid, text) TO authenticated;
+
+
+-- ============================================================================
+-- FILE: 202612030005_budgets_projects_shopping.sql
+-- ============================================================================
+-- Monthly budgets, projects & tasks, and collaborative shopping lists schema + RPCs.
+-- Builds on 202612030001_core_schema_and_rls.sql, 202612030002_onboarding_rpcs.sql,
+-- 202612030003_ledger_rpcs.sql, and 202612030004_reporting_rpcs.sql (PostgreSQL 15+ on Supabase).
+
+-- ---------------------------------------------------------------------------
+-- 1. New Tables (Monthly Budgets, Projects, Project Tasks, Shopping Lists)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE public.monthly_budgets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  year_month text NOT NULL CHECK (year_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  account_id uuid NOT NULL REFERENCES public.accounts (id) ON DELETE CASCADE,
+  budget_paisa bigint NOT NULL CHECK (budget_paisa >= 0),
+  updated_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT monthly_budgets_family_month_account_unique UNIQUE (family_id, year_month, account_id)
+);
+
+CREATE TABLE public.projects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  budget_paisa bigint NOT NULL DEFAULT 0 CHECK (budget_paisa >= 0),
+  target_date date,
+  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'COMPLETED')),
+  created_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.project_tasks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  name text NOT NULL,
+  budget_paisa bigint NOT NULL DEFAULT 0 CHECK (budget_paisa >= 0),
+  is_completed boolean NOT NULL DEFAULT false,
+  sort_order int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.shopping_lists (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  title text NOT NULL,
+  shopping_date date NOT NULL DEFAULT CURRENT_DATE,
+  status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'POSTED')),
+  project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL,
+  project_task_id uuid REFERENCES public.project_tasks (id) ON DELETE SET NULL,
+  posted_journal_entry_id uuid REFERENCES public.journal_entries (id) ON DELETE SET NULL,
+  created_by_member_id uuid NOT NULL REFERENCES public.family_members (id),
+  posted_by_member_id uuid REFERENCES public.family_members (id),
+  posted_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.shopping_list_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  shopping_list_id uuid NOT NULL REFERENCES public.shopping_lists (id) ON DELETE CASCADE,
+  family_id uuid NOT NULL REFERENCES public.families (id) ON DELETE CASCADE,
+  item_name text NOT NULL,
+  quantity_label text NOT NULL DEFAULT '',
+  expense_account_id uuid NOT NULL REFERENCES public.accounts (id),
+  estimated_paisa bigint NOT NULL DEFAULT 0 CHECK (estimated_paisa >= 0),
+  actual_paisa bigint NOT NULL DEFAULT 0 CHECK (actual_paisa >= 0),
+  is_bought boolean NOT NULL DEFAULT false,
+  sort_order int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- 2. Journal Entry Project Tagging & Performance Indexes
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE public.journal_entries
+  ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL;
+
+ALTER TABLE public.journal_entries
+  ADD COLUMN IF NOT EXISTS project_task_id uuid REFERENCES public.project_tasks (id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_journal_entries_project_id
+  ON public.journal_entries (project_id);
+
+CREATE INDEX IF NOT EXISTS idx_journal_entries_project_task_id
+  ON public.journal_entries (project_task_id);
+
+CREATE INDEX IF NOT EXISTS idx_monthly_budgets_family_year_month
+  ON public.monthly_budgets (family_id, year_month);
+
+CREATE INDEX IF NOT EXISTS idx_projects_family_id
+  ON public.projects (family_id);
+
+CREATE INDEX IF NOT EXISTS idx_project_tasks_project_id
+  ON public.project_tasks (project_id);
+
+CREATE INDEX IF NOT EXISTS idx_shopping_lists_family_created_at
+  ON public.shopping_lists (family_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_shopping_list_items_shopping_list_id
+  ON public.shopping_list_items (shopping_list_id);
+
+-- ---------------------------------------------------------------------------
+-- 3. Row-Level Security (Open Family Read, Zero Direct Client Writes)
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE public.monthly_budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.shopping_lists ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.shopping_list_items ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY monthly_budgets_select_active_member
+  ON public.monthly_budgets
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY projects_select_active_member
+  ON public.projects
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY project_tasks_select_active_member
+  ON public.project_tasks
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY shopping_lists_select_active_member
+  ON public.shopping_lists
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+CREATE POLICY shopping_list_items_select_active_member
+  ON public.shopping_list_items
+  FOR SELECT
+  TO authenticated
+  USING (public.current_active_member(family_id) IS NOT NULL);
+
+-- ---------------------------------------------------------------------------
+-- 4. Internal Helpers (not callable by clients)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public._assert_project_task_in_family(
+  p_family_id uuid,
+  p_project_id uuid,
+  p_project_task_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_project public.projects;
+  v_task    public.project_tasks;
+BEGIN
+  IF p_project_id IS NULL THEN
+    IF p_project_task_id IS NOT NULL THEN
+      RAISE EXCEPTION 'INVALID_INPUT: p_project_id is required when p_project_task_id is provided';
+    END IF;
+    RETURN;
+  END IF;
+
+  SELECT *
+  INTO v_project
+  FROM public.projects AS p
+  WHERE p.id = p_project_id;
+
+  IF v_project.id IS NULL OR v_project.family_id IS DISTINCT FROM p_family_id THEN
+    RAISE EXCEPTION 'PROJECT_NOT_IN_FAMILY: Project does not belong to this family';
+  END IF;
+
+  IF p_project_task_id IS NOT NULL THEN
+    SELECT *
+    INTO v_task
+    FROM public.project_tasks AS pt
+    WHERE pt.id = p_project_task_id;
+
+    IF v_task.id IS NULL OR v_task.family_id IS DISTINCT FROM p_family_id THEN
+      RAISE EXCEPTION 'TASK_NOT_IN_FAMILY: Project task does not belong to this family';
+    END IF;
+
+    IF v_task.project_id IS DISTINCT FROM p_project_id THEN
+      RAISE EXCEPTION 'TASK_PROJECT_MISMATCH: Project task does not belong to the specified project';
+    END IF;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._assert_project_task_in_family(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. tag_entry_project (Backwards-compatible Project/Task Tagging)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.tag_entry_project(
+  p_entry_id uuid,
+  p_project_id uuid,
+  p_project_task_id uuid DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_entry  public.journal_entries;
+  v_caller public.family_members;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_entry_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_entry_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_entry
+  FROM public.journal_entries AS je
+  WHERE je.id = p_entry_id
+  FOR UPDATE;
+
+  IF v_entry.id IS NULL THEN
+    RAISE EXCEPTION 'ENTRY_NOT_FOUND: Journal entry not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_entry.family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF v_entry.status <> 'POSTED' THEN
+    RAISE EXCEPTION 'ENTRY_NOT_POSTED: Only POSTED journal entries can be tagged';
+  END IF;
+
+  PERFORM public._assert_entry_date_unlocked(v_entry.family_id, v_entry.entry_date);
+  PERFORM public._assert_project_task_in_family(v_entry.family_id, p_project_id, p_project_task_id);
+
+  UPDATE public.journal_entries
+  SET
+    project_id = p_project_id,
+    project_task_id = p_project_task_id
+  WHERE id = p_entry_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.tag_entry_project(uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.tag_entry_project(uuid, uuid, uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. Monthly Budget RPCs
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.upsert_monthly_budget(
+  p_family_id uuid,
+  p_year_month text,
+  p_account_id uuid,
+  p_budget_paisa bigint
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller    public.family_members;
+  v_account   public.accounts;
+  v_budget_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL OR p_account_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id and p_account_id are required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can manage monthly budgets';
+  END IF;
+
+  IF p_year_month IS NULL
+    OR length(p_year_month) <> 7
+    OR p_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: year_month must match YYYY-MM';
+  END IF;
+
+  IF p_budget_paisa IS NULL OR p_budget_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_budget_paisa must be >= 0';
+  END IF;
+
+  SELECT *
+  INTO v_account
+  FROM public.accounts AS a
+  WHERE a.id = p_account_id;
+
+  IF v_account.id IS NULL OR v_account.family_id IS DISTINCT FROM p_family_id THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Account does not belong to this family';
+  END IF;
+
+  IF v_account.account_type <> 'EXPENSE' OR v_account.subtype <> 'CATEGORY' THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_TYPE: Monthly budgets can only be set for EXPENSE categories';
+  END IF;
+
+  IF p_budget_paisa = 0 THEN
+    DELETE FROM public.monthly_budgets
+    WHERE family_id = p_family_id
+      AND year_month = p_year_month
+      AND account_id = p_account_id;
+
+    RETURN NULL;
+  END IF;
+
+  IF v_account.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Cannot set budget on an archived expense category';
+  END IF;
+
+  INSERT INTO public.monthly_budgets (
+    family_id,
+    year_month,
+    account_id,
+    budget_paisa,
+    updated_by_member_id,
+    updated_at
+  ) VALUES (
+    p_family_id,
+    p_year_month,
+    p_account_id,
+    p_budget_paisa,
+    v_caller.id,
+    now()
+  )
+  ON CONFLICT (family_id, year_month, account_id) DO UPDATE
+  SET
+    budget_paisa = EXCLUDED.budget_paisa,
+    updated_by_member_id = EXCLUDED.updated_by_member_id,
+    updated_at = now()
+  RETURNING id INTO v_budget_id;
+
+  RETURN v_budget_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_monthly_budget(uuid, text, uuid, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.upsert_monthly_budget(uuid, text, uuid, bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.copy_previous_month_budgets(
+  p_family_id uuid,
+  p_target_year_month text
+)
+RETURNS int
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller             public.family_members;
+  v_target_month_start date;
+  v_prev_year_month    text;
+  v_copied_count       int := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can copy monthly budgets';
+  END IF;
+
+  IF p_target_year_month IS NULL
+    OR length(p_target_year_month) <> 7
+    OR p_target_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: target year_month must match YYYY-MM';
+  END IF;
+
+  v_target_month_start := to_date(p_target_year_month || '-01', 'YYYY-MM-DD');
+  v_prev_year_month := to_char(v_target_month_start - interval '1 month', 'YYYY-MM');
+
+  INSERT INTO public.monthly_budgets (
+    family_id,
+    year_month,
+    account_id,
+    budget_paisa,
+    updated_by_member_id,
+    updated_at
+  )
+  SELECT
+    p_family_id,
+    p_target_year_month,
+    mb.account_id,
+    mb.budget_paisa,
+    v_caller.id,
+    now()
+  FROM public.monthly_budgets AS mb
+  JOIN public.accounts AS a
+    ON a.id = mb.account_id
+  WHERE mb.family_id = p_family_id
+    AND mb.year_month = v_prev_year_month
+    AND a.family_id = p_family_id
+    AND a.account_type = 'EXPENSE'
+    AND a.subtype = 'CATEGORY'
+    AND a.is_archived = false
+  ON CONFLICT (family_id, year_month, account_id) DO NOTHING;
+
+  GET DIAGNOSTICS v_copied_count = ROW_COUNT;
+  RETURN v_copied_count;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.copy_previous_month_budgets(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.copy_previous_month_budgets(uuid, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_monthly_budgets(
+  p_family_id uuid,
+  p_year_month text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller             public.family_members;
+  v_month_start        date;
+  v_month_end          date;
+  v_total_budget_paisa bigint := 0;
+  v_total_spent_paisa  bigint := 0;
+  v_categories         jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF p_year_month IS NULL
+    OR length(p_year_month) <> 7
+    OR p_year_month !~ '^\d{4}-(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION 'INVALID_YEAR_MONTH: year_month must match YYYY-MM';
+  END IF;
+
+  v_month_start := to_date(p_year_month || '-01', 'YYYY-MM-DD');
+  v_month_end   := (v_month_start + interval '1 month' - interval '1 day')::date;
+
+  WITH month_spend AS (
+    SELECT
+      jl.account_id,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS spent_paisa
+    FROM public.journal_lines AS jl
+    JOIN public.journal_entries AS je
+      ON je.id = jl.journal_entry_id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.entry_date BETWEEN v_month_start AND v_month_end
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY jl.account_id
+  ),
+  category_rows AS (
+    SELECT
+      a.id AS account_id,
+      a.name,
+      COALESCE(mb.budget_paisa, 0)::bigint AS budget_paisa,
+      COALESCE(ms.spent_paisa, 0)::bigint AS spent_paisa
+    FROM public.accounts AS a
+    LEFT JOIN public.monthly_budgets AS mb
+      ON mb.family_id = p_family_id
+     AND mb.year_month = p_year_month
+     AND mb.account_id = a.id
+    LEFT JOIN month_spend AS ms
+      ON ms.account_id = a.id
+    WHERE a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+      AND (a.is_archived = false OR mb.id IS NOT NULL)
+  )
+  SELECT
+    COALESCE(SUM(cr.budget_paisa), 0)::bigint,
+    COALESCE(SUM(cr.spent_paisa), 0)::bigint,
+    COALESCE(
+      jsonb_agg(
+        jsonb_build_object(
+          'account_id', cr.account_id,
+          'name', cr.name,
+          'budget_paisa', cr.budget_paisa,
+          'spent_paisa', cr.spent_paisa
+        )
+        ORDER BY cr.budget_paisa DESC, cr.spent_paisa DESC, cr.name ASC
+      ),
+      '[]'::jsonb
+    )
+  INTO
+    v_total_budget_paisa,
+    v_total_spent_paisa,
+    v_categories
+  FROM category_rows AS cr;
+
+  RETURN jsonb_build_object(
+    'year_month', p_year_month,
+    'total_budget_paisa', v_total_budget_paisa,
+    'total_spent_paisa', v_total_spent_paisa,
+    'categories', v_categories
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_monthly_budgets(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_monthly_budgets(uuid, text) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7. Project & Task RPCs
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.create_project(
+  p_family_id uuid,
+  p_name text,
+  p_description text DEFAULT '',
+  p_budget_paisa bigint DEFAULT 0,
+  p_target_date date DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller      public.family_members;
+  v_name        text;
+  v_description text;
+  v_project_id  uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can create projects';
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Project name must be non-blank';
+  END IF;
+
+  v_description := COALESCE(btrim(p_description, E' \t\r\n'), '');
+
+  IF p_budget_paisa IS NULL OR p_budget_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_budget_paisa must be >= 0';
+  END IF;
+
+  INSERT INTO public.projects (
+    family_id,
+    name,
+    description,
+    budget_paisa,
+    target_date,
+    status,
+    created_by_member_id
+  ) VALUES (
+    p_family_id,
+    v_name,
+    v_description,
+    p_budget_paisa,
+    p_target_date,
+    'ACTIVE',
+    v_caller.id
+  )
+  RETURNING id INTO v_project_id;
+
+  RETURN v_project_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_project(uuid, text, text, bigint, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_project(uuid, text, text, bigint, date) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.update_project(
+  p_project_id uuid,
+  p_name text,
+  p_description text,
+  p_budget_paisa bigint,
+  p_target_date date,
+  p_status text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_project     public.projects;
+  v_caller      public.family_members;
+  v_name        text;
+  v_description text;
+  v_status      text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_project_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_project_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_project
+  FROM public.projects AS p
+  WHERE p.id = p_project_id
+  FOR UPDATE;
+
+  IF v_project.id IS NULL THEN
+    RAISE EXCEPTION 'PROJECT_NOT_FOUND: Project not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_project.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can update projects';
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Project name must be non-blank';
+  END IF;
+
+  v_description := COALESCE(btrim(p_description, E' \t\r\n'), '');
+
+  IF p_budget_paisa IS NULL OR p_budget_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_budget_paisa must be >= 0';
+  END IF;
+
+  v_status := upper(btrim(p_status, E' \t\r\n'));
+  IF v_status IS NULL OR v_status NOT IN ('ACTIVE', 'COMPLETED') THEN
+    RAISE EXCEPTION 'INVALID_STATUS: Project status must be ACTIVE or COMPLETED';
+  END IF;
+
+  UPDATE public.projects
+  SET
+    name = v_name,
+    description = v_description,
+    budget_paisa = p_budget_paisa,
+    target_date = p_target_date,
+    status = v_status
+  WHERE id = p_project_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_project(uuid, text, text, bigint, date, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_project(uuid, text, text, bigint, date, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_project_task(
+  p_project_id uuid,
+  p_name text,
+  p_budget_paisa bigint DEFAULT 0
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_project         public.projects;
+  v_caller          public.family_members;
+  v_name            text;
+  v_next_sort_order int;
+  v_task_id         uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_project_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_project_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_project
+  FROM public.projects AS p
+  WHERE p.id = p_project_id
+  FOR UPDATE;
+
+  IF v_project.id IS NULL THEN
+    RAISE EXCEPTION 'PROJECT_NOT_FOUND: Project not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_project.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can create project tasks';
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Task name must be non-blank';
+  END IF;
+
+  IF p_budget_paisa IS NULL OR p_budget_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_budget_paisa must be >= 0';
+  END IF;
+
+  SELECT COALESCE(MAX(pt.sort_order), 0) + 1
+  INTO v_next_sort_order
+  FROM public.project_tasks AS pt
+  WHERE pt.project_id = p_project_id;
+
+  INSERT INTO public.project_tasks (
+    project_id,
+    family_id,
+    name,
+    budget_paisa,
+    sort_order
+  ) VALUES (
+    p_project_id,
+    v_project.family_id,
+    v_name,
+    p_budget_paisa,
+    v_next_sort_order
+  )
+  RETURNING id INTO v_task_id;
+
+  RETURN v_task_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_project_task(uuid, text, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_project_task(uuid, text, bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.update_project_task(
+  p_task_id uuid,
+  p_name text,
+  p_budget_paisa bigint,
+  p_is_completed boolean
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_task   public.project_tasks;
+  v_caller public.family_members;
+  v_name   text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_task_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_task_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_task
+  FROM public.project_tasks AS pt
+  WHERE pt.id = p_task_id
+  FOR UPDATE;
+
+  IF v_task.id IS NULL THEN
+    RAISE EXCEPTION 'TASK_NOT_FOUND: Project task not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_task.family_id);
+  IF v_caller.id IS NULL OR v_caller.role IS DISTINCT FROM 'HEAD'::public.member_role THEN
+    RAISE EXCEPTION 'FORBIDDEN_HEAD_ONLY: Only active family head can update project tasks';
+  END IF;
+
+  v_name := btrim(p_name, E' \t\r\n');
+  IF v_name IS NULL OR v_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Task name must be non-blank';
+  END IF;
+
+  IF p_budget_paisa IS NULL OR p_budget_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_budget_paisa must be >= 0';
+  END IF;
+
+  IF p_is_completed IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_is_completed must not be null';
+  END IF;
+
+  UPDATE public.project_tasks
+  SET
+    name = v_name,
+    budget_paisa = p_budget_paisa,
+    is_completed = p_is_completed
+  WHERE id = p_task_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_project_task(uuid, text, bigint, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_project_task(uuid, text, bigint, boolean) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_projects_overview(
+  p_family_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller public.family_members;
+  v_result jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  -- Aggregate project spend and task spend independently from posted EXPENSE lines
+  -- so joining tasks never multiplies project-level totals.
+  WITH project_spend AS (
+    SELECT
+      je.project_id,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS spent_paisa
+    FROM public.journal_entries AS je
+    JOIN public.journal_lines AS jl
+      ON jl.journal_entry_id = je.id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.project_id IS NOT NULL
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY je.project_id
+  ),
+  task_spend AS (
+    SELECT
+      je.project_task_id,
+      COALESCE(SUM(jl.debit_paisa - jl.credit_paisa), 0)::bigint AS spent_paisa
+    FROM public.journal_entries AS je
+    JOIN public.journal_lines AS jl
+      ON jl.journal_entry_id = je.id
+    JOIN public.accounts AS a
+      ON a.id = jl.account_id
+    WHERE je.family_id = p_family_id
+      AND je.status = 'POSTED'
+      AND je.project_task_id IS NOT NULL
+      AND a.family_id = p_family_id
+      AND a.account_type = 'EXPENSE'
+    GROUP BY je.project_task_id
+  ),
+  tasks_by_project AS (
+    SELECT
+      pt.project_id,
+      jsonb_agg(
+        jsonb_build_object(
+          'id', pt.id,
+          'name', pt.name,
+          'budget_paisa', pt.budget_paisa,
+          'spent_paisa', COALESCE(ts.spent_paisa, 0)::bigint,
+          'is_completed', pt.is_completed,
+          'sort_order', pt.sort_order
+        )
+        ORDER BY pt.sort_order ASC, pt.created_at ASC, pt.id ASC
+      ) AS tasks
+    FROM public.project_tasks AS pt
+    LEFT JOIN task_spend AS ts
+      ON ts.project_task_id = pt.id
+    WHERE pt.family_id = p_family_id
+    GROUP BY pt.project_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'name', p.name,
+        'description', p.description,
+        'budget_paisa', p.budget_paisa,
+        'spent_paisa', COALESCE(ps.spent_paisa, 0)::bigint,
+        'target_date', to_char(p.target_date, 'YYYY-MM-DD'),
+        'status', p.status,
+        'created_at', p.created_at,
+        'tasks', COALESCE(tbp.tasks, '[]'::jsonb)
+      )
+      ORDER BY (p.status = 'ACTIVE') DESC, p.created_at DESC, p.id DESC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_result
+  FROM public.projects AS p
+  LEFT JOIN project_spend AS ps
+    ON ps.project_id = p.id
+  LEFT JOIN tasks_by_project AS tbp
+    ON tbp.project_id = p.id
+  WHERE p.family_id = p_family_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_projects_overview(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_projects_overview(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. Shopping List RPCs (Accessible to All Active Family Members)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.create_shopping_list(
+  p_family_id uuid,
+  p_title text,
+  p_shopping_date date DEFAULT CURRENT_DATE,
+  p_project_id uuid DEFAULT NULL,
+  p_project_task_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller        public.family_members;
+  v_title         text;
+  v_shopping_date date;
+  v_list_id       uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  v_title := btrim(p_title, E' \t\r\n');
+  IF v_title IS NULL OR v_title = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Shopping list title must be non-blank';
+  END IF;
+
+  v_shopping_date := COALESCE(p_shopping_date, CURRENT_DATE);
+
+  PERFORM public._assert_project_task_in_family(p_family_id, p_project_id, p_project_task_id);
+
+  INSERT INTO public.shopping_lists (
+    family_id,
+    title,
+    shopping_date,
+    status,
+    project_id,
+    project_task_id,
+    created_by_member_id
+  ) VALUES (
+    p_family_id,
+    v_title,
+    v_shopping_date,
+    'OPEN',
+    p_project_id,
+    p_project_task_id,
+    v_caller.id
+  )
+  RETURNING id INTO v_list_id;
+
+  RETURN v_list_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_shopping_list(uuid, text, date, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_shopping_list(uuid, text, date, uuid, uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.upsert_shopping_item(
+  p_shopping_list_id uuid,
+  p_item_id uuid DEFAULT NULL,
+  p_item_name text DEFAULT '',
+  p_quantity_label text DEFAULT '',
+  p_expense_account_id uuid DEFAULT NULL,
+  p_estimated_paisa bigint DEFAULT 0,
+  p_actual_paisa bigint DEFAULT 0,
+  p_is_bought boolean DEFAULT false
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_list            public.shopping_lists;
+  v_caller          public.family_members;
+  v_expense_acc     public.accounts;
+  v_item_name       text;
+  v_quantity_label  text;
+  v_next_sort_order int;
+  v_item_id         uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_shopping_list_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_shopping_list_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_list
+  FROM public.shopping_lists AS sl
+  WHERE sl.id = p_shopping_list_id
+  FOR UPDATE;
+
+  IF v_list.id IS NULL THEN
+    RAISE EXCEPTION 'SHOPPING_LIST_NOT_FOUND: Shopping list not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_list.family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF v_list.status = 'POSTED' THEN
+    RAISE EXCEPTION 'SHOPPING_LIST_ALREADY_POSTED: Cannot modify items on a posted shopping list';
+  END IF;
+
+  v_item_name := btrim(p_item_name, E' \t\r\n');
+  IF v_item_name IS NULL OR v_item_name = '' THEN
+    RAISE EXCEPTION 'INVALID_INPUT: Item name must be non-blank';
+  END IF;
+
+  v_quantity_label := COALESCE(btrim(p_quantity_label, E' \t\r\n'), '');
+
+  IF p_expense_account_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_expense_account_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_expense_acc
+  FROM public.accounts AS a
+  WHERE a.id = p_expense_account_id;
+
+  IF v_expense_acc.id IS NULL OR v_expense_acc.family_id IS DISTINCT FROM v_list.family_id THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Expense account does not belong to this family';
+  END IF;
+
+  IF v_expense_acc.account_type <> 'EXPENSE' OR v_expense_acc.subtype <> 'CATEGORY' THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_TYPE: Shopping item account must be an EXPENSE category';
+  END IF;
+
+  IF v_expense_acc.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Expense category is archived';
+  END IF;
+
+  IF p_estimated_paisa IS NULL OR p_estimated_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_estimated_paisa must be >= 0';
+  END IF;
+
+  IF p_actual_paisa IS NULL OR p_actual_paisa < 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: p_actual_paisa must be >= 0';
+  END IF;
+
+  IF p_is_bought IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_is_bought must not be null';
+  END IF;
+
+  IF p_item_id IS NULL THEN
+    SELECT COALESCE(MAX(sli.sort_order), 0) + 1
+    INTO v_next_sort_order
+    FROM public.shopping_list_items AS sli
+    WHERE sli.shopping_list_id = p_shopping_list_id;
+
+    INSERT INTO public.shopping_list_items (
+      shopping_list_id,
+      family_id,
+      item_name,
+      quantity_label,
+      expense_account_id,
+      estimated_paisa,
+      actual_paisa,
+      is_bought,
+      sort_order
+    ) VALUES (
+      p_shopping_list_id,
+      v_list.family_id,
+      v_item_name,
+      v_quantity_label,
+      p_expense_account_id,
+      p_estimated_paisa,
+      p_actual_paisa,
+      p_is_bought,
+      v_next_sort_order
+    )
+    RETURNING id INTO v_item_id;
+  ELSE
+    UPDATE public.shopping_list_items
+    SET
+      item_name = v_item_name,
+      quantity_label = v_quantity_label,
+      expense_account_id = p_expense_account_id,
+      estimated_paisa = p_estimated_paisa,
+      actual_paisa = p_actual_paisa,
+      is_bought = p_is_bought
+    WHERE id = p_item_id
+      AND shopping_list_id = p_shopping_list_id
+      AND family_id = v_list.family_id
+    RETURNING id INTO v_item_id;
+
+    IF v_item_id IS NULL THEN
+      RAISE EXCEPTION 'SHOPPING_ITEM_NOT_FOUND: Shopping item not found in this shopping list';
+    END IF;
+  END IF;
+
+  RETURN v_item_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_shopping_item(uuid, uuid, text, text, uuid, bigint, bigint, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.upsert_shopping_item(uuid, uuid, text, text, uuid, bigint, bigint, boolean) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_shopping_item(
+  p_item_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_list_id uuid;
+  v_list    public.shopping_lists;
+  v_caller  public.family_members;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_item_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_item_id is required';
+  END IF;
+
+  SELECT sli.shopping_list_id
+  INTO v_list_id
+  FROM public.shopping_list_items AS sli
+  WHERE sli.id = p_item_id;
+
+  IF v_list_id IS NULL THEN
+    RAISE EXCEPTION 'SHOPPING_ITEM_NOT_FOUND: Shopping item not found';
+  END IF;
+
+  -- Lock parent shopping_lists row first to preserve lock ordering with upsert/post RPCs.
+  SELECT *
+  INTO v_list
+  FROM public.shopping_lists AS sl
+  WHERE sl.id = v_list_id
+  FOR UPDATE;
+
+  IF v_list.id IS NULL THEN
+    RAISE EXCEPTION 'SHOPPING_LIST_NOT_FOUND: Shopping list not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_list.family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF v_list.status = 'POSTED' THEN
+    RAISE EXCEPTION 'SHOPPING_LIST_ALREADY_POSTED: Cannot delete items from a posted shopping list';
+  END IF;
+
+  DELETE FROM public.shopping_list_items
+  WHERE id = p_item_id
+    AND shopping_list_id = v_list.id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'SHOPPING_ITEM_NOT_FOUND: Shopping item not found';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_shopping_item(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.delete_shopping_item(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_shopping_lists(
+  p_family_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_caller public.family_members;
+  v_result jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_family_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_family_id is required';
+  END IF;
+
+  v_caller := public.current_active_member(p_family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  WITH list_items_agg AS (
+    SELECT
+      sli.shopping_list_id,
+      COALESCE(SUM(sli.estimated_paisa), 0)::bigint AS total_estimated_paisa,
+      COALESCE(SUM(CASE WHEN sli.is_bought THEN sli.actual_paisa ELSE 0 END), 0)::bigint AS total_actual_paisa,
+      COUNT(*) FILTER (WHERE sli.is_bought = true)::int AS bought_count,
+      COUNT(*)::int AS total_items,
+      jsonb_agg(
+        jsonb_build_object(
+          'id', sli.id,
+          'item_name', sli.item_name,
+          'quantity_label', sli.quantity_label,
+          'expense_account_id', sli.expense_account_id,
+          'expense_account_name', a.name,
+          'estimated_paisa', sli.estimated_paisa,
+          'actual_paisa', sli.actual_paisa,
+          'is_bought', sli.is_bought,
+          'sort_order', sli.sort_order
+        )
+        ORDER BY sli.sort_order ASC, sli.created_at ASC, sli.id ASC
+      ) AS items
+    FROM public.shopping_list_items AS sli
+    JOIN public.accounts AS a
+      ON a.id = sli.expense_account_id
+    WHERE sli.family_id = p_family_id
+    GROUP BY sli.shopping_list_id
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', sl.id,
+        'title', sl.title,
+        'shopping_date', to_char(sl.shopping_date, 'YYYY-MM-DD'),
+        'status', sl.status,
+        'project_id', sl.project_id,
+        'project_task_id', sl.project_task_id,
+        'posted_journal_entry_id', sl.posted_journal_entry_id,
+        'created_by_name', fm.display_name,
+        'total_estimated_paisa', COALESCE(lia.total_estimated_paisa, 0)::bigint,
+        'total_actual_paisa', COALESCE(lia.total_actual_paisa, 0)::bigint,
+        'bought_count', COALESCE(lia.bought_count, 0)::int,
+        'total_items', COALESCE(lia.total_items, 0)::int,
+        'items', COALESCE(lia.items, '[]'::jsonb)
+      )
+      ORDER BY sl.status ASC, sl.shopping_date DESC, sl.created_at DESC, sl.id DESC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_result
+  FROM public.shopping_lists AS sl
+  JOIN public.family_members AS fm
+    ON fm.id = sl.created_by_member_id
+  LEFT JOIN list_items_agg AS lia
+    ON lia.shopping_list_id = sl.id
+  WHERE sl.family_id = p_family_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_shopping_lists(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_shopping_lists(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.post_shopping_list_to_ledger(
+  p_shopping_list_id uuid,
+  p_client_tx_id uuid,
+  p_from_account_id uuid,
+  p_entry_date date DEFAULT CURRENT_DATE,
+  p_attributed_member_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_list                 public.shopping_lists;
+  v_caller               public.family_members;
+  v_from_acc             public.accounts;
+  v_from_is_liquid       boolean;
+  v_attributed_member_id uuid;
+  v_entry_date           date;
+  v_total_actual_paisa   bigint := 0;
+  v_entry_id             uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED: Authentication is required';
+  END IF;
+
+  IF p_shopping_list_id IS NULL OR p_client_tx_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_shopping_list_id and p_client_tx_id are required';
+  END IF;
+
+  SELECT *
+  INTO v_list
+  FROM public.shopping_lists AS sl
+  WHERE sl.id = p_shopping_list_id
+  FOR UPDATE;
+
+  IF v_list.id IS NULL THEN
+    RAISE EXCEPTION 'SHOPPING_LIST_NOT_FOUND: Shopping list not found';
+  END IF;
+
+  v_caller := public.current_active_member(v_list.family_id);
+  IF v_caller.id IS NULL THEN
+    RAISE EXCEPTION 'FORBIDDEN_NOT_MEMBER: User is not an active member of this family';
+  END IF;
+
+  IF v_list.status = 'POSTED' THEN
+    IF v_list.posted_journal_entry_id IS NOT NULL AND EXISTS (
+      SELECT 1
+      FROM public.journal_entries AS je
+      WHERE je.id = v_list.posted_journal_entry_id
+        AND je.family_id = v_list.family_id
+        AND je.client_tx_id = p_client_tx_id
+    ) THEN
+      RETURN v_list.posted_journal_entry_id;
+    END IF;
+    RAISE EXCEPTION 'SHOPPING_LIST_ALREADY_POSTED: Shopping list has already been posted to the ledger';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.journal_entries AS je
+    WHERE je.family_id = v_list.family_id
+      AND je.client_tx_id = p_client_tx_id
+  ) THEN
+    RAISE EXCEPTION 'DUPLICATE_CLIENT_TX_ID: client_tx_id % already exists in this family', p_client_tx_id;
+  END IF;
+
+  v_entry_date := COALESCE(p_entry_date, CURRENT_DATE);
+  PERFORM public._assert_entry_date_unlocked(v_list.family_id, v_entry_date);
+
+  IF p_from_account_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_INPUT: p_from_account_id is required';
+  END IF;
+
+  SELECT *
+  INTO v_from_acc
+  FROM public.accounts AS a
+  WHERE a.id = p_from_account_id
+  FOR SHARE;
+
+  IF v_from_acc.id IS NULL OR v_from_acc.family_id IS DISTINCT FROM v_list.family_id THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_IN_FAMILY: Source account does not belong to this family';
+  END IF;
+
+  IF v_from_acc.is_archived THEN
+    RAISE EXCEPTION 'ACCOUNT_ARCHIVED: Source account is archived';
+  END IF;
+
+  v_from_is_liquid := (v_from_acc.account_type = 'ASSET' AND v_from_acc.subtype IN ('CASH', 'BANK', 'MFS'));
+  IF NOT (v_from_is_liquid OR (v_from_acc.account_type = 'LIABILITY' AND v_from_acc.subtype = 'CREDIT_CARD')) THEN
+    RAISE EXCEPTION 'INVALID_ACCOUNT_PAIRING: Expense funding account must be liquid ASSET or CREDIT_CARD';
+  END IF;
+
+  IF v_caller.role = 'MEMBER' THEN
+    IF NOT v_from_is_liquid OR (v_from_acc.owner_member_id IS NOT NULL AND v_from_acc.owner_member_id <> v_caller.id) THEN
+      RAISE EXCEPTION 'FORBIDDEN_ACCOUNT_OR_TX: Members can only record expenses from own or joint liquid accounts';
+    END IF;
+  END IF;
+
+  IF v_caller.role = 'MEMBER' THEN
+    IF p_attributed_member_id IS NOT NULL AND p_attributed_member_id <> v_caller.id THEN
+      RAISE EXCEPTION 'FORBIDDEN_ATTRIBUTION: Members cannot attribute entries to another member';
+    END IF;
+    v_attributed_member_id := v_caller.id;
+  ELSE
+    v_attributed_member_id := COALESCE(p_attributed_member_id, v_caller.id);
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.family_members AS fm
+      WHERE fm.id = v_attributed_member_id
+        AND fm.family_id = v_list.family_id
+    ) THEN
+      RAISE EXCEPTION 'INVALID_ATTRIBUTED_MEMBER: Attributed member does not belong to this family';
+    END IF;
+  END IF;
+
+  SELECT COALESCE(SUM(sli.actual_paisa), 0)::bigint
+  INTO v_total_actual_paisa
+  FROM public.shopping_list_items AS sli
+  WHERE sli.shopping_list_id = p_shopping_list_id
+    AND sli.family_id = v_list.family_id
+    AND sli.is_bought = true
+    AND sli.actual_paisa > 0;
+
+  IF v_total_actual_paisa <= 0 THEN
+    RAISE EXCEPTION 'NO_BOUGHT_ITEMS_WITH_PRICE: At least one bought item with actual price > 0 is required';
+  END IF;
+
+  INSERT INTO public.journal_entries (
+    family_id,
+    client_tx_id,
+    entry_date,
+    tx_kind,
+    transfer_subtype,
+    description,
+    created_by_member_id,
+    attributed_member_id,
+    project_id,
+    project_task_id
+  ) VALUES (
+    v_list.family_id,
+    p_client_tx_id,
+    v_entry_date,
+    'EXPENSE',
+    NULL,
+    'বাজারের লিস্ট: ' || v_list.title,
+    v_caller.id,
+    v_attributed_member_id,
+    v_list.project_id,
+    v_list.project_task_id
+  )
+  RETURNING id INTO v_entry_id;
+
+  -- One Dr line per distinct EXPENSE category.
+  INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+  SELECT
+    v_entry_id,
+    sli.expense_account_id,
+    SUM(sli.actual_paisa)::bigint,
+    0::bigint
+  FROM public.shopping_list_items AS sli
+  WHERE sli.shopping_list_id = p_shopping_list_id
+    AND sli.family_id = v_list.family_id
+    AND sli.is_bought = true
+    AND sli.actual_paisa > 0
+  GROUP BY sli.expense_account_id;
+
+  -- One Cr line on the funding account for the full bought total.
+  INSERT INTO public.journal_lines (journal_entry_id, account_id, debit_paisa, credit_paisa)
+  VALUES (v_entry_id, p_from_account_id, 0, v_total_actual_paisa);
+
+  UPDATE public.shopping_lists
+  SET
+    status = 'POSTED',
+    posted_journal_entry_id = v_entry_id,
+    posted_by_member_id = v_caller.id,
+    posted_at = now()
+  WHERE id = p_shopping_list_id;
+
+  RETURN v_entry_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.post_shopping_list_to_ledger(uuid, uuid, uuid, date, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.post_shopping_list_to_ledger(uuid, uuid, uuid, date, uuid) TO authenticated;
