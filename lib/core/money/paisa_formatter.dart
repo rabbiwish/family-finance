@@ -7,7 +7,7 @@ class PaisaFormatter {
   const PaisaFormatter._();
 
   static const String _bengaliDigits = '০১২৩৪৫৬৭৮৯';
-  static final BigInt _maxInt64 = BigInt.from(0x7FFFFFFFFFFFFFFF);
+  static final BigInt _maxInt64 = BigInt.parse('9223372036854775807');
   static final RegExp _stripSpacesAndCommas = RegExp(r'[\s,]');
   static final RegExp _validDecimal =
       RegExp(r'^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$');
