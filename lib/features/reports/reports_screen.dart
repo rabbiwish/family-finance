@@ -10,6 +10,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/category_icon_resolver.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_hub_screen.dart';
@@ -269,6 +270,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           locale: locale,
           hideAmount: hideBalances,
           usePalette: true,
+          accountType: AccountType.expense,
         ),
         const SizedBox(height: 16),
         _ZeroSpendCategoriesCard(
@@ -289,6 +291,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           locale: locale,
           hideAmount: hideBalances,
           usePalette: false,
+          accountType: AccountType.income,
         ),
         const SizedBox(height: 16),
         _MemberSummaryCard(
@@ -1240,6 +1243,7 @@ class _CategoryProgressCard extends StatelessWidget {
     required this.locale,
     required this.hideAmount,
     required this.usePalette,
+    required this.accountType,
   });
 
   final String title;
@@ -1250,6 +1254,7 @@ class _CategoryProgressCard extends StatelessWidget {
   final AppLocale locale;
   final bool hideAmount;
   final bool usePalette;
+  final AccountType accountType;
 
   String _formatPercent(int partPaisa) {
     final double pct = PaisaFormatter.safeSharePercent(partPaisa, totalPaisa);
@@ -1334,9 +1339,10 @@ class _CategoryProgressCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Icon(
-                              usePalette
-                                  ? Icons.receipt_long_rounded
-                                  : Icons.trending_up_rounded,
+                              iconForSubCategory(
+                                name: item.name,
+                                accountType: accountType,
+                              ),
                               color: color,
                               size: 18,
                             ),
@@ -1452,6 +1458,10 @@ class _ZeroSpendCategoriesCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: unspent.map((UnspentCategory cat) {
+                final Color subColor = colorForSubCategory(
+                  name: cat.name,
+                  accountType: AccountType.expense,
+                );
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1465,12 +1475,25 @@ class _ZeroSpendCategoriesCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        cat.name,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                      Icon(
+                        iconForSubCategory(
+                          name: cat.name,
+                          accountType: AccountType.expense,
+                        ),
+                        size: 13,
+                        color: subColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          cat.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),

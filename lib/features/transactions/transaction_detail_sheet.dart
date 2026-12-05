@@ -7,6 +7,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/category_icon_resolver.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
@@ -45,6 +46,62 @@ import 'transactions_repository.dart';
         icon: Icons.auto_graph_rounded,
       );
   }
+}
+
+/// Finds the `categoryGroup` for an expense/income [entry] from [accounts],
+/// using NFC-normalized name matching when category accounts are available.
+String? findCategoryGroupForEntry(
+  JournalEntrySummary entry,
+  List<FamilyAccount> accounts,
+) {
+  if (entry.txKind != TxKind.expense && entry.txKind != TxKind.income) {
+    return null;
+  }
+  final AccountType targetType = entry.txKind == TxKind.expense
+      ? AccountType.expense
+      : AccountType.income;
+  final String targetName =
+      normalizeCategorySearchText(entry.primaryAccountName);
+  if (targetName.isEmpty) {
+    return null;
+  }
+  for (final FamilyAccount acc in accounts) {
+    if (acc.accountType == targetType &&
+        acc.subtype == AccountSubtype.category &&
+        normalizeCategorySearchText(acc.name) == targetName) {
+      return acc.categoryGroup;
+    }
+  }
+  return null;
+}
+
+/// Resolves the pastel circular badge style for [entry], using sub-category
+/// specific icons/colors for [TxKind.expense] and [TxKind.income], while
+/// keeping distinct icons for Transfer, Loan, Opening Balance, and Revaluation.
+({Color bg, Color fg, IconData icon}) txEntryVisualStyle(
+  JournalEntrySummary entry, {
+  String? categoryGroup,
+}) {
+  if (entry.txKind == TxKind.expense || entry.txKind == TxKind.income) {
+    final AccountType categoryType = entry.txKind == TxKind.expense
+        ? AccountType.expense
+        : AccountType.income;
+    final Color subColor = colorForSubCategory(
+      name: entry.primaryAccountName,
+      group: categoryGroup,
+      accountType: categoryType,
+    );
+    return (
+      bg: subColor.withValues(alpha: 0.14),
+      fg: subColor,
+      icon: iconForSubCategory(
+        name: entry.primaryAccountName,
+        group: categoryGroup,
+        accountType: categoryType,
+      ),
+    );
+  }
+  return txKindVisualStyle(entry.txKind);
 }
 
 /// Formats an entry's signed/prefixed amount string and semantic color.
@@ -297,7 +354,12 @@ class _TransactionDetailSheetState
         ref.watch(familyLedgerMetadataProvider);
 
     final String symbol = membership?.family.currencySymbol ?? '৳';
-    final style = txKindVisualStyle(widget.entry.txKind);
+    final List<FamilyAccount> accounts =
+        metadataAsync.value?.accounts ?? const <FamilyAccount>[];
+    final style = txEntryVisualStyle(
+      widget.entry,
+      categoryGroup: findCategoryGroupForEntry(widget.entry, accounts),
+    );
     final amountDisplay = formatTransactionAmount(
       widget.entry,
       symbol: symbol,

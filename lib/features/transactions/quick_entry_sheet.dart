@@ -2094,14 +2094,28 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
                   child: Row(
                     children: quickPicks.map((FamilyAccount cat) {
                       final bool selected = cat.id == selectedCategory?.id;
+                      final Color chipColor = colorForSubCategory(
+                        name: cat.name,
+                        group: cat.categoryGroup,
+                        accountType: cat.accountType,
+                      );
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: ChoiceChip(
+                          avatar: Icon(
+                            iconForSubCategory(
+                              name: cat.name,
+                              group: cat.categoryGroup,
+                              accountType: cat.accountType,
+                            ),
+                            size: 16,
+                            color: selected ? Colors.white : chipColor,
+                          ),
                           label: Text(cat.name),
                           selected: selected,
+                          showCheckmark: false,
                           selectedColor: accentColor,
                           backgroundColor: AppColors.canvasTop,
-                          checkmarkColor: Colors.white,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,

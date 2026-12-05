@@ -11,6 +11,7 @@ import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_hub_screen.dart';
 import '../planning/planning_widgets.dart';
 import '../shell/main_shell_scaffold.dart';
+import '../transactions/transaction_detail_sheet.dart';
 import 'dashboard_provider.dart';
 import 'widgets/net_worth_hero_card.dart';
 import 'widgets/spending_donut_card.dart';
@@ -130,6 +131,7 @@ class DashboardScreen extends ConsumerWidget {
         const SizedBox(height: 16),
         _RecentTransactionsCard(
           entries: summary.recentEntries,
+          accounts: summary.accounts,
           currencySymbol: currencySymbol,
           locale: locale,
           strings: strings,
@@ -713,6 +715,7 @@ class _AccountsSummaryCard extends StatelessWidget {
 class _RecentTransactionsCard extends StatelessWidget {
   const _RecentTransactionsCard({
     required this.entries,
+    required this.accounts,
     required this.currencySymbol,
     required this.locale,
     required this.strings,
@@ -721,43 +724,12 @@ class _RecentTransactionsCard extends StatelessWidget {
   });
 
   final List<JournalEntrySummary> entries;
+  final List<FamilyAccount> accounts;
   final String currencySymbol;
   final AppLocale locale;
   final AppStrings strings;
   final bool hideAmount;
   final VoidCallback onSeeAll;
-
-  ({Color bg, Color fg, IconData icon}) _iconStyle(TxKind kind) {
-    switch (kind) {
-      case TxKind.income:
-        return (
-          bg: AppColors.incomeSoft,
-          fg: AppColors.incomeGreen,
-          icon: Icons.arrow_downward_rounded,
-        );
-      case TxKind.expense:
-        return (
-          bg: AppColors.expenseSoft,
-          fg: AppColors.expenseRed,
-          icon: Icons.arrow_upward_rounded,
-        );
-      case TxKind.transfer:
-      case TxKind.loanBorrow:
-      case TxKind.loanRepayment:
-        return (
-          bg: AppColors.transferSoft,
-          fg: AppColors.transferBlue,
-          icon: Icons.swap_horiz_rounded,
-        );
-      case TxKind.openingBalance:
-      case TxKind.revaluation:
-        return (
-          bg: const Color(0xFFEDE9FE),
-          fg: AppColors.indigoStart,
-          icon: Icons.auto_graph_rounded,
-        );
-    }
-  }
 
   ({String text, Color color}) _formattedAmount(JournalEntrySummary entry) {
     if (hideAmount) {
@@ -843,7 +815,10 @@ class _RecentTransactionsCard extends StatelessWidget {
                 visibleEntries.length,
                 (int index) {
                   final JournalEntrySummary entry = visibleEntries[index];
-                  final style = _iconStyle(entry.txKind);
+                  final style = txEntryVisualStyle(
+                    entry,
+                    categoryGroup: findCategoryGroupForEntry(entry, accounts),
+                  );
                   final amountDisplay = _formattedAmount(entry);
                   final String subtitle = _entrySubtitle(entry);
 

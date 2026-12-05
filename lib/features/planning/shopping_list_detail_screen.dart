@@ -566,12 +566,16 @@ class _ShoppingHeaderCard extends StatelessWidget {
                       color: AppColors.indigoStart,
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      linkedProjectName!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.indigoStart,
+                    Flexible(
+                      child: Text(
+                        linkedProjectName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.indigoStart,
+                        ),
                       ),
                     ),
                   ],
@@ -791,12 +795,16 @@ class _CategoryBreakdownStrip extends StatelessWidget {
                   children: <Widget>[
                     Icon(style.icon, size: 14, color: style.foreground),
                     const SizedBox(width: 6),
-                    Text(
-                      '${item.key}: $formatted',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: style.foreground,
+                    Flexible(
+                      child: Text(
+                        '${item.key}: $formatted',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: style.foreground,
+                        ),
                       ),
                     ),
                   ],
@@ -903,15 +911,33 @@ class _ShoppingItemCard extends StatelessWidget {
                             color: style.background,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
-                            item.expenseAccountName.isNotEmpty
-                                ? item.expenseAccountName
-                                : strings.categoryLabel,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: style.foreground,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                iconForSubCategory(
+                                  name: item.expenseAccountName,
+                                  accountType: AccountType.expense,
+                                ),
+                                size: 13,
+                                color: style.foreground,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  item.expenseAccountName.isNotEmpty
+                                      ? item.expenseAccountName
+                                      : strings.categoryLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: style.foreground,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (item.estimatedPaisa > 0)
@@ -2152,19 +2178,36 @@ class _PostShoppingListSheetState
                 ),
                 const SizedBox(height: 8),
                 ...breakdown.entries.map((MapEntry<String, int> entry) {
+                  final Color catColor = colorForSubCategory(
+                    name: entry.key,
+                    accountType: AccountType.expense,
+                  );
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(
-                          entry.key,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                        Icon(
+                          iconForSubCategory(
+                            name: entry.key,
+                            accountType: AccountType.expense,
+                          ),
+                          size: 15,
+                          color: catColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            entry.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           PaisaFormatter.format(
                             entry.value,

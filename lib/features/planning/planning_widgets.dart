@@ -5,6 +5,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/category_icon_resolver.dart';
 import '../transactions/transactions_repository.dart';
 
 /// Returns semantic status color for budget/project utilization `[usedPercent]`:
@@ -95,75 +96,26 @@ class CategoryVisualStyle {
 CategoryVisualStyle planningCategoryVisual(
   String categoryName, {
   int fallbackIndex = 0,
+  String? categoryGroup,
+  AccountType accountType = AccountType.expense,
 }) {
-  final String lower = categoryName.toLowerCase();
-  if (categoryName.contains('বাজার') ||
-      categoryName.contains('খাবার') ||
-      lower.contains('food') ||
-      lower.contains('grocer')) {
-    return const CategoryVisualStyle(
-      icon: Icons.shopping_basket_rounded,
-      foreground: Color(0xFF16A34A),
-      background: Color(0xFFDCFCE7),
-    );
-  }
-  if (categoryName.contains('চিকিৎসা') ||
-      categoryName.contains('ওষুধ') ||
-      lower.contains('med') ||
-      lower.contains('health')) {
-    return const CategoryVisualStyle(
-      icon: Icons.medical_services_rounded,
-      foreground: Color(0xFFEF4444),
-      background: Color(0xFFFEE2E2),
-    );
-  }
-  if (categoryName.contains('বাসা') ||
-      categoryName.contains('ভাড়া') ||
-      lower.contains('rent') ||
-      lower.contains('home')) {
-    return const CategoryVisualStyle(
-      icon: Icons.home_work_rounded,
-      foreground: Color(0xFF4F5DF5),
-      background: Color(0xFFE0E7FF),
-    );
-  }
-  if (categoryName.contains('যাতায়াত') ||
-      categoryName.contains('গাড়ি') ||
-      lower.contains('transport') ||
-      lower.contains('travel')) {
-    return const CategoryVisualStyle(
-      icon: Icons.directions_bus_rounded,
-      foreground: Color(0xFF0284C7),
-      background: Color(0xFFE0F2FE),
-    );
-  }
-  if (categoryName.contains('বিল') ||
-      categoryName.contains('বিদ্যুৎ') ||
-      categoryName.contains('গ্যাস') ||
-      categoryName.contains('ইন্টারনেট') ||
-      lower.contains('bill') ||
-      lower.contains('util')) {
-    return const CategoryVisualStyle(
-      icon: Icons.bolt_rounded,
-      foreground: Color(0xFFD97706),
-      background: Color(0xFFFEF3C7),
-    );
-  }
-  if (categoryName.contains('শিক্ষা') ||
-      categoryName.contains('বই') ||
-      lower.contains('edu') ||
-      lower.contains('school')) {
-    return const CategoryVisualStyle(
-      icon: Icons.school_rounded,
-      foreground: Color(0xFF7C3AED),
-      background: Color(0xFFEDE9FE),
-    );
-  }
-
-  final Color fg =
-      AppColors.chartPalette[fallbackIndex % AppColors.chartPalette.length];
+  final IconData icon = iconForSubCategory(
+    name: categoryName,
+    group: categoryGroup,
+    accountType: accountType,
+  );
+  final Color resolvedColor = colorForSubCategory(
+    name: categoryName,
+    group: categoryGroup,
+    accountType: accountType,
+  );
+  final bool hasKnownVisual = icon != Icons.category_rounded ||
+      (categoryGroup != null && categoryGroup.trim().isNotEmpty);
+  final Color fg = hasKnownVisual
+      ? resolvedColor
+      : AppColors.chartPalette[fallbackIndex % AppColors.chartPalette.length];
   return CategoryVisualStyle(
-    icon: Icons.category_rounded,
+    icon: icon,
     foreground: fg,
     background: fg.withValues(alpha: 0.14),
   );

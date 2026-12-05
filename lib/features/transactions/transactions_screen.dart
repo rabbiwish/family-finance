@@ -102,6 +102,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final String currencySymbol = membership?.family.currencySymbol ?? '৳';
     final List<FamilyMember> members =
         metadataAsync.value?.members ?? const <FamilyMember>[];
+    final List<FamilyAccount> accounts =
+        metadataAsync.value?.accounts ?? const <FamilyAccount>[];
 
     return SafeArea(
       bottom: false,
@@ -175,6 +177,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ..._buildBody(
                 context: context,
                 entriesAsync: entriesAsync,
+                accounts: accounts,
                 strings: strings,
                 locale: locale,
                 currencySymbol: currencySymbol,
@@ -190,6 +193,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   List<Widget> _buildBody({
     required BuildContext context,
     required AsyncValue<List<JournalEntrySummary>> entriesAsync,
+    required List<FamilyAccount> accounts,
     required AppStrings strings,
     required AppLocale locale,
     required String currencySymbol,
@@ -265,6 +269,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         children: <Widget>[
                           _TransactionLedgerRow(
                             entry: entry,
+                            categoryGroup:
+                                findCategoryGroupForEntry(entry, accounts),
                             currencySymbol: currencySymbol,
                             locale: locale,
                             hideAmount: hideAmount,
@@ -604,6 +610,7 @@ class _MemberFilterChip extends StatelessWidget {
 class _TransactionLedgerRow extends StatelessWidget {
   const _TransactionLedgerRow({
     required this.entry,
+    required this.categoryGroup,
     required this.currencySymbol,
     required this.locale,
     required this.hideAmount,
@@ -611,6 +618,7 @@ class _TransactionLedgerRow extends StatelessWidget {
   });
 
   final JournalEntrySummary entry;
+  final String? categoryGroup;
   final String currencySymbol;
   final AppLocale locale;
   final bool hideAmount;
@@ -632,7 +640,7 @@ class _TransactionLedgerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = txKindVisualStyle(entry.txKind);
+    final style = txEntryVisualStyle(entry, categoryGroup: categoryGroup);
     final amountDisplay = formatTransactionAmount(
       entry,
       symbol: currencySymbol,

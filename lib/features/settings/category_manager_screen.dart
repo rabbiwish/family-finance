@@ -670,10 +670,35 @@ class _CategoryItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? canonicalGroup =
+        canonicalizeCategoryGroup(category.categoryGroup);
+    final IconData subIcon = iconForSubCategory(
+      name: category.name,
+      group: canonicalGroup,
+      accountType: category.accountType,
+    );
+    final Color subColor = colorForSubCategory(
+      name: category.name,
+      group: canonicalGroup,
+      accountType: category.accountType,
+    );
+    final Color badgeColor =
+        category.isArchived ? AppColors.textSecondary : subColor;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: <Widget>[
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(subIcon, size: 17, color: badgeColor),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               category.name,

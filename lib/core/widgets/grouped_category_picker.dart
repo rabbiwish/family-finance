@@ -6,202 +6,9 @@ import '../l10n/app_strings.dart';
 import '../models/accounting_models.dart';
 import '../money/paisa_formatter.dart';
 import '../theme/app_theme.dart';
+import 'category_icon_resolver.dart';
 
-/// Exact 13 Bangladeshi expense category group names seeded by Migration 0006.
-const List<String> standardExpenseCategoryGroups = <String>[
-  'আবাসন ও ঘরবাড়ি',
-  'ইউটিলিটি ও মাসিক বিল',
-  'খাবার ও বাজার খরচ',
-  'যাতায়াত ও যানবাহন',
-  'স্বাস্থ্য ও চিকিৎসা',
-  'ব্যক্তিগত পরিচর্যা ও প্রসাধনী',
-  'পোশাক ও ফ্যাশন',
-  'শিক্ষা ও দক্ষতা উন্নয়ন',
-  'পরিবার, সন্তান ও পোষা প্রাণী',
-  'আর্থিক, ব্যাংকিং ও আইনি খরচ',
-  'বিনোদন ও সাবস্ক্রিপশন',
-  'সামাজিকতা, উপহার ও দান',
-  'গ্যাজেট ও বিবিধ খরচ',
-];
-
-/// Exact 7 Bangladeshi income category group names seeded by Migration 0007.
-const List<String> standardIncomeCategoryGroups = <String>[
-  'চাকরি ও বেতনভিত্তিক আয়',
-  'ব্যবসা ও স্ব-কর্মসংস্থান আয়',
-  'ফ্রিল্যান্সিং ও ডিজিটাল আয়',
-  'ভাড়া ও সম্পদভিত্তিক আয়',
-  'বিনিয়োগ ও আর্থিক মুনাফা',
-  'পারিবারিক ও সামাজিক প্রাপ্তি',
-  'রিফান্ড ও বিবিধ আয়',
-];
-
-class _CategoryGroupVisual {
-  const _CategoryGroupVisual(this.icon, this.color);
-
-  final IconData icon;
-  final Color color;
-}
-
-const _CategoryGroupVisual _defaultGroupVisual = _CategoryGroupVisual(
-  Icons.category_rounded,
-  Color(0xFF6366F1),
-);
-
-/// Normalizes [input] for case-insensitive and Bangla nukta / vowel-sign
-/// safe matching across search and grouping.
-String normalizeCategorySearchText(String input) {
-  return input
-      .trim()
-      .toLowerCase()
-      .replaceAll('\u09AF\u09BC', '\u09DF') // য + ় -> য়
-      .replaceAll('\u09A1\u09BC', '\u09DC') // ড + ় -> ড়
-      .replaceAll('\u09A2\u09BC', '\u09DD') // ঢ + ় -> ঢ়
-      .replaceAll('\u09C7\u09BE', '\u09CB') // ে + া -> ো
-      .replaceAll('\u09C7\u09D7', '\u09CC'); // ে + ৗ -> ৌ
-}
-
-final Map<String, _CategoryGroupVisual> _visualByNormalizedGroup =
-    <String, _CategoryGroupVisual>{
-  normalizeCategorySearchText('আবাসন ও ঘরবাড়ি'): const _CategoryGroupVisual(
-    Icons.home_work_rounded,
-    Color(0xFF4F5DF5),
-  ),
-  normalizeCategorySearchText('ইউটিলিটি ও মাসিক বিল'):
-      const _CategoryGroupVisual(
-    Icons.bolt_rounded,
-    Color(0xFFD97706),
-  ),
-  normalizeCategorySearchText('খাবার ও বাজার খরচ'): const _CategoryGroupVisual(
-    Icons.shopping_basket_rounded,
-    Color(0xFF16A34A),
-  ),
-  normalizeCategorySearchText('যাতায়াত ও যানবাহন'): const _CategoryGroupVisual(
-    Icons.directions_bus_rounded,
-    Color(0xFF0284C7),
-  ),
-  normalizeCategorySearchText('স্বাস্থ্য ও চিকিৎসা'):
-      const _CategoryGroupVisual(
-    Icons.medical_services_rounded,
-    Color(0xFFEF4444),
-  ),
-  normalizeCategorySearchText('ব্যক্তিগত পরিচর্যা ও প্রসাধনী'):
-      const _CategoryGroupVisual(
-    Icons.spa_rounded,
-    Color(0xFFEC4899),
-  ),
-  normalizeCategorySearchText('পোশাক ও ফ্যাশন'): const _CategoryGroupVisual(
-    Icons.checkroom_rounded,
-    Color(0xFF9333EA),
-  ),
-  normalizeCategorySearchText('শিক্ষা ও দক্ষতা উন্নয়ন'):
-      const _CategoryGroupVisual(
-    Icons.school_rounded,
-    Color(0xFF7C3AED),
-  ),
-  normalizeCategorySearchText('পরিবার, সন্তান ও পোষা প্রাণী'):
-      const _CategoryGroupVisual(
-    Icons.family_restroom_rounded,
-    Color(0xFF0D9488),
-  ),
-  normalizeCategorySearchText('আর্থিক, ব্যাংকিং ও আইনি খরচ'):
-      const _CategoryGroupVisual(
-    Icons.account_balance_rounded,
-    Color(0xFF475569),
-  ),
-  normalizeCategorySearchText('বিনোদন ও সাবস্ক্রিপশন'):
-      const _CategoryGroupVisual(
-    Icons.movie_filter_rounded,
-    Color(0xFF0891B2),
-  ),
-  normalizeCategorySearchText('সামাজিকতা, উপহার ও দান'):
-      const _CategoryGroupVisual(
-    Icons.volunteer_activism_rounded,
-    Color(0xFFE11D48),
-  ),
-  normalizeCategorySearchText('গ্যাজেট ও বিবিধ খরচ'):
-      const _CategoryGroupVisual(
-    Icons.devices_other_rounded,
-    Color(0xFFEA580C),
-  ),
-  // 7 Standard Income Category Groups (emerald / teal / indigo / amber)
-  normalizeCategorySearchText('চাকরি ও বেতনভিত্তিক আয়'):
-      const _CategoryGroupVisual(
-    Icons.work_rounded,
-    Color(0xFF059669),
-  ),
-  normalizeCategorySearchText('ব্যবসা ও স্ব-কর্মসংস্থান আয়'):
-      const _CategoryGroupVisual(
-    Icons.storefront_rounded,
-    Color(0xFF0F766E),
-  ),
-  normalizeCategorySearchText('ফ্রিল্যান্সিং ও ডিজিটাল আয়'):
-      const _CategoryGroupVisual(
-    Icons.laptop_mac_rounded,
-    Color(0xFF4338CA),
-  ),
-  normalizeCategorySearchText('ভাড়া ও সম্পদভিত্তিক আয়'):
-      const _CategoryGroupVisual(
-    Icons.apartment_rounded,
-    Color(0xFF14B8A6),
-  ),
-  normalizeCategorySearchText('বিনিয়োগ ও আর্থিক মুনাফা'):
-      const _CategoryGroupVisual(
-    Icons.trending_up_rounded,
-    Color(0xFFB45309),
-  ),
-  normalizeCategorySearchText('পারিবারিক ও সামাজিক প্রাপ্তি'):
-      const _CategoryGroupVisual(
-    Icons.card_giftcard_rounded,
-    Color(0xFF10B981),
-  ),
-  normalizeCategorySearchText('রিফান্ড ও বিবিধ আয়'):
-      const _CategoryGroupVisual(
-    Icons.currency_exchange_rounded,
-    Color(0xFFF59E0B),
-  ),
-};
-
-final Map<String, String> _canonicalGroupByNormalized = <String, String>{
-  for (final String group in standardExpenseCategoryGroups)
-    normalizeCategorySearchText(group): group,
-  for (final String group in standardIncomeCategoryGroups)
-    normalizeCategorySearchText(group): group,
-};
-
-/// Returns the distinct icon associated with [group].
-IconData iconForCategoryGroup(String? group) {
-  if (group == null || group.trim().isEmpty) {
-    return _defaultGroupVisual.icon;
-  }
-  return (_visualByNormalizedGroup[normalizeCategorySearchText(group)] ??
-          _defaultGroupVisual)
-      .icon;
-}
-
-/// Returns the harmonious accent/pastel base color associated with [group].
-Color colorForCategoryGroup(String? group) {
-  if (group == null || group.trim().isEmpty) {
-    return _defaultGroupVisual.color;
-  }
-  return (_visualByNormalizedGroup[normalizeCategorySearchText(group)] ??
-          _defaultGroupVisual)
-      .color;
-}
-
-/// Returns the canonical standard group string if [group] matches one of
-/// [standardExpenseCategoryGroups] or [standardIncomeCategoryGroups] after
-/// Bangla nukta normalization.
-String? canonicalizeCategoryGroup(String? group) {
-  if (group == null) {
-    return null;
-  }
-  final String trimmed = group.trim();
-  if (trimmed.isEmpty) {
-    return null;
-  }
-  return _canonicalGroupByNormalized[normalizeCategorySearchText(trimmed)] ??
-      trimmed;
-}
+export 'category_icon_resolver.dart';
 
 /// Grouped bucket of [FamilyAccount] categories for hierarchical pickers and
 /// category managers.
@@ -401,17 +208,30 @@ class GroupedCategorySelectorField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? group = canonicalizeCategoryGroup(selectedCategory?.categoryGroup);
-    final IconData icon = iconForCategoryGroup(group);
-    final Color groupColor = colorForCategoryGroup(group);
+    final FamilyAccount? selected = selectedCategory;
+    final String? group = canonicalizeCategoryGroup(selected?.categoryGroup);
     final AccountType effectiveType =
-        accountType ?? selectedCategory?.accountType ?? AccountType.expense;
+        accountType ?? selected?.accountType ?? AccountType.expense;
+    final IconData icon = selected != null
+        ? iconForSubCategory(
+            name: selected.name,
+            group: group,
+            accountType: selected.accountType,
+          )
+        : iconForCategoryGroup(group);
+    final Color badgeColor = selected != null
+        ? colorForSubCategory(
+            name: selected.name,
+            group: group,
+            accountType: selected.accountType,
+          )
+        : colorForCategoryGroup(group);
 
     final String groupLabel = group ??
         (effectiveType == AccountType.income
             ? (locale == AppLocale.bn ? 'আয়ের ক্যাটাগরি' : 'Income Category')
             : (locale == AppLocale.bn ? 'খরচের ক্যাটাগরি' : 'Expense Category'));
-    final String subCategoryLabel = selectedCategory?.name ??
+    final String subCategoryLabel = selected?.name ??
         placeholder ??
         (locale == AppLocale.bn ? 'ক্যাটাগরি নির্বাচন করুন' : 'Select category');
 
@@ -433,10 +253,10 @@ class GroupedCategorySelectorField extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: groupColor.withValues(alpha: 0.14),
+                  color: badgeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(icon, color: groupColor, size: 17),
+                child: Icon(icon, color: badgeColor, size: 17),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -730,7 +550,16 @@ class _GroupedCategoryPickerSheetState
         final bool isSelected = cat.id == widget.selectedCategoryId;
         final String? group = canonicalizeCategoryGroup(cat.categoryGroup);
         final Color groupColor = colorForCategoryGroup(group);
-        final IconData groupIcon = iconForCategoryGroup(group);
+        final IconData subIcon = iconForSubCategory(
+          name: cat.name,
+          group: group,
+          accountType: cat.accountType,
+        );
+        final Color subColor = colorForSubCategory(
+          name: cat.name,
+          group: group,
+          accountType: cat.accountType,
+        );
         final String groupLabel = group ??
             (widget.locale == AppLocale.bn
                 ? 'অন্যান্য ক্যাটাগরি'
@@ -760,10 +589,10 @@ class _GroupedCategoryPickerSheetState
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: groupColor.withValues(alpha: 0.14),
+                      color: subColor.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(groupIcon, color: groupColor, size: 18),
+                    child: Icon(subIcon, color: subColor, size: 16),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -924,15 +753,25 @@ class _GroupedCategoryPickerSheetState
                         children: section.items.map((FamilyAccount cat) {
                           final bool selected =
                               cat.id == widget.selectedCategoryId;
+                          final IconData subIcon = iconForSubCategory(
+                            name: cat.name,
+                            group: section.rawGroup,
+                            accountType: cat.accountType,
+                          );
                           return ChoiceChip(
+                            avatar: Icon(
+                              subIcon,
+                              size: 16,
+                              color: selected ? Colors.white : groupColor,
+                            ),
                             label: Text(
                               cat.name,
                               softWrap: true,
                             ),
                             selected: selected,
+                            showCheckmark: false,
                             selectedColor: groupColor,
                             backgroundColor: AppColors.cardWhite,
-                            checkmarkColor: Colors.white,
                             side: BorderSide(
                               color: selected
                                   ? groupColor
