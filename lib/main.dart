@@ -11,6 +11,7 @@ import 'features/assets/assets_repository.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/dashboard/dashboard_provider.dart';
 import 'features/onboarding/onboarding_repository.dart';
+import 'features/planning/planning_repository.dart';
 import 'features/reports/reports_repository.dart';
 import 'features/transactions/transactions_repository.dart';
 
@@ -53,6 +54,7 @@ Future<void> main() async {
           transactionsRepositoryProvider.overrideWithValue(demoStore),
           assetsAndSettingsRepositoryProvider.overrideWithValue(demoStore),
           reportsRepositoryProvider.overrideWithValue(demoStore),
+          planningRepositoryProvider.overrideWithValue(demoStore),
         ],
       ],
       child: const FamilyFinanceApp(),

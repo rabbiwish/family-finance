@@ -7,6 +7,8 @@ import '../../features/assets/assets_repository.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../features/dashboard/dashboard_provider.dart';
 import '../../features/onboarding/onboarding_repository.dart';
+import '../../features/planning/planning_models.dart';
+import '../../features/planning/planning_repository.dart';
 import '../../features/reports/reports_repository.dart';
 import '../../features/transactions/transactions_repository.dart';
 import '../models/accounting_models.dart';
@@ -82,7 +84,8 @@ class DemoLedgerStore
         DashboardRepository,
         TransactionsRepository,
         AssetsAndSettingsRepository,
-        ReportsRepository {
+        ReportsRepository,
+        PlanningRepository {
   DemoLedgerStore() {
     _seedRealisticBangladeshiFamily();
   }
@@ -1366,4 +1369,278 @@ class DemoLedgerStore
       sixMonthTrend: trend,
     );
   }
+
+  // ---- PlanningRepository (Demo Data) ----
+
+  final Map<String, int> _demoBudgets = <String, int>{
+    'exp-grocery': 2000000, // ৳20,000
+    'exp-rent': 1700000, // ৳17,000
+    'exp-edu': 800000, // ৳8,000
+    'exp-med': 500000, // ৳5,000 (over budget -> red!)
+    'exp-transport': 500000, // ৳5,000 (near limit -> amber!)
+  };
+
+  @override
+  Future<MonthlyBudgetsOverview> fetchMonthlyBudgets(
+    String familyId,
+    String yearMonth,
+  ) async {
+    final DateTime start = _monthStart(yearMonth);
+    final DateTime end = _monthEnd(yearMonth);
+    final Map<String, int> spent = <String, int>{};
+    for (final _DemoEntry e in _entries) {
+      if (e.status != EntryStatus.posted) continue;
+      if (e.entryDate.isBefore(start) || e.entryDate.isAfter(end)) continue;
+      for (final _DemoLine l in e.lines) {
+        final _DemoAccountRecord acc = _accById(l.accountId);
+        if (acc.accountType == AccountType.expense) {
+          spent[acc.id] = (spent[acc.id] ?? 0) + (l.debitPaisa - l.creditPaisa);
+        }
+      }
+    }
+    final List<MonthlyBudgetCategory> cats = _accounts
+        .where((_DemoAccountRecord a) =>
+            a.accountType == AccountType.expense && !a.isArchived)
+        .map((_DemoAccountRecord a) => MonthlyBudgetCategory(
+              accountId: a.id,
+              name: a.name,
+              budgetPaisa: _demoBudgets[a.id] ?? 0,
+              spentPaisa: spent[a.id] ?? 0,
+            ))
+        .toList()
+      ..sort((MonthlyBudgetCategory a, MonthlyBudgetCategory b) {
+        final int c = b.budgetPaisa.compareTo(a.budgetPaisa);
+        return c != 0 ? c : b.spentPaisa.compareTo(a.spentPaisa);
+      });
+    final int totalBudget =
+        cats.fold<int>(0, (int s, MonthlyBudgetCategory c) => s + c.budgetPaisa);
+    final int totalSpent =
+        cats.fold<int>(0, (int s, MonthlyBudgetCategory c) => s + c.spentPaisa);
+    return MonthlyBudgetsOverview(
+      yearMonth: yearMonth,
+      totalBudgetPaisa: totalBudget,
+      totalSpentPaisa: totalSpent,
+      categories: cats,
+    );
+  }
+
+  @override
+  Future<String?> upsertMonthlyBudget({
+    required String familyId,
+    required String yearMonth,
+    required String accountId,
+    required int budgetPaisa,
+  }) async {
+    if (budgetPaisa <= 0) {
+      _demoBudgets.remove(accountId);
+      return null;
+    }
+    _demoBudgets[accountId] = budgetPaisa;
+    return 'budget-$accountId';
+  }
+
+  @override
+  Future<int> copyPreviousMonthBudgets({
+    required String familyId,
+    required String targetYearMonth,
+  }) async =>
+      _demoBudgets.length;
+
+  @override
+  Future<List<FamilyProject>> fetchProjectsOverview(String familyId) async {
+    return <FamilyProject>[
+      FamilyProject(
+        id: 'proj-coxsbazar',
+        name: 'কক্সবাজার ফ্যামিলি ট্যুর',
+        description: 'ডিসেম্বরের ৩ দিনের পারিবারিক ভ্রমণ পরিকল্পনা',
+        budgetPaisa: 5000000, // ৳50,000
+        spentPaisa: 2850000, // ৳28,500
+        targetDate: DateTime(2026, 12, 25),
+        status: 'ACTIVE',
+        createdAt: DateTime.utc(2026, 12, 1),
+        tasks: const <ProjectTaskItem>[
+          ProjectTaskItem(
+            id: 'task-hotel',
+            name: 'রিসোর্ট ও হোটেল বুকিং',
+            budgetPaisa: 1800000,
+            spentPaisa: 1650000,
+            isCompleted: true,
+            sortOrder: 1,
+          ),
+          ProjectTaskItem(
+            id: 'task-transport',
+            name: 'বিমান / বাস টিকেট',
+            budgetPaisa: 1400000,
+            spentPaisa: 1200000,
+            isCompleted: true,
+            sortOrder: 2,
+          ),
+          ProjectTaskItem(
+            id: 'task-food',
+            name: 'খাবার ও ঘোরাঘুরি',
+            budgetPaisa: 1800000,
+            spentPaisa: 0,
+            isCompleted: false,
+            sortOrder: 3,
+          ),
+        ],
+      ),
+      FamilyProject(
+        id: 'proj-home',
+        name: 'বাসা রঙ ও মেরামত',
+        description: 'ড্রয়িং রুম ও বারান্দা রঙের কাজ',
+        budgetPaisa: 2500000,
+        spentPaisa: 2200000,
+        targetDate: DateTime(2026, 11, 20),
+        status: 'COMPLETED',
+        createdAt: DateTime.utc(2026, 11, 1),
+        tasks: const <ProjectTaskItem>[],
+      ),
+    ];
+  }
+
+  @override
+  Future<String> createProject({
+    required String familyId,
+    required String name,
+    String description = '',
+    int budgetPaisa = 0,
+    DateTime? targetDate,
+  }) async =>
+      _uuid.v4();
+
+  @override
+  Future<void> updateProject({
+    required String projectId,
+    required String name,
+    String description = '',
+    int budgetPaisa = 0,
+    DateTime? targetDate,
+    required String status,
+  }) async {}
+
+  @override
+  Future<String> createProjectTask({
+    required String projectId,
+    required String name,
+    int budgetPaisa = 0,
+  }) async =>
+      _uuid.v4();
+
+  @override
+  Future<void> updateProjectTask({
+    required String taskId,
+    required String name,
+    int budgetPaisa = 0,
+    required bool isCompleted,
+  }) async {}
+
+  @override
+  Future<void> tagEntryProject({
+    required String entryId,
+    String? projectId,
+    String? projectTaskId,
+  }) async {}
+
+  @override
+  Future<List<FamilyShoppingList>> fetchShoppingLists(String familyId) async {
+    return <FamilyShoppingList>[
+      FamilyShoppingList(
+        id: 'shop-friday',
+        title: 'শুক্রবারের কাঁচাবাজার',
+        shoppingDate: DateTime(2026, 12, 5),
+        status: 'OPEN',
+        projectId: null,
+        projectTaskId: null,
+        postedJournalEntryId: null,
+        createdByName: 'তানজিলা',
+        totalEstimatedPaisa: 245000,
+        totalActualPaisa: 186000,
+        boughtCount: 3,
+        totalItems: 4,
+        items: const <ShoppingListItem>[
+          ShoppingListItem(
+            id: 'si-1',
+            itemName: 'ইলিশ',
+            quantityLabel: '১ কেজি',
+            expenseAccountId: 'exp-grocery',
+            expenseAccountName: 'বাজার ও খাবার',
+            estimatedPaisa: 140000,
+            actualPaisa: 135000,
+            isBought: true,
+            sortOrder: 1,
+          ),
+          ShoppingListItem(
+            id: 'si-2',
+            itemName: 'পালং শাক',
+            quantityLabel: '২ আঁটি',
+            expenseAccountId: 'exp-grocery',
+            expenseAccountName: 'বাজার ও খাবার',
+            estimatedPaisa: 6000,
+            actualPaisa: 6000,
+            isBought: true,
+            sortOrder: 2,
+          ),
+          ShoppingListItem(
+            id: 'si-3',
+            itemName: 'নাপা এক্সট্রা ও অ্যান্টাসিড',
+            quantityLabel: '২ পাতা',
+            expenseAccountId: 'exp-med',
+            expenseAccountName: 'চিকিৎসা ও ওষুধ',
+            estimatedPaisa: 45000,
+            actualPaisa: 45000,
+            isBought: true,
+            sortOrder: 3,
+          ),
+          ShoppingListItem(
+            id: 'si-4',
+            itemName: 'সয়াবিন তেল',
+            quantityLabel: '৫ লিটার',
+            expenseAccountId: 'exp-grocery',
+            expenseAccountName: 'বাজার ও খাবার',
+            estimatedPaisa: 85000,
+            actualPaisa: 0,
+            isBought: false,
+            sortOrder: 4,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Future<String> createShoppingList({
+    required String familyId,
+    required String title,
+    required DateTime shoppingDate,
+    String? projectId,
+    String? projectTaskId,
+  }) async =>
+      _uuid.v4();
+
+  @override
+  Future<String> upsertShoppingItem({
+    required String shoppingListId,
+    String? itemId,
+    required String itemName,
+    String quantityLabel = '',
+    required String expenseAccountId,
+    int estimatedPaisa = 0,
+    int actualPaisa = 0,
+    bool isBought = false,
+  }) async =>
+      itemId ?? _uuid.v4();
+
+  @override
+  Future<void> deleteShoppingItem(String itemId) async {}
+
+  @override
+  Future<String> postShoppingListToLedger({
+    required String shoppingListId,
+    required String clientTxId,
+    required String fromAccountId,
+    required DateTime entryDate,
+    String? attributedMemberId,
+  }) async =>
+      _uuid.v4();
 }
