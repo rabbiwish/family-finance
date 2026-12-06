@@ -644,6 +644,8 @@ void main() {
         expect(cache.getLocale(), AppLocale.en);
         expect(find.text('Sign Out'), findsOneWidget);
 
+        await tester.ensureVisible(find.byKey(const Key('settings_logout_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings_logout_button')));
         await tester.pumpAndSettle();
         expect(authRepo.signOutCalls, 1);
