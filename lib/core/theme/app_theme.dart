@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Fintech design color tokens across all screens and charts.
+///
+/// Option B (Dec 2026): the brand colour is teal. `indigoStart`/`indigoEnd`
+/// keep their historic names but now hold the teal brand shades.
 class AppColors {
   const AppColors._();
 
-  static const Color canvasTop = Color(0xFFF6F7FB);
-  static const Color canvasBottom = Color(0xFFEEF1FA);
+  static const Color canvasTop = Color(0xFFF3F6F5);
+  static const Color canvasBottom = Color(0xFFEDF2F0);
   static const Color cardWhite = Color(0xFFFFFFFF);
-  static const Color indigoStart = Color(0xFF4F5DF5);
-  static const Color indigoEnd = Color(0xFF6366F1);
-  static const Color royalBlue = Color(0xFF2563EB);
+  static const Color indigoStart = Color(0xFF0B6E5F);
+  static const Color indigoEnd = Color(0xFF0E8A76);
+  static const Color royalBlue = Color(0xFF0D9488);
   static const Color incomeGreen = Color(0xFF16A34A);
   static const Color incomeSoft = Color(0xFFDCFCE7);
   static const Color expenseRed = Color(0xFFEF4444);
@@ -22,7 +25,7 @@ class AppColors {
   static const Color borderSubtle = Color(0xFFE5E7EB);
 
   static const List<Color> chartPalette = <Color>[
-    Color(0xFF4F5DF5),
+    Color(0xFF0B6E5F),
     Color(0xFFEF4444),
     Color(0xFF16A34A),
     Color(0xFFF59E0B),
@@ -192,7 +195,6 @@ class AppTheme {
           colors: <Color>[
             AppColors.indigoStart,
             AppColors.indigoEnd,
-            AppColors.transferBlue,
           ],
         ),
         boxShadow: <BoxShadow>[

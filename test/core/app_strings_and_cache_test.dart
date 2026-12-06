@@ -31,12 +31,12 @@ void main() {
 
   group('AppTheme & AppColors', () {
     test('exposes exact fintech design tokens and 8-color chart palette', () {
-      expect(AppColors.canvasTop, const Color(0xFFF6F7FB));
-      expect(AppColors.canvasBottom, const Color(0xFFEEF1FA));
+      expect(AppColors.canvasTop, const Color(0xFFF3F6F5));
+      expect(AppColors.canvasBottom, const Color(0xFFEDF2F0));
       expect(AppColors.cardWhite, const Color(0xFFFFFFFF));
-      expect(AppColors.indigoStart, const Color(0xFF4F5DF5));
-      expect(AppColors.indigoEnd, const Color(0xFF6366F1));
-      expect(AppColors.royalBlue, const Color(0xFF2563EB));
+      expect(AppColors.indigoStart, const Color(0xFF0B6E5F));
+      expect(AppColors.indigoEnd, const Color(0xFF0E8A76));
+      expect(AppColors.royalBlue, const Color(0xFF0D9488));
       expect(AppColors.incomeGreen, const Color(0xFF16A34A));
       expect(AppColors.incomeSoft, const Color(0xFFDCFCE7));
       expect(AppColors.expenseRed, const Color(0xFFEF4444));

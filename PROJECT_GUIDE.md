@@ -151,7 +151,7 @@ RPCs below.
 
 ## 6. Investments feature (FDR, savings certificates, DPS)
 
-Added 2026-12-06. Entry point: Assets tab → "Investments" button → routes `/investments` and `/investments/:id`.
+Added 2026-12-06. Entry points: Home feature grid "Investments" tile or Accounts tab "Investments" tile → routes `/investments` and `/investments/:id`.
 
 - **Tables:** `investments` (settings linked 1:1 to a `SAVINGS`/`FIXED_ASSET` asset account: kind
   `FDR|SANCHAYAPATRA|DPS|OTHER`, principal, `rate_percent`, `tds_percent`, `payout_frequency`
@@ -174,7 +174,7 @@ Added 2026-12-06. Entry point: Assets tab → "Investments" button → routes `/
 
 ## 6b. Credit cards
 
-Added 2026-12-06. Entry point: Assets tab → "Credit cards" button → route `/credit-cards`.
+Added 2026-12-06. Entry points: Home feature grid "Credit cards" tile or Accounts tab "Credit cards" tile → route `/credit-cards`.
 
 - **Accounting principle:** the card limit is the bank's money, never an asset. A card is a `LIABILITY`/`CREDIT_CARD` account whose balance is what the family owes; spending on the card is a normal expense paid from it (Dr expense, Cr card). "Bank limit left" = limit − owed is informational only and is not counted in net worth.
 - **Table `credit_cards`** (settings linked 1:1 to the liability account): `bank_name`, `credit_limit_paisa`, `statement_day` (bill generated, e.g. 26), `due_day` (payment deadline; falls in the next month when it is before the statement day). RLS: members read, Head writes via RPC.
@@ -276,3 +276,8 @@ Template for new entries:
 **Prompt (summary):** The UI is not user-friendly and feels chaotic on several pages; analyse in detail what would make it clean and friendly, look at comparable apps on the stores, and make demo images to choose from.
 **What was done:** Code audit of the UI: ~20 different font sizes (10.5–32), 271 inline `TextStyle`s, 93 hard-coded colours outside `app_theme.dart`, 12 different corner radii; features reachable only through scattered buttons (investments/credit cards on Assets, planning/reconciliation as dashboard tiles) — the missing credit-card button showed how easy entries get lost; Home stacks five cards with no "what needs attention" view; mixed English/Bengali labels; very long screens/sheets (quick entry, reconciliation, settings each 1.8–2.4k lines). Proposed one structure for all options: bottom nav Home · Transactions · (+) · Planning · Accounts; an Accounts hub holding cash/bank/MFS, investments, credit cards and loans; a "to do" card on Home (card bill due, DPS installment, cash reconciliation); reports and settings in the top-right. Made a private design canvas with three styles (A calm/clean, B familiar tile grid, C dark premium), each with Home and Accounts screens. Waiting for the owner to pick a style before implementing (design tokens first, then screens).
 **Verification / notes:** no app code changed; mockups use sample numbers and generic account names.
+
+### 2026-12-06 — UI redesign, option B (teal, tile grid)
+**Prompt (summary):** Option B looks good — implement it.
+**What was done:** Brand colour changed from indigo to teal (`AppColors.indigoStart` `#0B6E5F`, `indigoEnd` `#0E8A76`, `royalBlue` `#0D9488`, lighter green-grey canvas; names kept, so every screen picked it up); PDF report, web splash and PWA manifest colours updated too. Bottom navigation is now Home · Transactions · (+) · Planning · Accounts as a full-width bar (`selectedShellTabProvider`: 0 Home, 1 Transactions, 2 Planning = `PlanningHubScreen(embedded: true)`, 3 Accounts = `AssetsScreen`). Reports moved off the nav to a new route `/reports` (`ReportsPage`), opened from the Home header button and the feature grid. Home (`dashboard_screen.dart`): teal header band holding greeting, reports/settings buttons, month switcher and the net-worth/income/expense summary (`NetWorthHeroCard(flat: true)`); an overlapping white 8-tile feature grid (`widgets/home_sections.dart` → `HomeFeatureGrid`: budgets, shopping, projects, cash check, investments, credit cards, loans → Accounts tab, reports; keys `quick_action_*`); a "To do" card (`HomeTodoCard`: card bills overdue or due within 7 days, active DPS with no deposit this month; hidden when empty); then recent transactions and the spending donut. The accounts summary card left Home (lives on Accounts). Accounts tab: the two outlined buttons became a 2×2 tile grid (money, investments → `/investments`, credit cards → `/credit-cards`, loans) with counts and totals. Helper `openAppRoute` pushes a go_router path or falls back to `Navigator` in widget tests.
+**Verification / notes:** analyze clean, 137 tests pass (tests updated for the new tab labels, removed Home account rows, Accounts tile totals, scrolling to the add-account button). Checked a DEMO_MODE web build in a 375 px browser: Home, Accounts, Planning tab and Reports page render without overflow. Still to do in later passes: unify remaining hard-coded font sizes/colours screen by screen, loans screen, APK rebuild.

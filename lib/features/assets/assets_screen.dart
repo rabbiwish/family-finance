@@ -31,10 +31,12 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
     final bool hideBalances = ref.watch(privacyHideBalancesProvider);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
-        ref.watch(familyLedgerMetadataProvider);
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync = ref.watch(
+      familyLedgerMetadataProvider,
+    );
 
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final bool isHead = membership?.member.role == MemberRole.head;
@@ -150,32 +152,37 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           hideBalances: hideBalances,
         ),
         const SizedBox(height: 14),
-        OutlinedButton.icon(
-          key: const Key('open_investments_button'),
-          onPressed: () => context.push('/investments'),
-          icon: const Icon(Icons.trending_up_rounded),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+        _AccountGroupTiles(
+          strings: strings,
+          locale: locale,
+          currencySymbol: currencySymbol,
+          hideBalances: hideBalances,
+          liquidCount: liquidAccounts.length,
+          liquidPaisa: liquidAccounts.fold<int>(
+            0,
+            (int s, FamilyAccount a) => s + a.balancePaisa,
           ),
-          label: Text(strings.isBengali
-              ? 'বিনিয়োগ (FDR, সঞ্চয়পত্র, DPS)'
-              : 'Investments (FDR, certificates, DPS)'),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          key: const Key('open_credit_cards_button'),
-          onPressed: () => context.push('/credit-cards'),
-          icon: const Icon(Icons.credit_card_rounded),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+          investCount: savingsAndFixedAccounts.length,
+          investPaisa: savingsAndFixedAccounts.fold<int>(
+            0,
+            (int s, FamilyAccount a) => s + a.balancePaisa,
           ),
-          label: Text(strings.isBengali ? 'ক্রেডিট কার্ড' : 'Credit cards'),
+          cardCount: liabilityAccounts
+              .where(
+                (FamilyAccount a) => a.subtype == AccountSubtype.creditCard,
+              )
+              .length,
+          cardPaisa: liabilityAccounts
+              .where(
+                (FamilyAccount a) => a.subtype == AccountSubtype.creditCard,
+              )
+              .fold<int>(0, (int s, FamilyAccount a) => s + a.balancePaisa),
+          loanCount: liabilityAccounts
+              .where((FamilyAccount a) => a.subtype == AccountSubtype.loan)
+              .length,
+          loanPaisa: liabilityAccounts
+              .where((FamilyAccount a) => a.subtype == AccountSubtype.loan)
+              .fold<int>(0, (int s, FamilyAccount a) => s + a.balancePaisa),
         ),
         if (isHead) ...<Widget>[
           const SizedBox(height: 14),
@@ -202,8 +209,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                     ? 'আর্কাইভ করা অ্যাকাউন্ট দেখান'
                     : 'Show archived accounts',
               ),
-              onSelected: (bool value) =>
-                  setState(() => _showArchived = value),
+              onSelected: (bool value) => setState(() => _showArchived = value),
             ),
           ),
         ],
@@ -270,9 +276,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               ),
               const SizedBox(height: 14),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(140, 44),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
                 onPressed: () => ref.invalidate(familyLedgerMetadataProvider),
                 child: Text(strings.retry),
               ),
@@ -290,7 +294,10 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           children: <Widget>[
             const CircularProgressIndicator(color: AppColors.indigoStart),
             const SizedBox(height: 12),
-            Text(strings.loading, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              strings.loading,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
         ),
       ),
@@ -374,10 +381,10 @@ class _NetWorthRatioCard extends StatelessWidget {
     final int liabilityWeight = math.max(0, totalLiabilitiesPaisa);
     final int totalWeight = assetWeight + liabilityWeight;
 
-    final double assetRatio =
-        totalWeight > 0 ? assetWeight / totalWeight : 0.0;
-    final double liabilityRatio =
-        totalWeight > 0 ? liabilityWeight / totalWeight : 0.0;
+    final double assetRatio = totalWeight > 0 ? assetWeight / totalWeight : 0.0;
+    final double liabilityRatio = totalWeight > 0
+        ? liabilityWeight / totalWeight
+        : 0.0;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -400,10 +407,8 @@ class _NetWorthRatioCard extends StatelessWidget {
                 locale: locale,
                 hideAmount: hideBalances,
               ),
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontSize: 28,
-                    color: AppColors.textPrimary,
-                  ),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontSize: 28, color: AppColors.textPrimary),
             ),
           ),
           const SizedBox(height: 16),
@@ -635,8 +640,8 @@ class _AccountGroupCard extends StatelessWidget {
                   color: hideBalances
                       ? AppColors.textSecondary
                       : (isLiabilityGroup && groupTotalPaisa > 0
-                          ? AppColors.expenseRed
-                          : AppColors.textPrimary),
+                            ? AppColors.expenseRed
+                            : AppColors.textPrimary),
                 ),
               ),
             ],
@@ -654,27 +659,23 @@ class _AccountGroupCard extends StatelessWidget {
             )
           else
             Column(
-              children: List<Widget>.generate(
-                accounts.length,
-                (int index) {
-                  final FamilyAccount account = accounts[index];
-                  return Column(
-                    children: <Widget>[
-                      _AccountRow(
-                        account: account,
-                        currencySymbol: currencySymbol,
-                        locale: locale,
-                        strings: strings,
-                        hideBalances: hideBalances,
-                        isHead: isHead,
-                        isLiability: isLiabilityGroup,
-                      ),
-                      if (index < accounts.length - 1)
-                        const Divider(height: 1),
-                    ],
-                  );
-                },
-              ),
+              children: List<Widget>.generate(accounts.length, (int index) {
+                final FamilyAccount account = accounts[index];
+                return Column(
+                  children: <Widget>[
+                    _AccountRow(
+                      account: account,
+                      currencySymbol: currencySymbol,
+                      locale: locale,
+                      strings: strings,
+                      hideBalances: hideBalances,
+                      isHead: isHead,
+                      isLiability: isLiabilityGroup,
+                    ),
+                    if (index < accounts.length - 1) const Divider(height: 1),
+                  ],
+                );
+              }),
             ),
         ],
       ),
@@ -703,7 +704,8 @@ class _AccountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isRevaluable = isHead &&
+    final bool isRevaluable =
+        isHead &&
         !account.isArchived &&
         account.accountType == AccountType.asset &&
         (account.subtype == AccountSubtype.savings ||
@@ -744,9 +746,7 @@ class _AccountRow extends StatelessWidget {
                         if (account.isArchived) ...<Widget>[
                           const SizedBox(width: 6),
                           _SubtleBadge(
-                            label: strings.isBengali
-                                ? 'আর্কাইভড'
-                                : 'Archived',
+                            label: strings.isBengali ? 'আর্কাইভড' : 'Archived',
                           ),
                         ],
                       ],
@@ -787,8 +787,8 @@ class _AccountRow extends StatelessWidget {
                   color: hideBalances
                       ? AppColors.textSecondary
                       : (isLiability && account.balancePaisa > 0
-                          ? AppColors.expenseRed
-                          : AppColors.textPrimary),
+                            ? AppColors.expenseRed
+                            : AppColors.textPrimary),
                 ),
               ),
               if (isHead) ...<Widget>[
@@ -874,6 +874,185 @@ class _SubtleBadge extends StatelessWidget {
           color: AppColors.textSecondary,
         ),
       ),
+    );
+  }
+}
+
+/// 2×2 overview tiles (design option B): money, investments, credit cards and
+/// loans, each with its count and total; investments and cards open their
+/// dedicated screens.
+class _AccountGroupTiles extends StatelessWidget {
+  const _AccountGroupTiles({
+    required this.strings,
+    required this.locale,
+    required this.currencySymbol,
+    required this.hideBalances,
+    required this.liquidCount,
+    required this.liquidPaisa,
+    required this.investCount,
+    required this.investPaisa,
+    required this.cardCount,
+    required this.cardPaisa,
+    required this.loanCount,
+    required this.loanPaisa,
+  });
+
+  final AppStrings strings;
+  final AppLocale locale;
+  final String currencySymbol;
+  final bool hideBalances;
+  final int liquidCount;
+  final int liquidPaisa;
+  final int investCount;
+  final int investPaisa;
+  final int cardCount;
+  final int cardPaisa;
+  final int loanCount;
+  final int loanPaisa;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool bn = strings.isBengali;
+    String money(int p) => PaisaFormatter.format(
+      p,
+      symbol: currencySymbol,
+      locale: locale,
+      hideAmount: hideBalances,
+    );
+    String count(int n) => PaisaFormatter.toLocalizedDigits('$n', locale);
+    Widget tile({
+      Key? key,
+      required IconData icon,
+      required Color bg,
+      required Color fg,
+      required String label,
+      required String amount,
+      Color amountColor = AppColors.textPrimary,
+      VoidCallback? onTap,
+    }) {
+      return Material(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, color: fg, size: 20),
+                    ),
+                    const Spacer(),
+                    if (onTap != null)
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    amount,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: amountColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final List<Widget> tiles = <Widget>[
+      tile(
+        icon: Icons.account_balance_wallet_rounded,
+        bg: const Color(0xFFE3F2EF),
+        fg: AppColors.indigoStart,
+        label: bn ? 'টাকা · ${count(liquidCount)}টি' : 'Money · $liquidCount',
+        amount: money(liquidPaisa),
+      ),
+      tile(
+        key: const Key('open_investments_button'),
+        icon: Icons.trending_up_rounded,
+        bg: const Color(0xFFEDEBFB),
+        fg: const Color(0xFF5B4BC4),
+        label: bn
+            ? 'বিনিয়োগ · ${count(investCount)}টি'
+            : 'Investments · $investCount',
+        amount: money(investPaisa),
+        onTap: () => context.push('/investments'),
+      ),
+      tile(
+        key: const Key('open_credit_cards_button'),
+        icon: Icons.credit_card_rounded,
+        bg: const Color(0xFFFDF0E3),
+        fg: const Color(0xFFB45309),
+        label: bn
+            ? 'ক্রেডিট কার্ড · ${count(cardCount)}টি'
+            : 'Credit cards · $cardCount',
+        amount: money(cardPaisa),
+        amountColor: cardPaisa > 0
+            ? AppColors.expenseRed
+            : AppColors.textPrimary,
+        onTap: () => context.push('/credit-cards'),
+      ),
+      tile(
+        icon: Icons.request_quote_rounded,
+        bg: const Color(0xFFFBEAEA),
+        fg: const Color(0xFFB42318),
+        label: bn ? 'লোন · ${count(loanCount)}টি' : 'Loans · $loanCount',
+        amount: money(loanPaisa),
+        amountColor: loanPaisa > 0
+            ? AppColors.expenseRed
+            : AppColors.textPrimary,
+      ),
+    ];
+
+    return Column(
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(child: tiles[0]),
+            const SizedBox(width: 12),
+            Expanded(child: tiles[1]),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(child: tiles[2]),
+            const SizedBox(width: 12),
+            Expanded(child: tiles[3]),
+          ],
+        ),
+      ],
     );
   }
 }

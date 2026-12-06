@@ -6,14 +6,15 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../assets/assets_screen.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../reports/reports_screen.dart';
+import '../planning/planning_hub_screen.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_screen.dart';
 
 /// Callback type wired in Task 8 to launch `showQuickEntrySheet`.
 typedef QuickEntryLauncher = void Function(BuildContext context);
 
-/// Manages the active tab index (`0`=Home, `1`=Transactions, `2`=Assets, `3`=Reports).
+/// Manages the active tab index (`0`=Home, `1`=Transactions, `2`=Planning,
+/// `3`=Accounts). Reports open from the Home header.
 class SelectedShellTabNotifier extends Notifier<int> {
   @override
   int build() => 0;
@@ -28,29 +29,29 @@ class SelectedShellTabNotifier extends Notifier<int> {
 /// Active bottom navigation tab index.
 final NotifierProvider<SelectedShellTabNotifier, int> selectedShellTabProvider =
     NotifierProvider<SelectedShellTabNotifier, int>(
-  SelectedShellTabNotifier.new,
-);
+      SelectedShellTabNotifier.new,
+    );
 
 /// Optional launcher invoked by the center `+` quick entry FAB; defaults to
 /// launching [showQuickEntrySheet].
 final Provider<QuickEntryLauncher?> quickEntryLauncherProvider =
     Provider<QuickEntryLauncher?>(
-  (Ref ref) => (BuildContext context) {
-    showQuickEntrySheet(context);
-  },
-);
+      (Ref ref) => (BuildContext context) {
+        showQuickEntrySheet(context);
+      },
+    );
 
-/// Pluggable builders for the 4 shell tabs (`Home`, `Transactions`, `Assets`,
-/// `Reports`) with zero placeholder tabs remaining.
+/// Pluggable builders for the 4 shell tabs (`Home`, `Transactions`,
+/// `Planning`, `Accounts`).
 final Provider<List<WidgetBuilder>> shellTabBuildersProvider =
     Provider<List<WidgetBuilder>>(
-  (Ref ref) => <WidgetBuilder>[
-    (BuildContext _) => const DashboardScreen(),
-    (BuildContext _) => const TransactionsScreen(),
-    (BuildContext _) => const AssetsScreen(),
-    (BuildContext _) => const ReportsScreen(),
-  ],
-);
+      (Ref ref) => <WidgetBuilder>[
+        (BuildContext _) => const DashboardScreen(),
+        (BuildContext _) => const TransactionsScreen(),
+        (BuildContext _) => const PlanningHubScreen(embedded: true),
+        (BuildContext _) => const AssetsScreen(),
+      ],
+    );
 
 /// Main authenticated application shell featuring the soft lavender-white canvas,
 /// floating 4-tab pill bottom bar, and raised glowing indigo `+` center FAB.
@@ -89,8 +90,9 @@ class MainShellScaffold extends ConsumerWidget {
     final AppStrings strings = AppStrings.of(locale);
     final int selectedTab = ref.watch(selectedShellTabProvider);
     final List<WidgetBuilder> builders = ref.watch(shellTabBuildersProvider);
-    final int activeIndex =
-        builders.isEmpty ? 0 : selectedTab.clamp(0, builders.length - 1);
+    final int activeIndex = builders.isEmpty
+        ? 0
+        : selectedTab.clamp(0, builders.length - 1);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -104,103 +106,112 @@ class MainShellScaffold extends ConsumerWidget {
                   : builders[activeIndex](context),
             ),
             Positioned(
-              left: 16,
-              right: 16,
-              bottom: 12,
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  height: 84,
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: <Widget>[
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 66,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.cardWhite,
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(
-                              color: AppColors.borderSubtle,
-                              width: 0.75,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    height: 84,
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: <Widget>[
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 66,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.cardWhite,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                              boxShadow: <BoxShadow>[
+                                BoxShadow(
+                                  color: AppColors.navyHeader.withValues(
+                                    alpha: 0.08,
+                                  ),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, -2),
+                                ),
+                              ],
                             ),
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: AppColors.navyHeader
-                                    .withValues(alpha: 0.08),
-                                blurRadius: 24,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: _FloatingNavTab(
-                                  label: strings.navHome,
-                                  icon: Icons.home_outlined,
-                                  activeIcon: Icons.home_rounded,
-                                  selected: activeIndex == 0,
-                                  onTap: () => ref
-                                      .read(selectedShellTabProvider.notifier)
-                                      .setTab(0),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: _FloatingNavTab(
+                                    label: strings.navHome,
+                                    icon: Icons.home_outlined,
+                                    activeIcon: Icons.home_rounded,
+                                    selected: activeIndex == 0,
+                                    onTap: () => ref
+                                        .read(selectedShellTabProvider.notifier)
+                                        .setTab(0),
+                                  ),
                                 ),
-                              ),
-                              Expanded(
-                                child: _FloatingNavTab(
-                                  label: strings.navTransactions,
-                                  icon: Icons.receipt_long_outlined,
-                                  activeIcon: Icons.receipt_long_rounded,
-                                  selected: activeIndex == 1,
-                                  onTap: () => ref
-                                      .read(selectedShellTabProvider.notifier)
-                                      .setTab(1),
+                                Expanded(
+                                  child: _FloatingNavTab(
+                                    label: strings.navTransactions,
+                                    icon: Icons.receipt_long_outlined,
+                                    activeIcon: Icons.receipt_long_rounded,
+                                    selected: activeIndex == 1,
+                                    onTap: () => ref
+                                        .read(selectedShellTabProvider.notifier)
+                                        .setTab(1),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 72),
-                              Expanded(
-                                child: _FloatingNavTab(
-                                  label: strings.navAssets,
-                                  icon: Icons.account_balance_wallet_outlined,
-                                  activeIcon:
-                                      Icons.account_balance_wallet_rounded,
-                                  selected: activeIndex == 2,
-                                  onTap: () => ref
-                                      .read(selectedShellTabProvider.notifier)
-                                      .setTab(2),
+                                const SizedBox(width: 72),
+                                Expanded(
+                                  child: _FloatingNavTab(
+                                    label: strings.isBengali
+                                        ? 'পরিকল্পনা'
+                                        : 'Planning',
+                                    icon: Icons.event_note_outlined,
+                                    activeIcon: Icons.event_note_rounded,
+                                    selected: activeIndex == 2,
+                                    onTap: () => ref
+                                        .read(selectedShellTabProvider.notifier)
+                                        .setTab(2),
+                                  ),
                                 ),
-                              ),
-                              Expanded(
-                                child: _FloatingNavTab(
-                                  label: strings.navReports,
-                                  icon: Icons.bar_chart_outlined,
-                                  activeIcon: Icons.bar_chart_rounded,
-                                  selected: activeIndex == 3,
-                                  onTap: () => ref
-                                      .read(selectedShellTabProvider.notifier)
-                                      .setTab(3),
+                                Expanded(
+                                  child: _FloatingNavTab(
+                                    label: strings.isBengali
+                                        ? 'হিসাব'
+                                        : 'Accounts',
+                                    icon: Icons.account_balance_wallet_outlined,
+                                    activeIcon:
+                                        Icons.account_balance_wallet_rounded,
+                                    selected: activeIndex == 3,
+                                    onTap: () => ref
+                                        .read(selectedShellTabProvider.notifier)
+                                        .setTab(3),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        child: _CenterQuickEntryFab(
-                          key: const Key('center_quick_entry_fab'),
-                          tooltip: strings.quickAddLabel,
-                          onTap: () =>
-                              _handleQuickEntryTap(context, ref, strings),
+                        Positioned(
+                          top: 0,
+                          child: _CenterQuickEntryFab(
+                            key: const Key('center_quick_entry_fab'),
+                            tooltip: strings.quickAddLabel,
+                            onTap: () =>
+                                _handleQuickEntryTap(context, ref, strings),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  Container(
+                    height: MediaQuery.of(context).padding.bottom,
+                    color: AppColors.cardWhite,
+                  ),
+                ],
               ),
             ),
           ],
@@ -227,8 +238,9 @@ class _FloatingNavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color =
-        selected ? AppColors.indigoStart : AppColors.textSecondary;
+    final Color color = selected
+        ? AppColors.indigoStart
+        : AppColors.textSecondary;
 
     return InkWell(
       borderRadius: BorderRadius.circular(20),
@@ -247,11 +259,7 @@ class _FloatingNavTab extends StatelessWidget {
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Icon(
-                selected ? activeIcon : icon,
-                size: 22,
-                color: color,
-              ),
+              child: Icon(selected ? activeIcon : icon, size: 22, color: color),
             ),
             const SizedBox(height: 2),
             FittedBox(
@@ -312,11 +320,7 @@ class _CenterQuickEntryFab extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.add_rounded,
-              color: Colors.white,
-              size: 30,
-            ),
+            child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
           ),
         ),
       ),

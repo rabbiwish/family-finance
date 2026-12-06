@@ -14,6 +14,7 @@ import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
 import 'features/planning/planning_hub_screen.dart';
+import 'features/reports/reports_screen.dart';
 import 'features/planning/project_detail_screen.dart';
 import 'features/planning/shopping_list_detail_screen.dart';
 import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
@@ -43,8 +44,9 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
     initialLocation: '/login',
     refreshListenable: refreshNotifier,
     redirect: (BuildContext context, GoRouterState state) {
-      final AsyncValue<AuthUserSnapshot?> authState =
-          ref.read(authStateProvider);
+      final AsyncValue<AuthUserSnapshot?> authState = ref.read(
+        authStateProvider,
+      );
       if (authState.isLoading && !authState.hasValue) {
         return null;
       }
@@ -56,8 +58,9 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         return location == '/login' ? null : '/login';
       }
 
-      final AsyncValue<ActiveFamilyContext?> membershipState =
-          ref.read(currentMembershipProvider);
+      final AsyncValue<ActiveFamilyContext?> membershipState = ref.read(
+        currentMembershipProvider,
+      );
       if (membershipState.isLoading && !membershipState.hasValue) {
         return null;
       }
@@ -79,10 +82,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       return null;
     },
     routes: <RouteBase>[
-      GoRoute(
-        path: '/',
-        redirect: (_, _) => '/login',
-      ),
+      GoRoute(path: '/', redirect: (_, _) => '/login'),
       GoRoute(
         path: '/login',
         builder: (BuildContext context, GoRouterState state) =>
@@ -118,6 +118,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         ],
       ),
       GoRoute(
+        path: '/reports',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ReportsPage(),
+      ),
+      GoRoute(
         path: '/credit-cards',
         builder: (BuildContext context, GoRouterState state) =>
             const CreditCardsScreen(),
@@ -131,8 +136,8 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: ':id',
             builder: (BuildContext context, GoRouterState state) =>
                 InvestmentDetailScreen(
-              investmentId: state.pathParameters['id'] ?? '',
-            ),
+                  investmentId: state.pathParameters['id'] ?? '',
+                ),
           ),
         ],
       ),

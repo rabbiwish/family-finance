@@ -24,6 +24,24 @@ import 'reports_repository.dart';
 /// Monthly Cumulative Reports tab displaying KPI summary, 6-month trend chart,
 /// category progress bars, zero-spend chips, member summary, month-end balance
 /// sheet verification badge, and Bengali/English PDF export & share actions.
+/// Full-screen route (`/reports`) around [ReportsScreen], opened from the Home
+/// header and feature grid now that Reports is no longer a bottom tab.
+class ReportsPage extends StatelessWidget {
+  const ReportsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: false,
+      appBar: AppBar(toolbarHeight: 44),
+      body: Container(
+        decoration: AppTheme.canvasBackgroundDecoration,
+        child: const ReportsScreen(),
+      ),
+    );
+  }
+}
+
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -50,8 +68,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     final String filename = 'family_finance_${report.yearMonth}.pdf';
     try {
-      final Uint8List pdfBytes =
-          await MonthlyReportPdfBuilder.generatePdfBytes(
+      final Uint8List pdfBytes = await MonthlyReportPdfBuilder.generatePdfBytes(
         report,
         familyName: familyName,
         currencySymbol: currencySymbol,
@@ -120,11 +137,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[
-          XFile.fromData(
-            bytes,
-            mimeType: 'application/pdf',
-            name: filename,
-          ),
+          XFile.fromData(bytes, mimeType: 'application/pdf', name: filename),
         ],
         subject: subject,
       ),
@@ -137,22 +150,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final AppStrings strings = AppStrings.of(locale);
     final String selectedYearMonth = ref.watch(selectedYearMonthProvider);
     final bool hideBalances = ref.watch(privacyHideBalancesProvider);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<MonthlyReportFetchResult> reportAsync =
-        ref.watch(monthlyReportProvider(selectedYearMonth));
-    final AsyncValue<MonthlyBudgetsOverview> budgetsAsync =
-        ref.watch(monthlyBudgetsProvider(selectedYearMonth));
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<MonthlyReportFetchResult> reportAsync = ref.watch(
+      monthlyReportProvider(selectedYearMonth),
+    );
+    final AsyncValue<MonthlyBudgetsOverview> budgetsAsync = ref.watch(
+      monthlyBudgetsProvider(selectedYearMonth),
+    );
 
     final String familyName = membership?.family.name ?? strings.appTitle;
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final MonthlyReportData? loadedReport = reportAsync.value?.report;
     final MonthlyBudgetsOverview? loadedBudgets = budgetsAsync.value;
     void openPlanning() => navigateToPlanningRoute(
-          context,
-          path: '/planning?tab=0',
-          fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
-        );
+      context,
+      path: '/planning?tab=0',
+      fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
+    );
 
     return SafeArea(
       bottom: false,
@@ -175,8 +191,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 isExportingPdf: _isExportingPdf,
                 hideBalances: hideBalances,
                 strings: strings,
-                onPreviousMonth: () =>
-                    ref.read(selectedYearMonthProvider.notifier).previousMonth(),
+                onPreviousMonth: () => ref
+                    .read(selectedYearMonthProvider.notifier)
+                    .previousMonth(),
                 onNextMonth: () =>
                     ref.read(selectedYearMonthProvider.notifier).nextMonth(),
                 onTogglePrivacy: () =>
@@ -185,14 +202,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 onExportPdf: loadedReport == null
                     ? null
                     : () => _exportPdf(
-                          report: loadedReport,
-                          budgets: loadedBudgets,
-                          familyName: familyName,
-                          currencySymbol: currencySymbol,
-                          locale: locale,
-                          strings: strings,
-                          shareOnly: false,
-                        ),
+                        report: loadedReport,
+                        budgets: loadedBudgets,
+                        familyName: familyName,
+                        currencySymbol: currencySymbol,
+                        locale: locale,
+                        strings: strings,
+                        shareOnly: false,
+                      ),
               ),
               const SizedBox(height: 16),
               ..._buildBody(
@@ -318,14 +335,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 onPressed: _isExportingPdf
                     ? null
                     : () => _exportPdf(
-                          report: report,
-                          budgets: budgets,
-                          familyName: familyName,
-                          currencySymbol: currencySymbol,
-                          locale: locale,
-                          strings: strings,
-                          shareOnly: false,
-                        ),
+                        report: report,
+                        budgets: budgets,
+                        familyName: familyName,
+                        currencySymbol: currencySymbol,
+                        locale: locale,
+                        strings: strings,
+                        shareOnly: false,
+                      ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 50),
                   side: const BorderSide(color: AppColors.indigoStart),
@@ -351,14 +368,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 onPressed: _isExportingPdf
                     ? null
                     : () => _exportPdf(
-                          report: report,
-                          budgets: budgets,
-                          familyName: familyName,
-                          currencySymbol: currencySymbol,
-                          locale: locale,
-                          strings: strings,
-                          shareOnly: true,
-                        ),
+                        report: report,
+                        budgets: budgets,
+                        familyName: familyName,
+                        currencySymbol: currencySymbol,
+                        locale: locale,
+                        strings: strings,
+                        shareOnly: true,
+                      ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 50),
                   shape: RoundedRectangleBorder(
@@ -398,9 +415,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
               const SizedBox(height: 14),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(140, 44),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
                 onPressed: () =>
                     ref.invalidate(monthlyReportProvider(selectedYearMonth)),
                 child: Text(strings.retry),
@@ -419,7 +434,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           children: <Widget>[
             const CircularProgressIndicator(color: AppColors.indigoStart),
             const SizedBox(height: 12),
-            Text(strings.loading, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              strings.loading,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
         ),
       ),
@@ -565,7 +583,9 @@ class _ReportsHeader extends StatelessWidget {
                     IconButton(
                       key: const Key('reports_prev_month_button'),
                       onPressed: onPreviousMonth,
-                      tooltip: strings.isBengali ? 'আগের মাস' : 'Previous month',
+                      tooltip: strings.isBengali
+                          ? 'আগের মাস'
+                          : 'Previous month',
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
@@ -792,8 +812,8 @@ class _CumulativeKpiCard extends StatelessWidget {
                     color: hideAmount
                         ? Colors.white70
                         : (delta >= 0
-                            ? const Color(0xFF86EFAC)
-                            : const Color(0xFFFCA5A5)),
+                              ? const Color(0xFF86EFAC)
+                              : const Color(0xFFFCA5A5)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -818,9 +838,7 @@ class _CumulativeKpiCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.20),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
             ),
             child: Row(
               children: <Widget>[
@@ -958,9 +976,7 @@ class _BudgetVsActualCard extends StatelessWidget {
     final Color statusColor = planningProgressColor(usedPercent);
     final int remaining = budgets.remainingPaisa;
     final List<MonthlyBudgetCategory> visibleCategories = budgets.categories
-        .where(
-          (MonthlyBudgetCategory c) => c.hasBudget || c.spentPaisa > 0,
-        )
+        .where((MonthlyBudgetCategory c) => c.hasBudget || c.spentPaisa > 0)
         .toList();
 
     return Container(
@@ -982,10 +998,7 @@ class _BudgetVsActualCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: hideAmount
                       ? AppColors.canvasBottom
@@ -1031,8 +1044,8 @@ class _BudgetVsActualCard extends StatelessWidget {
                   valueColor: hideAmount
                       ? AppColors.textSecondary
                       : (budgets.isOverBudget
-                          ? AppColors.expenseRed
-                          : AppColors.textPrimary),
+                            ? AppColors.expenseRed
+                            : AppColors.textPrimary),
                 ),
               ),
               Expanded(
@@ -1049,8 +1062,8 @@ class _BudgetVsActualCard extends StatelessWidget {
                   valueColor: hideAmount
                       ? AppColors.textSecondary
                       : (remaining >= 0
-                          ? AppColors.incomeGreen
-                          : AppColors.expenseRed),
+                            ? AppColors.incomeGreen
+                            : AppColors.expenseRed),
                   crossAxisAlignment: CrossAxisAlignment.end,
                 ),
               ),
@@ -1300,8 +1313,8 @@ class _CategoryProgressCard extends StatelessWidget {
                   color: hideAmount
                       ? AppColors.textSecondary
                       : (usePalette
-                          ? AppColors.textPrimary
-                          : AppColors.incomeGreen),
+                            ? AppColors.textPrimary
+                            : AppColors.incomeGreen),
                 ),
               ),
             ],
@@ -1314,13 +1327,16 @@ class _CategoryProgressCard extends StatelessWidget {
               children: List<Widget>.generate(sorted.length, (int index) {
                 final CategoryAmount item = sorted[index];
                 final Color color = usePalette
-                    ? AppColors
-                        .chartPalette[index % AppColors.chartPalette.length]
+                    ? AppColors.chartPalette[index %
+                          AppColors.chartPalette.length]
                     : AppColors.incomeGreen;
-                final double pct =
-                    PaisaFormatter.safeSharePercent(item.amountPaisa, totalPaisa);
-                final double ratio =
-                    pct.isFinite && !pct.isNaN ? (pct / 100.0).clamp(0.0, 1.0) : 0.0;
+                final double pct = PaisaFormatter.safeSharePercent(
+                  item.amountPaisa,
+                  totalPaisa,
+                );
+                final double ratio = pct.isFinite && !pct.isNaN
+                    ? (pct / 100.0).clamp(0.0, 1.0)
+                    : 0.0;
 
                 return Padding(
                   padding: EdgeInsets.only(
@@ -1555,7 +1571,8 @@ class _MemberSummaryCard extends StatelessWidget {
             Column(
               children: List<Widget>.generate(members.length, (int index) {
                 final MemberActivitySummary member = members[index];
-                final bool hasTransfers = member.internalTransferSentPaisa > 0 ||
+                final bool hasTransfers =
+                    member.internalTransferSentPaisa > 0 ||
                     member.internalTransferReceivedPaisa > 0;
 
                 return Column(
@@ -1982,8 +1999,8 @@ class _BalanceGroup extends StatelessWidget {
                       color: hideAmount
                           ? AppColors.textSecondary
                           : (isLiability && acc.balancePaisa > 0
-                              ? AppColors.expenseRed
-                              : AppColors.textPrimary),
+                                ? AppColors.expenseRed
+                                : AppColors.textPrimary),
                     ),
                   ),
                 ],

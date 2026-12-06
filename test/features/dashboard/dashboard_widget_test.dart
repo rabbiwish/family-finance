@@ -441,15 +441,15 @@ void main() {
 
         expect(find.text('হোম'), findsOneWidget);
         expect(find.text('লেনদেন'), findsOneWidget);
-        expect(find.text('সম্পদ'), findsOneWidget);
-        expect(find.text('রিপোর্ট'), findsOneWidget);
+        expect(find.text('পরিকল্পনা'), findsOneWidget);
+        expect(find.text('হিসাব'), findsOneWidget);
         expect(find.byKey(const Key('center_quick_entry_fab')), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('center_quick_entry_fab')));
         await tester.pumpAndSettle();
         expect(launcherCalled, isTrue);
 
-        await tester.tap(find.text('সম্পদ'));
+        await tester.tap(find.text('হিসাব'));
         await tester.pumpAndSettle();
         expect(find.byType(DashboardScreen), findsNothing);
 
@@ -561,9 +561,6 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('রহমান পরিবার'), findsOneWidget);
-        expect(find.text('ব্যাংক অ্যাকাউন্ট'), findsWidgets);
-        expect(find.text('DPS ও সঞ্চয়'), findsOneWidget);
-        expect(find.text('৳১,৮০,০০০'), findsOneWidget);
         expect(find.text('-৳১,৫০০'), findsOneWidget);
         expect(find.text('+৳৬০,০০০'), findsOneWidget);
         expect(find.text('⇄ ৳১০,০০০'), findsOneWidget);
@@ -615,7 +612,6 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('৳১২,৪৫,০০০'), findsOneWidget);
-        expect(find.text('DPS ও সঞ্চয়'), findsOneWidget);
         expect(find.text('-৳১,৫০০'), findsOneWidget);
 
         // Privacy toggle persists into LocalCacheService and masks dashboard figures.

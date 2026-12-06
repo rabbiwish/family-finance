@@ -1,0 +1,434 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/models/accounting_models.dart';
+import '../../../core/money/paisa_formatter.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../credit_cards/credit_card_models.dart';
+import '../../credit_cards/credit_card_repository.dart';
+import '../../credit_cards/credit_cards_screen.dart';
+import '../../investments/investment_detail_screen.dart';
+import '../../investments/investment_models.dart';
+import '../../investments/investment_repository.dart';
+import '../../investments/investments_screen.dart';
+import '../../planning/planning_hub_screen.dart';
+import '../../reconciliation/daily_cash_reconciliation_screen.dart';
+import '../../reports/reports_screen.dart';
+import '../../shell/main_shell_scaffold.dart';
+
+/// Pushes [path] with go_router when available, otherwise [fallback] with a
+/// plain [Navigator] (widget tests mount screens without a router).
+void openAppRoute(BuildContext context, String path, WidgetBuilder fallback) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push(path);
+  } else {
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: fallback));
+  }
+}
+
+/// Home feature grid (design option B): every feature one tap away.
+class HomeFeatureGrid extends ConsumerWidget {
+  const HomeFeatureGrid({super.key, required this.strings});
+
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool bn = strings.isBengali;
+    final List<_Feature> features = <_Feature>[
+      _Feature(
+        key: 'quick_action_budgets',
+        icon: Icons.pie_chart_rounded,
+        bg: const Color(0xFFE3F2EF),
+        fg: AppColors.indigoStart,
+        label: bn ? 'মাসিক বাজেট' : 'Budgets',
+        onTap: () => openAppRoute(
+          context,
+          '/planning?tab=0',
+          (_) => const PlanningHubScreen(initialTab: 0),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_shopping',
+        icon: Icons.shopping_basket_rounded,
+        bg: const Color(0xFFFDF0E3),
+        fg: const Color(0xFFB45309),
+        label: bn ? 'বাজারের লিস্ট' : 'Shopping',
+        onTap: () => openAppRoute(
+          context,
+          '/planning?tab=2',
+          (_) => const PlanningHubScreen(initialTab: 2),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_projects',
+        icon: Icons.flag_rounded,
+        bg: const Color(0xFFEDEBFB),
+        fg: const Color(0xFF5B4BC4),
+        label: bn ? 'প্রোজেক্ট' : 'Projects',
+        onTap: () => openAppRoute(
+          context,
+          '/planning?tab=1',
+          (_) => const PlanningHubScreen(initialTab: 1),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_reconcile',
+        icon: Icons.fact_check_rounded,
+        bg: const Color(0xFFE3F2EF),
+        fg: AppColors.indigoStart,
+        label: strings.reconcileQuickAction,
+        onTap: () => openAppRoute(
+          context,
+          '/reconcile-cash',
+          (_) => const DailyCashReconciliationScreen(),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_investments',
+        icon: Icons.trending_up_rounded,
+        bg: const Color(0xFFEDEBFB),
+        fg: const Color(0xFF5B4BC4),
+        label: bn ? 'বিনিয়োগ' : 'Invest',
+        onTap: () => openAppRoute(
+          context,
+          '/investments',
+          (_) => const InvestmentsScreen(),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_credit_cards',
+        icon: Icons.credit_card_rounded,
+        bg: const Color(0xFFFDF0E3),
+        fg: const Color(0xFFB45309),
+        label: bn ? 'ক্রেডিট কার্ড' : 'Credit cards',
+        onTap: () => openAppRoute(
+          context,
+          '/credit-cards',
+          (_) => const CreditCardsScreen(),
+        ),
+      ),
+      _Feature(
+        key: 'quick_action_loans',
+        icon: Icons.request_quote_rounded,
+        bg: const Color(0xFFFBEAEA),
+        fg: const Color(0xFFB42318),
+        label: bn ? 'লোন' : 'Loans',
+        onTap: () => ref.read(selectedShellTabProvider.notifier).setTab(3),
+      ),
+      _Feature(
+        key: 'quick_action_reports',
+        icon: Icons.bar_chart_rounded,
+        bg: const Color(0xFFEDEBFB),
+        fg: const Color(0xFF5B4BC4),
+        label: bn ? 'রিপোর্ট' : 'Reports',
+        onTap: () =>
+            openAppRoute(context, '/reports', (_) => const ReportsPage()),
+      ),
+    ];
+
+    Widget row(List<_Feature> items) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final _Feature f in items) Expanded(child: _FeatureTile(f)),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 10),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.indigoStart.withValues(alpha: 0.10),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: <Widget>[
+          row(features.sublist(0, 4)),
+          const SizedBox(height: 8),
+          row(features.sublist(4, 8)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Feature {
+  const _Feature({
+    required this.key,
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String key;
+  final IconData icon;
+  final Color bg;
+  final Color fg;
+  final String label;
+  final VoidCallback onTap;
+}
+
+class _FeatureTile extends StatelessWidget {
+  const _FeatureTile(this.feature);
+
+  final _Feature feature;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: Key(feature.key),
+      borderRadius: BorderRadius.circular(14),
+      onTap: feature.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: feature.bg,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(feature.icon, color: feature.fg, size: 22),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              feature.label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "What needs doing" card: card bills due within a week (or overdue) and
+/// DPS accounts with no deposit yet this month. Hidden when nothing is due or
+/// while the data is unavailable.
+class HomeTodoCard extends ConsumerWidget {
+  const HomeTodoCard({
+    super.key,
+    required this.accounts,
+    required this.strings,
+    required this.locale,
+    required this.currencySymbol,
+    required this.hideAmount,
+  });
+
+  final List<FamilyAccount> accounts;
+  final AppStrings strings;
+  final AppLocale locale;
+  final String currencySymbol;
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool bn = strings.isBengali;
+    final CreditCardsData? cards = ref.watch(creditCardsProvider).value;
+    final InvestmentsData? investments = ref.watch(investmentsProvider).value;
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
+      for (final FamilyAccount a in accounts) a.id: a,
+    };
+    String money(int paisa) => PaisaFormatter.format(
+      paisa,
+      symbol: currencySymbol,
+      locale: locale,
+      hideAmount: hideAmount,
+    );
+    String digits(int n) =>
+        PaisaFormatter.toLocalizedDigits(n.toString(), locale);
+
+    final List<_TodoItem> items = <_TodoItem>[];
+    for (final CreditCard card in cards?.cards ?? const <CreditCard>[]) {
+      final CardStatus status = computeCardStatus(
+        card,
+        byId[card.accountId]?.balancePaisa ?? 0,
+        cards!.linesByAccount[card.accountId] ?? const <CardLine>[],
+        today,
+      );
+      if (status.billOutstandingPaisa <= 0 ||
+          (!status.isOverdue && status.daysToDue > 7)) {
+        continue;
+      }
+      final String name =
+          byId[card.accountId]?.name ??
+          (card.bankName.isEmpty
+              ? (bn ? 'ক্রেডিট কার্ড' : 'Credit card')
+              : card.bankName);
+      final String when = status.isOverdue
+          ? (bn ? 'তারিখ পেরিয়ে গেছে' : 'overdue')
+          : (status.daysToDue == 0
+                ? (bn ? 'আজই শেষ দিন' : 'due today')
+                : (bn
+                      ? '${digits(status.daysToDue)} দিন বাকি'
+                      : '${status.daysToDue} days left'));
+      items.add(
+        _TodoItem(
+          icon: Icons.credit_card_rounded,
+          urgent: status.isOverdue,
+          title: bn ? '$name — বিল $when' : '$name — bill $when',
+          subtitle: bn
+              ? 'বকেয়া ${money(status.billOutstandingPaisa)}'
+              : 'Due ${money(status.billOutstandingPaisa)}',
+          onTap: () => openAppRoute(
+            context,
+            '/credit-cards',
+            (_) => const CreditCardsScreen(),
+          ),
+        ),
+      );
+    }
+    for (final Investment inv
+        in investments?.investments ?? const <Investment>[]) {
+      if (inv.kind != InvestmentKind.dps ||
+          inv.status != InvestmentStatus.active) {
+        continue;
+      }
+      final bool paidThisMonth = investments!.payments.any(
+        (InvestmentPayment p) =>
+            p.investmentId == inv.id &&
+            p.kind == InvestmentPaymentKind.installment &&
+            p.entryDate.year == today.year &&
+            p.entryDate.month == today.month,
+      );
+      if (paidThisMonth) {
+        continue;
+      }
+      final String name = byId[inv.accountId]?.name ?? inv.name;
+      items.add(
+        _TodoItem(
+          icon: Icons.savings_rounded,
+          urgent: false,
+          title: bn
+              ? '$name — এই মাসের কিস্তি'
+              : '$name — this month\'s deposit',
+          subtitle: bn ? 'এখনো জমা হয়নি' : 'Not deposited yet',
+          onTap: () => openAppRoute(
+            context,
+            '/investments/${inv.id}',
+            (_) => InvestmentDetailScreen(investmentId: inv.id),
+          ),
+        ),
+      );
+    }
+
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      key: const Key('home_todo_card'),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E8),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFF5D9A8)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+            child: Text(
+              bn ? 'যা করতে হবে' : 'To do',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF7A4B00),
+              ),
+            ),
+          ),
+          for (final _TodoItem item in items.take(4))
+            InkWell(
+              onTap: item.onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      item.icon,
+                      size: 20,
+                      color: item.urgent
+                          ? AppColors.expenseRed
+                          : const Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            item.subtitle,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF6B5A3A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF8A5300),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TodoItem {
+  const _TodoItem({
+    required this.icon,
+    required this.urgent,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool urgent;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+}

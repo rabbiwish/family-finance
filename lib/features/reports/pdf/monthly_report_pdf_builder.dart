@@ -645,7 +645,7 @@ body {
   background: #ffffff;
 }
 .report-header {
-  background: linear-gradient(135deg, #4F5DF5 0%, #6366F1 100%);
+  background: linear-gradient(135deg, #0B6E5F 0%, #0E8A76 100%);
   color: #ffffff;
   border-radius: 14px;
   padding: 16px 18px;
@@ -713,7 +713,7 @@ body {
   margin: 10px 0 4px 0;
   font-size: 12px;
   font-weight: 700;
-  color: #4F5DF5;
+  color: #0B6E5F;
 }
 .kpi-grid {
   display: grid;
@@ -741,7 +741,7 @@ body {
 }
 .kpi-sub {
   font-size: 10px;
-  color: #4F5DF5;
+  color: #0B6E5F;
   margin-top: 2px;
 }
 table {
@@ -778,7 +778,7 @@ tr {
   color: #EF4444;
 }
 .text-indigo {
-  color: #4F5DF5;
+  color: #0B6E5F;
 }
 .text-amber {
   color: #D97706;
@@ -817,7 +817,7 @@ tr {
 }
 .bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4F5DF5 0%, #6366F1 100%);
+  background: linear-gradient(90deg, #0B6E5F 0%, #0E8A76 100%);
   border-radius: 999px;
 }
 .pill-wrap {

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -21,9 +22,14 @@ class PlanningHubScreen extends ConsumerStatefulWidget {
   const PlanningHubScreen({
     super.key,
     this.initialTab = 0,
+    this.embedded = false,
   });
 
   final int initialTab;
+
+  /// Shown as a bottom-navigation tab of the main shell: no app bar / back
+  /// button, a large title instead, and room for the floating nav bar.
+  final bool embedded;
 
   @override
   ConsumerState<PlanningHubScreen> createState() => _PlanningHubScreenState();
@@ -66,17 +72,19 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
           );
       ref.invalidate(monthlyBudgetsProvider(yearMonth));
       if (mounted) {
-        final String countStr =
-            PaisaFormatter.toLocalizedDigits(copiedCount.toString(), locale);
+        final String countStr = PaisaFormatter.toLocalizedDigits(
+          copiedCount.toString(),
+          locale,
+        );
         showPlanningSnackBar(
           context,
           copiedCount > 0
               ? (strings.isBengali
-                  ? '$countStrটি ক্যাটাগরির বাজেট কপি হয়েছে'
-                  : 'Copied budgets for $countStr categories')
+                    ? '$countStrটি ক্যাটাগরির বাজেট কপি হয়েছে'
+                    : 'Copied budgets for $countStr categories')
               : (strings.isBengali
-                  ? 'আগের মাসে নতুন কোনো বাজেট পাওয়া যায়নি'
-                  : 'No new budgets to copy from previous month'),
+                    ? 'আগের মাসে নতুন কোনো বাজেট পাওয়া যায়নি'
+                    : 'No new budgets to copy from previous month'),
         );
       }
     } catch (error) {
@@ -127,23 +135,35 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
     final bool isHead = membership?.member.isHead ?? false;
     final String familyId = membership?.family.id ?? '';
     final String symbol = membership?.family.currencySymbol ?? r'$';
 
+    final String title = strings.isBengali
+        ? 'পরিকল্পনা ও বাজেট'
+        : 'Planning & Budgets';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          strings.isBengali ? 'পরিকল্পনা ও বাজেট' : 'Planning & Budgets',
-        ),
-      ),
+      backgroundColor: widget.embedded ? Colors.transparent : null,
+      appBar: widget.embedded ? null : AppBar(title: Text(title)),
       body: Container(
         decoration: AppTheme.canvasBackgroundDecoration,
         child: SafeArea(
           child: Column(
             children: <Widget>[
+              if (widget.embedded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                 child: _PlanningSegmentedBar(
@@ -218,8 +238,9 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
     required bool isHead,
   }) {
     final String selectedYearMonth = ref.watch(selectedYearMonthProvider);
-    final AsyncValue<MonthlyBudgetsOverview> budgetsAsync =
-        ref.watch(monthlyBudgetsProvider(selectedYearMonth));
+    final AsyncValue<MonthlyBudgetsOverview> budgetsAsync = ref.watch(
+      monthlyBudgetsProvider(selectedYearMonth),
+    );
 
     return RefreshIndicator(
       color: AppColors.indigoStart,
@@ -227,7 +248,7 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
           ref.refresh(monthlyBudgetsProvider(selectedYearMonth).future),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 120 : 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -262,11 +283,11 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                   onPressed: _isCopyingBudgets
                       ? null
                       : () => _copyPreviousBudgets(
-                            familyId: familyId,
-                            yearMonth: selectedYearMonth,
-                            strings: strings,
-                            locale: locale,
-                          ),
+                          familyId: familyId,
+                          yearMonth: selectedYearMonth,
+                          strings: strings,
+                          locale: locale,
+                        ),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 46),
                     backgroundColor: AppColors.cardWhite,
@@ -309,9 +330,7 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                   if (isHead) ...<Widget>[
                     const SizedBox(width: 8),
                     Text(
-                      strings.isBengali
-                          ? 'সেট করতে ট্যাপ করুন'
-                          : 'Tap to set',
+                      strings.isBengali ? 'সেট করতে ট্যাপ করুন' : 'Tap to set',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -333,10 +352,9 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                       : 'Add expense categories from Settings',
                 )
               else
-                ...budgetsAsync.value!.categories
-                    .asMap()
-                    .entries
-                    .map((MapEntry<int, MonthlyBudgetCategory> entry) {
+                ...budgetsAsync.value!.categories.asMap().entries.map((
+                  MapEntry<int, MonthlyBudgetCategory> entry,
+                ) {
                   final MonthlyBudgetCategory cat = entry.value;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -349,10 +367,10 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                       symbol: symbol,
                       onTap: isHead && familyId.isNotEmpty
                           ? () => _openEditCategoryBudgetSheet(
-                                familyId: familyId,
-                                yearMonth: selectedYearMonth,
-                                category: cat,
-                              )
+                              familyId: familyId,
+                              yearMonth: selectedYearMonth,
+                              category: cat,
+                            )
                           : null,
                     ),
                   );
@@ -372,15 +390,16 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
     required String symbol,
     required bool isHead,
   }) {
-    final AsyncValue<List<FamilyProject>> projectsAsync =
-        ref.watch(projectsOverviewProvider);
+    final AsyncValue<List<FamilyProject>> projectsAsync = ref.watch(
+      projectsOverviewProvider,
+    );
 
     return RefreshIndicator(
       color: AppColors.indigoStart,
       onRefresh: () => ref.refresh(projectsOverviewProvider.future),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 120 : 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -411,11 +430,11 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                     : 'No projects or events yet',
                 subtitle: isHead
                     ? (strings.isBengali
-                        ? 'ঈদ, ভ্রমণ বা বাসা মেরামতের মতো বড় খরচের প্রোজেক্ট তৈরি করুন'
-                        : 'Create a project for events, trips, or home renovations')
+                          ? 'ঈদ, ভ্রমণ বা বাসা মেরামতের মতো বড় খরচের প্রোজেক্ট তৈরি করুন'
+                          : 'Create a project for events, trips, or home renovations')
                     : (strings.isBengali
-                        ? 'পরিবার প্রধান এখনো কোনো প্রোজেক্ট তৈরি করেননি'
-                        : 'No projects have been created by the family head yet'),
+                          ? 'পরিবার প্রধান এখনো কোনো প্রোজেক্ট তৈরি করেননি'
+                          : 'No projects have been created by the family head yet'),
               )
             else
               ...projectsAsync.value!.map((FamilyProject project) {
@@ -501,8 +520,9 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
     required String familyId,
     required String symbol,
   }) {
-    final AsyncValue<List<FamilyShoppingList>> listsAsync =
-        ref.watch(shoppingListsProvider);
+    final AsyncValue<List<FamilyShoppingList>> listsAsync = ref.watch(
+      shoppingListsProvider,
+    );
     final List<FamilyProject> projects =
         ref.watch(projectsOverviewProvider).value ?? const <FamilyProject>[];
     final Map<String, String> projectNamesById = <String, String>{
@@ -514,7 +534,7 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
       onRefresh: () => ref.refresh(shoppingListsProvider.future),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 120 : 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -623,7 +643,9 @@ class _PlanningSegmentedBar extends StatelessWidget {
         ],
       ),
       child: Row(
-        children: tabs.asMap().entries.map((MapEntry<int, ({Key key, String label})> e) {
+        children: tabs.asMap().entries.map((
+          MapEntry<int, ({Key key, String label})> e,
+        ) {
           final int index = e.key;
           final bool active = selectedTab == index;
           return Expanded(
@@ -632,7 +654,10 @@ class _PlanningSegmentedBar extends StatelessWidget {
               onTap: () => onSelect(index),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 6,
+                ),
                 decoration: BoxDecoration(
                   color: active ? AppColors.indigoStart : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
@@ -732,10 +757,13 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
     final bool hasBudget = overview.totalBudgetPaisa > 0;
     final double usedPercent = overview.usedPercent;
     final int remaining = overview.remainingPaisa;
-    final Color statusColor =
-        hasBudget ? planningProgressColor(usedPercent) : AppColors.indigoStart;
-    final String percentText =
-        PaisaFormatter.toLocalizedDigits(usedPercent.round().toString(), locale);
+    final Color statusColor = hasBudget
+        ? planningProgressColor(usedPercent)
+        : AppColors.indigoStart;
+    final String percentText = PaisaFormatter.toLocalizedDigits(
+      usedPercent.round().toString(),
+      locale,
+    );
 
     return Container(
       key: const Key('overall_budget_summary_card'),
@@ -850,13 +878,15 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
                 child: Text(
                   hasBudget
                       ? (remaining >= 0
-                          ? (strings.isBengali ? 'অবশিষ্ট বাজেট' : 'Remaining')
-                          : (strings.isBengali
-                              ? 'বাজেট অতিক্রম করেছে'
-                              : 'Over budget by'))
+                            ? (strings.isBengali
+                                  ? 'অবশিষ্ট বাজেট'
+                                  : 'Remaining')
+                            : (strings.isBengali
+                                  ? 'বাজেট অতিক্রম করেছে'
+                                  : 'Over budget by'))
                       : (strings.isBengali
-                          ? 'এই মাসে এখনো কোনো বাজেট সেট করা হয়নি'
-                          : 'No budgets set for this month yet'),
+                            ? 'এই মাসে এখনো কোনো বাজেট সেট করা হয়নি'
+                            : 'No budgets set for this month yet'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1009,8 +1039,8 @@ class _BudgetCategoryCard extends StatelessWidget {
                       child: Text(
                         isHead
                             ? (strings.isBengali
-                                ? 'বাজেট সেট করুন'
-                                : 'Set Budget')
+                                  ? 'বাজেট সেট করুন'
+                                  : 'Set Budget')
                             : (strings.isBengali ? 'সেট নেই' : 'Unbudgeted'),
                         style: TextStyle(
                           fontSize: 11.5,
@@ -1251,10 +1281,14 @@ class _ShoppingListSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isPosted = list.isPosted;
-    final String boughtStr =
-        PaisaFormatter.toLocalizedDigits(list.boughtCount.toString(), locale);
-    final String totalStr =
-        PaisaFormatter.toLocalizedDigits(list.totalItems.toString(), locale);
+    final String boughtStr = PaisaFormatter.toLocalizedDigits(
+      list.boughtCount.toString(),
+      locale,
+    );
+    final String totalStr = PaisaFormatter.toLocalizedDigits(
+      list.totalItems.toString(),
+      locale,
+    );
     final double itemProgress = list.totalItems > 0
         ? (list.boughtCount * 100.0) / list.totalItems
         : 0.0;
@@ -1331,8 +1365,8 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                     child: Text(
                       isPosted
                           ? (strings.isBengali
-                              ? 'লেজারে পোস্ট হয়েছে ✓'
-                              : 'Posted ✓')
+                                ? 'লেজারে পোস্ট হয়েছে ✓'
+                                : 'Posted ✓')
                           : (strings.isBengali ? 'চলমান' : 'Open'),
                       style: TextStyle(
                         fontSize: 11.5,
@@ -1416,8 +1450,9 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                 usedPercent: itemProgress,
                 hasBudget: list.totalItems > 0,
                 height: 6,
-                overrideColor:
-                    isPosted ? AppColors.incomeGreen : AppColors.indigoStart,
+                overrideColor: isPosted
+                    ? AppColors.incomeGreen
+                    : AppColors.indigoStart,
               ),
             ],
           ),
@@ -1474,7 +1509,9 @@ class _EditCategoryBudgetSheetState
       _error = null;
     });
     try {
-      await ref.read(planningRepositoryProvider).upsertMonthlyBudget(
+      await ref
+          .read(planningRepositoryProvider)
+          .upsertMonthlyBudget(
             familyId: widget.familyId,
             yearMonth: widget.yearMonth,
             accountId: widget.category.accountId,
@@ -1514,7 +1551,7 @@ class _EditCategoryBudgetSheetState
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            r'$';
+        r'$';
 
     return PlanningSheetShell(
       title: widget.category.name,
@@ -1683,7 +1720,9 @@ class _CreateProjectSheetState extends ConsumerState<_CreateProjectSheet> {
     });
 
     try {
-      await ref.read(planningRepositoryProvider).createProject(
+      await ref
+          .read(planningRepositoryProvider)
+          .createProject(
             familyId: widget.familyId,
             name: name,
             description: _descController.text.trim(),
@@ -1710,7 +1749,7 @@ class _CreateProjectSheetState extends ConsumerState<_CreateProjectSheet> {
     final AppStrings strings = AppStrings.of(locale);
     final String symbol =
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
-            r'$';
+        r'$';
 
     return PlanningSheetShell(
       title: strings.isBengali ? 'নতুন প্রোজেক্ট' : 'New Project',
@@ -1770,8 +1809,8 @@ class _CreateProjectSheetState extends ConsumerState<_CreateProjectSheet> {
                     _targetDate != null
                         ? formatPlanningDate(_targetDate!, strings, locale)
                         : (strings.isBengali
-                            ? 'লক্ষ্য তারিখ (ঐচ্ছিক)'
-                            : 'Target Date (Optional)'),
+                              ? 'লক্ষ্য তারিখ (ঐচ্ছিক)'
+                              : 'Target Date (Optional)'),
                   ),
                 ),
               ),
@@ -1868,7 +1907,9 @@ class _CreateShoppingListSheetState
     });
 
     try {
-      await ref.read(planningRepositoryProvider).createShoppingList(
+      await ref
+          .read(planningRepositoryProvider)
+          .createShoppingList(
             familyId: widget.familyId,
             title: title,
             shoppingDate: _shoppingDate,
@@ -1904,9 +1945,7 @@ class _CreateShoppingListSheetState
         selectedProject?.tasks ?? const <ProjectTaskItem>[];
 
     return PlanningSheetShell(
-      title: strings.isBengali
-          ? 'নতুন বাজারের লিস্ট'
-          : 'New Shopping List',
+      title: strings.isBengali ? 'নতুন বাজারের লিস্ট' : 'New Shopping List',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1949,9 +1988,7 @@ class _CreateShoppingListSheetState
               items: <DropdownMenuItem<String?>>[
                 DropdownMenuItem<String?>(
                   value: null,
-                  child: Text(
-                    strings.isBengali ? 'কোনো প্রোজেক্ট নয়' : 'None',
-                  ),
+                  child: Text(strings.isBengali ? 'কোনো প্রোজেক্ট নয়' : 'None'),
                 ),
                 ...activeProjects.map(
                   (FamilyProject p) => DropdownMenuItem<String?>(

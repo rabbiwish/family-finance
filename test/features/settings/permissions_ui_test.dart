@@ -549,8 +549,8 @@ void main() {
         expect(find.text('৳৪,৫০০'), findsOneWidget);
         expect(find.text('৳৬,০০,০০০'), findsOneWidget);
         expect(find.text('৳১৫,০০,০০০'), findsOneWidget);
-        expect(find.text('৳৫,০০,০০০'), findsOneWidget);
-        expect(find.text('৳২৫,০০০'), findsOneWidget);
+        expect(find.text('৳৫,০০,০০০'), findsWidgets); // also in the Loans tile
+        expect(find.text('৳২৫,০০০'), findsWidgets); // also in the Cards tile
 
         // 3 Grouped Cards & Accounts
         expect(find.text(AppStrings.of(AppLocale.bn).liquidMoneyGroup), findsOneWidget);
@@ -1050,6 +1050,8 @@ void main() {
           cache: cache,
         );
 
+        await tester.ensureVisible(find.byKey(const Key('add_account_button')));
+
         await tester.tap(find.byKey(const Key('add_account_button')));
         await tester.pumpAndSettle();
         await tester.enterText(
@@ -1249,7 +1251,7 @@ void main() {
         expect(find.byType(MainShellScaffold), findsOneWidget);
 
         // Tap Assets tab (index 2)
-        await tester.tap(find.text('সম্পদ'));
+        await tester.tap(find.text('হিসাব'));
         await tester.pumpAndSettle();
         expect(find.byType(AssetsScreen), findsOneWidget);
 

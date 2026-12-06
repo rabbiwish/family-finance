@@ -5,7 +5,7 @@ import '../../../core/models/accounting_models.dart';
 import '../../../core/money/paisa_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// Indigo gradient hero card displaying Net Worth, privacy toggle, monthly
+/// Teal gradient hero card displaying Net Worth, privacy toggle, monthly
 /// delta badge, and frosted-glass income/expense/surplus metrics.
 class NetWorthHeroCard extends StatelessWidget {
   const NetWorthHeroCard({
@@ -15,7 +15,12 @@ class NetWorthHeroCard extends StatelessWidget {
     required this.locale,
     required this.hideAmount,
     required this.onTogglePrivacy,
+    this.flat = false,
   });
+
+  /// Drawn without its own gradient box, for placing inside the teal Home
+  /// header band.
+  final bool flat;
 
   final DashboardSummary summary;
   final String currencySymbol;
@@ -34,8 +39,10 @@ class NetWorthHeroCard extends StatelessWidget {
       final double pct =
           (deltaPaisa.abs() * 100.0) / summary.prevMonthNetWorthPaisa;
       final String arrow = deltaPaisa > 0 ? '↑' : (deltaPaisa < 0 ? '↓' : '•');
-      final String pctFormatted =
-          PaisaFormatter.toLocalizedDigits(pct.toStringAsFixed(1), locale);
+      final String pctFormatted = PaisaFormatter.toLocalizedDigits(
+        pct.toStringAsFixed(1),
+        locale,
+      );
       return '$arrow $pctFormatted% ${strings.vsLastMonth}';
     }
 
@@ -55,46 +62,46 @@ class NetWorthHeroCard extends StatelessWidget {
         summary.netWorthPaisa - summary.prevMonthNetWorthPaisa;
     final Color deltaIndicatorColor = hideAmount
         ? Colors.white70
-        : (deltaPaisa >= 0
-            ? const Color(0xFF86EFAC)
-            : const Color(0xFFFCA5A5));
+        : (deltaPaisa >= 0 ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5));
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        decoration: AppTheme.heroGradientDecoration(radius: 24),
+        decoration: flat ? null : AppTheme.heroGradientDecoration(radius: 24),
         child: Stack(
           children: <Widget>[
-            Positioned(
-              top: -36,
-              right: -28,
-              child: IgnorePointer(
-                child: Container(
-                  width: 148,
-                  height: 148,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.08),
+            if (!flat)
+              Positioned(
+                top: -36,
+                right: -28,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 148,
+                    height: 148,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: -52,
-              left: -34,
-              child: IgnorePointer(
-                child: Container(
-                  width: 132,
-                  height: 132,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.06),
+            if (!flat)
+              Positioned(
+                bottom: -52,
+                left: -34,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 132,
+                    height: 132,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.06),
+                    ),
                   ),
                 ),
               ),
-            ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(flat ? 0 : 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

@@ -8,12 +8,11 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../onboarding/onboarding_repository.dart';
-import '../planning/planning_hub_screen.dart';
-import '../planning/planning_widgets.dart';
-import '../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
 import 'dashboard_provider.dart';
+import '../reports/reports_screen.dart';
+import 'widgets/home_sections.dart';
 import 'widgets/net_worth_hero_card.dart';
 import 'widgets/spending_donut_card.dart';
 
@@ -28,10 +27,12 @@ class DashboardScreen extends ConsumerWidget {
     final AppStrings strings = AppStrings.of(locale);
     final String selectedYearMonth = ref.watch(selectedYearMonthProvider);
     final bool hideBalances = ref.watch(privacyHideBalancesProvider);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<DashboardFetchResult> summaryAsync =
-        ref.watch(dashboardSummaryProvider(selectedYearMonth));
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<DashboardFetchResult> summaryAsync = ref.watch(
+      dashboardSummaryProvider(selectedYearMonth),
+    );
 
     final String memberName = membership?.member.displayName ?? '';
     final String familyName = membership?.family.name ?? strings.appTitle;
@@ -40,42 +41,93 @@ class DashboardScreen extends ConsumerWidget {
         ? '${strings.greetingForHour(DateTime.now().hour, memberName)} 👋'
         : strings.appTitle;
 
-    return SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        color: AppColors.indigoStart,
-        onRefresh: () =>
-            ref.refresh(dashboardSummaryProvider(selectedYearMonth).future),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _DashboardHeader(
-                greetingText: greetingText,
-                familyName: familyName,
-                monthLabel: strings.formatMonthYear(selectedYearMonth),
-                onPreviousMonth: () =>
-                    ref.read(selectedYearMonthProvider.notifier).previousMonth(),
-                onNextMonth: () =>
-                    ref.read(selectedYearMonthProvider.notifier).nextMonth(),
-                onOpenSettings: () => context.push('/settings'),
-                isBengali: strings.isBengali,
+    final double topInset = MediaQuery.of(context).padding.top;
+    final DashboardSummary? summary = summaryAsync.value?.summary;
+
+    return RefreshIndicator(
+      color: AppColors.indigoStart,
+      onRefresh: () =>
+          ref.refresh(dashboardSummaryProvider(selectedYearMonth).future),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 112),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // Teal header band (design option B).
+            Container(
+              padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 56),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
               ),
-              const SizedBox(height: 16),
-              ..._buildBodySections(
-                context: context,
-                ref: ref,
-                summaryAsync: summaryAsync,
-                strings: strings,
-                locale: locale,
-                selectedYearMonth: selectedYearMonth,
-                currencySymbol: currencySymbol,
-                hideBalances: hideBalances,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _DashboardHeader(
+                    greetingText: greetingText,
+                    familyName: familyName,
+                    monthLabel: strings.formatMonthYear(selectedYearMonth),
+                    onPreviousMonth: () => ref
+                        .read(selectedYearMonthProvider.notifier)
+                        .previousMonth(),
+                    onNextMonth: () => ref
+                        .read(selectedYearMonthProvider.notifier)
+                        .nextMonth(),
+                    onOpenSettings: () => context.push('/settings'),
+                    onOpenReports: () => openAppRoute(
+                      context,
+                      '/reports',
+                      (_) => const ReportsPage(),
+                    ),
+                    isBengali: strings.isBengali,
+                  ),
+                  if (summary != null) ...<Widget>[
+                    const SizedBox(height: 16),
+                    NetWorthHeroCard(
+                      flat: true,
+                      summary: summary,
+                      currencySymbol: currencySymbol,
+                      locale: locale,
+                      hideAmount: hideBalances,
+                      onTogglePrivacy: () => ref
+                          .read(privacyHideBalancesProvider.notifier)
+                          .toggle(),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+            Transform.translate(
+              offset: const Offset(0, -36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    HomeFeatureGrid(strings: strings),
+                    const SizedBox(height: 16),
+                    ..._buildBodySections(
+                      context: context,
+                      ref: ref,
+                      summaryAsync: summaryAsync,
+                      strings: strings,
+                      locale: locale,
+                      selectedYearMonth: selectedYearMonth,
+                      currencySymbol: currencySymbol,
+                      hideBalances: hideBalances,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -100,33 +152,11 @@ class DashboardScreen extends ConsumerWidget {
           _OfflineCacheBanner(message: strings.offlineBanner),
           const SizedBox(height: 14),
         ],
-        NetWorthHeroCard(
-          summary: summary,
-          currencySymbol: currencySymbol,
-          locale: locale,
-          hideAmount: hideBalances,
-          onTogglePrivacy: () =>
-              ref.read(privacyHideBalancesProvider.notifier).toggle(),
-        ),
-        const SizedBox(height: 14),
-        _PlanningQuickActionsRow(strings: strings),
-        const SizedBox(height: 16),
-        _AccountsSummaryCard(
+        HomeTodoCard(
           accounts: summary.accounts,
-          currencySymbol: currencySymbol,
-          locale: locale,
           strings: strings,
-          hideAmount: hideBalances,
-          onSeeAll: () =>
-              ref.read(selectedShellTabProvider.notifier).setTab(2),
-        ),
-        const SizedBox(height: 16),
-        SpendingDonutCard(
-          categories: summary.spendingByCategory,
-          totalExpensePaisa: summary.monthExpensePaisa,
-          monthLabel: strings.formatMonthYear(selectedYearMonth),
-          currencySymbol: currencySymbol,
           locale: locale,
+          currencySymbol: currencySymbol,
           hideAmount: hideBalances,
         ),
         const SizedBox(height: 16),
@@ -137,8 +167,16 @@ class DashboardScreen extends ConsumerWidget {
           locale: locale,
           strings: strings,
           hideAmount: hideBalances,
-          onSeeAll: () =>
-              ref.read(selectedShellTabProvider.notifier).setTab(1),
+          onSeeAll: () => ref.read(selectedShellTabProvider.notifier).setTab(1),
+        ),
+        const SizedBox(height: 16),
+        SpendingDonutCard(
+          categories: summary.spendingByCategory,
+          totalExpensePaisa: summary.monthExpensePaisa,
+          monthLabel: strings.formatMonthYear(selectedYearMonth),
+          currencySymbol: currencySymbol,
+          locale: locale,
+          hideAmount: hideBalances,
         ),
       ];
     }
@@ -168,6 +206,7 @@ class _DashboardHeader extends StatelessWidget {
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onOpenSettings,
+    required this.onOpenReports,
     required this.isBengali,
   });
 
@@ -177,12 +216,31 @@ class _DashboardHeader extends StatelessWidget {
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenReports;
   final bool isBengali;
+
+  Widget _roundButton({
+    required Key key,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        key: key,
+        onPressed: onPressed,
+        tooltip: tooltip,
+        icon: Icon(icon, color: Colors.white, size: 22),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -197,105 +255,87 @@ class _DashboardHeader extends StatelessWidget {
                     greetingText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleLarge,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     familyName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium?.copyWith(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                      color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.cardWhite,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.borderSubtle),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.navyHeader.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                key: const Key('dashboard_settings_button'),
-                onPressed: onOpenSettings,
-                tooltip: isBengali ? 'সেটিংস' : 'Settings',
-                icon: const Icon(
-                  Icons.settings_outlined,
-                  color: AppColors.textPrimary,
-                  size: 22,
-                ),
-              ),
+            const SizedBox(width: 8),
+            _roundButton(
+              key: const Key('dashboard_reports_button'),
+              icon: Icons.bar_chart_rounded,
+              tooltip: isBengali ? 'রিপোর্ট দেখুন' : 'Open reports',
+              onPressed: onOpenReports,
+            ),
+            const SizedBox(width: 8),
+            _roundButton(
+              key: const Key('dashboard_settings_button'),
+              icon: Icons.settings_outlined,
+              tooltip: isBengali ? 'সেটিংস' : 'Settings',
+              onPressed: onOpenSettings,
             ),
           ],
         ),
         const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.cardWhite,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: AppColors.borderSubtle),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppColors.navyHeader.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _MonthNavButton(
-                  key: const Key('prev_month_button'),
-                  icon: Icons.chevron_left_rounded,
-                  onPressed: onPreviousMonth,
-                  tooltip: isBengali ? 'আগের মাস' : 'Previous month',
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Icon(
-                        Icons.calendar_today_rounded,
-                        size: 13,
-                        color: AppColors.indigoStart,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _MonthNavButton(
+                key: const Key('prev_month_button'),
+                icon: Icons.chevron_left_rounded,
+                onPressed: onPreviousMonth,
+                tooltip: isBengali ? 'আগের মাস' : 'Previous month',
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      monthLabel,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        monthLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                _MonthNavButton(
-                  key: const Key('next_month_button'),
-                  icon: Icons.chevron_right_rounded,
-                  onPressed: onNextMonth,
-                  tooltip: isBengali ? 'পরের মাস' : 'Next month',
-                ),
-              ],
-            ),
+              ),
+              _MonthNavButton(
+                key: const Key('next_month_button'),
+                icon: Icons.chevron_right_rounded,
+                onPressed: onNextMonth,
+                tooltip: isBengali ? 'পরের মাস' : 'Next month',
+              ),
+            ],
           ),
         ),
       ],
@@ -323,175 +363,7 @@ class _MonthNavButton extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-      icon: Icon(
-        icon,
-        size: 20,
-        color: AppColors.textPrimary,
-      ),
-    );
-  }
-}
-
-class _PlanningQuickActionsRow extends StatelessWidget {
-  const _PlanningQuickActionsRow({required this.strings});
-
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget budgetsTile = _QuickActionTile(
-      key: const Key('quick_action_budgets'),
-      icon: Icons.pie_chart_rounded,
-      iconBg: const Color(0xFFD1FAE5),
-      iconFg: const Color(0xFF059669),
-      label: strings.isBengali ? 'মাসিক বাজেট' : 'Budgets',
-      onTap: () => navigateToPlanningRoute(
-        context,
-        path: '/planning?tab=0',
-        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 0),
-      ),
-    );
-    final Widget projectsTile = _QuickActionTile(
-      key: const Key('quick_action_projects'),
-      icon: Icons.flag_rounded,
-      iconBg: const Color(0xFFEDE9FE),
-      iconFg: const Color(0xFF7C3AED),
-      label: strings.isBengali ? 'প্রোজেক্ট' : 'Projects',
-      onTap: () => navigateToPlanningRoute(
-        context,
-        path: '/planning?tab=1',
-        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 1),
-      ),
-    );
-    final Widget shoppingTile = _QuickActionTile(
-      key: const Key('quick_action_shopping'),
-      icon: Icons.shopping_basket_rounded,
-      iconBg: const Color(0xFFFEF3C7),
-      iconFg: const Color(0xFFD97706),
-      label: strings.isBengali ? 'বাজারের লিস্ট' : 'Shopping',
-      onTap: () => navigateToPlanningRoute(
-        context,
-        path: '/planning?tab=2',
-        fallbackBuilder: (_) => const PlanningHubScreen(initialTab: 2),
-      ),
-    );
-    final Widget reconcileTile = _QuickActionTile(
-      key: const Key('quick_action_reconcile'),
-      icon: Icons.fact_check_rounded,
-      iconBg: const Color(0xFFDBEAFE),
-      iconFg: const Color(0xFF2563EB),
-      label: strings.reconcileQuickAction,
-      onTap: () {
-        final GoRouter? router = GoRouter.maybeOf(context);
-        if (router != null) {
-          context.push('/reconcile-cash');
-        } else {
-          Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => const DailyCashReconciliationScreen(),
-            ),
-          );
-        }
-      },
-    );
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        if (constraints.maxWidth >= 420) {
-          return Row(
-            children: <Widget>[
-              Expanded(child: budgetsTile),
-              const SizedBox(width: 10),
-              Expanded(child: projectsTile),
-              const SizedBox(width: 10),
-              Expanded(child: shoppingTile),
-              const SizedBox(width: 10),
-              Expanded(child: reconcileTile),
-            ],
-          );
-        }
-        return Column(
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(child: budgetsTile),
-                const SizedBox(width: 10),
-                Expanded(child: projectsTile),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(child: shoppingTile),
-                const SizedBox(width: 10),
-                Expanded(child: reconcileTile),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
-    super.key,
-    required this.icon,
-    required this.iconBg,
-    required this.iconFg,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color iconBg;
-  final Color iconFg;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: AppTheme.elevatedCardDecoration(radius: 18),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: iconFg, size: 20),
-                ),
-                const SizedBox(height: 7),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      icon: Icon(icon, size: 20, color: Colors.white),
     );
   }
 }
@@ -530,227 +402,6 @@ class _OfflineCacheBanner extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AccountsSummaryCard extends StatelessWidget {
-  const _AccountsSummaryCard({
-    required this.accounts,
-    required this.currencySymbol,
-    required this.locale,
-    required this.strings,
-    required this.hideAmount,
-    required this.onSeeAll,
-  });
-
-  final List<FamilyAccount> accounts;
-  final String currencySymbol;
-  final AppLocale locale;
-  final AppStrings strings;
-  final bool hideAmount;
-  final VoidCallback onSeeAll;
-
-  ({Color bg, Color fg, IconData icon}) _styleForSubtype(
-    AccountSubtype subtype,
-  ) {
-    switch (subtype) {
-      case AccountSubtype.cash:
-        return (
-          bg: AppColors.incomeSoft,
-          fg: AppColors.incomeGreen,
-          icon: Icons.payments_outlined,
-        );
-      case AccountSubtype.bank:
-        return (
-          bg: AppColors.transferSoft,
-          fg: AppColors.royalBlue,
-          icon: Icons.account_balance_rounded,
-        );
-      case AccountSubtype.mfs:
-        return (
-          bg: const Color(0xFFEDE9FE),
-          fg: AppColors.indigoStart,
-          icon: Icons.phone_android_rounded,
-        );
-      case AccountSubtype.savings:
-        return (
-          bg: const Color(0xFFFEF3C7),
-          fg: const Color(0xFFD97706),
-          icon: Icons.savings_outlined,
-        );
-      case AccountSubtype.fixedAsset:
-        return (
-          bg: const Color(0xFFCCFBF1),
-          fg: const Color(0xFF0D9488),
-          icon: Icons.diamond_outlined,
-        );
-      case AccountSubtype.loan:
-      case AccountSubtype.creditCard:
-        return (
-          bg: AppColors.expenseSoft,
-          fg: AppColors.expenseRed,
-          icon: Icons.credit_card_rounded,
-        );
-      case AccountSubtype.systemEquity:
-      case AccountSubtype.category:
-        return (
-          bg: AppColors.transferSoft,
-          fg: AppColors.transferBlue,
-          icon: Icons.account_balance_wallet_outlined,
-        );
-    }
-  }
-
-  String _accountSubtitle(FamilyAccount account) {
-    if (account.isJoint) {
-      return strings.jointAccountTag;
-    }
-    final String ownerName = account.ownerDisplayName?.trim() ?? '';
-    if (!account.ownerIsActive) {
-      return ownerName.isEmpty
-          ? strings.formerMemberTag
-          : '$ownerName ${strings.formerMemberTag}';
-    }
-    return ownerName;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final List<FamilyAccount> visibleAccounts = accounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isSystem && (!a.isArchived || a.balancePaisa != 0),
-        )
-        .take(4)
-        .toList();
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.elevatedCardDecoration(radius: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _SectionHeader(
-            title: strings.accountsHeader,
-            actionLabel: strings.seeAll,
-            onAction: onSeeAll,
-          ),
-          const SizedBox(height: 10),
-          if (visibleAccounts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                strings.isBengali
-                    ? 'কোনো সক্রিয় অ্যাকাউন্ট নেই'
-                    : 'No active accounts yet',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            )
-          else
-            Column(
-              children: List<Widget>.generate(
-                visibleAccounts.length,
-                (int index) {
-                  final FamilyAccount account = visibleAccounts[index];
-                  final style = _styleForSubtype(account.subtype);
-                  final String subtitle = _accountSubtitle(account);
-                  final bool isLiability =
-                      account.accountType == AccountType.liability;
-                  final int displayPaisa =
-                      isLiability && account.balancePaisa > 0
-                          ? -account.balancePaisa
-                          : account.balancePaisa;
-
-                  return Column(
-                    children: <Widget>[
-                      InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: onSeeAll,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: <Widget>[
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: style.bg,
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                                child: Icon(
-                                  style.icon,
-                                  color: style.fg,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Text(
-                                      account.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    if (subtitle.isNotEmpty) ...<Widget>[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        subtitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                PaisaFormatter.format(
-                                  displayPaisa,
-                                  symbol: currencySymbol,
-                                  locale: locale,
-                                  hideAmount: hideAmount,
-                                ),
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: hideAmount
-                                      ? AppColors.textSecondary
-                                      : (isLiability && account.balancePaisa > 0
-                                          ? AppColors.expenseRed
-                                          : AppColors.textPrimary),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: AppColors.textSecondary,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (index < visibleAccounts.length - 1)
-                        const Divider(height: 1),
-                    ],
-                  );
-                },
-              ),
-            ),
         ],
       ),
     );
@@ -856,88 +507,87 @@ class _RecentTransactionsCard extends StatelessWidget {
             )
           else
             Column(
-              children: List<Widget>.generate(
-                visibleEntries.length,
-                (int index) {
-                  final JournalEntrySummary entry = visibleEntries[index];
-                  final style = txEntryVisualStyle(
-                    entry,
-                    categoryGroup: findCategoryGroupForEntry(entry, accounts),
-                  );
-                  final amountDisplay = _formattedAmount(entry);
-                  final String subtitle = _entrySubtitle(entry);
+              children: List<Widget>.generate(visibleEntries.length, (
+                int index,
+              ) {
+                final JournalEntrySummary entry = visibleEntries[index];
+                final style = txEntryVisualStyle(
+                  entry,
+                  categoryGroup: findCategoryGroupForEntry(entry, accounts),
+                );
+                final amountDisplay = _formattedAmount(entry);
+                final String subtitle = _entrySubtitle(entry);
 
-                  return Column(
-                    children: <Widget>[
-                      InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: onSeeAll,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: <Widget>[
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: style.bg,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  style.icon,
-                                  color: style.fg,
-                                  size: 20,
-                                ),
+                return Column(
+                  children: <Widget>[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: onSeeAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: style.bg,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
+                              child: Icon(
+                                style.icon,
+                                color: style.fg,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    _entryTitle(entry),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  if (subtitle.isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: 2),
                                     Text(
-                                      _entryTitle(entry),
+                                      subtitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
-                                    if (subtitle.isNotEmpty) ...<Widget>[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        subtitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
                                   ],
-                                ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                amountDisplay.text,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: amountDisplay.color,
-                                ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              amountDisplay.text,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: amountDisplay.color,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                      if (index < visibleEntries.length - 1)
-                        const Divider(height: 1),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                    if (index < visibleEntries.length - 1)
+                      const Divider(height: 1),
+                  ],
+                );
+              }),
             ),
         ],
       ),
@@ -978,10 +628,7 @@ class _SectionHeader extends StatelessWidget {
           ),
           child: Text(
             actionLabel,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -1023,9 +670,8 @@ class _DashboardErrorCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: AppColors.textPrimary),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -1058,10 +704,7 @@ class _DashboardLoadingPlaceholder extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           const SizedBox(width: 12),
-          Text(
-            loadingLabel,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          Text(loadingLabel, style: Theme.of(context).textTheme.bodyMedium),
         ],
       ),
     );
