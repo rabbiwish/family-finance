@@ -192,4 +192,5 @@ void invalidateAfterInvestmentMutation(WidgetRef ref) {
   ref.invalidate(transactionsListProvider);
   ref.invalidate(dashboardSummaryProvider);
   ref.invalidate(monthlyReportProvider);
+  ref.invalidate(periodReportProvider);
 }

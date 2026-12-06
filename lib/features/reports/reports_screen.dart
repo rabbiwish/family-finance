@@ -21,6 +21,7 @@ import '../planning/planning_widgets.dart';
 import 'monthly_trend_chart.dart';
 import 'pdf/html_print.dart';
 import 'pdf/monthly_report_pdf_builder.dart';
+import 'report_period.dart';
 import 'reports_repository.dart';
 
 /// Monthly Cumulative Reports tab displaying KPI summary, 6-month trend chart,
@@ -54,8 +55,48 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _isExportingPdf = false;
 
+  /// Selected report length. Monthly ranges follow [selectedYearMonthProvider]
+  /// (shared with Home); other ranges follow [_anchor].
+  ReportPeriod _period = ReportPeriod.month;
+  DateTime _anchor = DateTime.now();
+
+  ReportRange _currentRange(String selectedYearMonth) =>
+      _period == ReportPeriod.month
+      ? ReportRange.month(selectedYearMonth)
+      : ReportRange.containing(_period, _anchor);
+
+  void _selectPeriod(ReportPeriod next, String selectedYearMonth) {
+    if (next == _period) return;
+    final DateTime now = DateTime.now();
+    if (_period == ReportPeriod.month) {
+      // Leaving the month view: stay inside the month being looked at.
+      final ReportRange month = ReportRange.month(selectedYearMonth);
+      _anchor = now.isBefore(month.start) || now.isAfter(month.end)
+          ? month.end
+          : now;
+    }
+    if (next == ReportPeriod.month) {
+      ref
+          .read(selectedYearMonthProvider.notifier)
+          .setYearMonth(ReportRange.isoMonth(_anchor));
+    }
+    setState(() => _period = next);
+  }
+
+  void _shiftRange(int delta, String selectedYearMonth) {
+    if (_period == ReportPeriod.month) {
+      final notifier = ref.read(selectedYearMonthProvider.notifier);
+      delta < 0 ? notifier.previousMonth() : notifier.nextMonth();
+      return;
+    }
+    setState(
+      () => _anchor = _currentRange(selectedYearMonth).shift(delta).start,
+    );
+  }
+
   Future<void> _exportPdf({
     required MonthlyReportData report,
+    required ReportRange range,
     MonthlyBudgetsOverview? budgets,
     required String familyName,
     required String currencySymbol,
@@ -68,7 +109,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
     setState(() => _isExportingPdf = true);
 
-    final String filename = 'family_finance_${report.yearMonth}.pdf';
+    final String filename = range.period == ReportPeriod.month
+        ? 'family_finance_${report.yearMonth}.pdf'
+        : 'family_finance_${range.key.toLowerCase()}.pdf';
     try {
       if (kIsWeb) {
         // Web: Printing.convertHtml is unavailable, so use the browser's own
@@ -99,7 +142,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         await _sharePdfBytes(
           bytes: pdfBytes,
           filename: filename,
-          subject: '$familyName - ${strings.formatMonthYear(report.yearMonth)}',
+          subject: '$familyName - ${range.label(strings)}',
         );
       } else {
         await Printing.layoutPdf(
@@ -168,8 +211,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final ActiveFamilyContext? membership = ref
         .watch(currentMembershipProvider)
         .value;
+    final ReportRange range = _currentRange(selectedYearMonth);
+    final bool isMonth = _period == ReportPeriod.month;
     final AsyncValue<MonthlyReportFetchResult> reportAsync = ref.watch(
-      monthlyReportProvider(selectedYearMonth),
+      periodReportProvider(range),
     );
     final AsyncValue<MonthlyBudgetsOverview> budgetsAsync = ref.watch(
       monthlyBudgetsProvider(selectedYearMonth),
@@ -178,7 +223,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final String familyName = membership?.family.name ?? strings.appTitle;
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final MonthlyReportData? loadedReport = reportAsync.value?.report;
-    final MonthlyBudgetsOverview? loadedBudgets = budgetsAsync.value;
+    // Budgets are monthly, so they only appear on the monthly report.
+    final MonthlyBudgetsOverview? loadedBudgets = isMonth
+        ? budgetsAsync.value
+        : null;
     void openPlanning() => navigateToPlanningRoute(
       context,
       path: '/planning?tab=0',
@@ -191,7 +239,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         color: AppColors.indigoStart,
         onRefresh: () {
           ref.invalidate(monthlyBudgetsProvider(selectedYearMonth));
-          return ref.refresh(monthlyReportProvider(selectedYearMonth).future);
+          if (isMonth) {
+            ref.invalidate(monthlyReportProvider(selectedYearMonth));
+          }
+          return ref.refresh(periodReportProvider(range).future);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -200,17 +251,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _ReportsHeader(
-                title: strings.monthlyReportTitle,
-                monthLabel: strings.formatMonthYear(selectedYearMonth),
-                isLocked: loadedReport?.isLocked,
+                title: _period.reportTitle(strings),
+                monthLabel: range.label(strings),
+                isLocked: isMonth ? loadedReport?.isLocked : null,
                 isExportingPdf: _isExportingPdf,
                 hideBalances: hideBalances,
                 strings: strings,
-                onPreviousMonth: () => ref
-                    .read(selectedYearMonthProvider.notifier)
-                    .previousMonth(),
-                onNextMonth: () =>
-                    ref.read(selectedYearMonthProvider.notifier).nextMonth(),
+                period: _period,
+                onSelectPeriod: (ReportPeriod p) =>
+                    _selectPeriod(p, selectedYearMonth),
+                onPreviousMonth: () => _shiftRange(-1, selectedYearMonth),
+                onNextMonth: () => _shiftRange(1, selectedYearMonth),
                 onTogglePrivacy: () =>
                     ref.read(privacyHideBalancesProvider.notifier).toggle(),
                 onOpenPlanning: openPlanning,
@@ -218,6 +269,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ? null
                     : () => _exportPdf(
                         report: loadedReport,
+                        range: range,
                         budgets: loadedBudgets,
                         familyName: familyName,
                         currencySymbol: currencySymbol,
@@ -236,7 +288,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 locale: locale,
                 strings: strings,
                 hideBalances: hideBalances,
-                selectedYearMonth: selectedYearMonth,
+                range: range,
                 onOpenPlanning: openPlanning,
               ),
             ],
@@ -255,7 +307,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     required AppLocale locale,
     required AppStrings strings,
     required bool hideBalances,
-    required String selectedYearMonth,
+    required ReportRange range,
     required VoidCallback onOpenPlanning,
   }) {
     if (reportAsync.hasValue) {
@@ -269,6 +321,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
         _CumulativeKpiCard(
           report: report,
+          period: _period,
           currencySymbol: currencySymbol,
           locale: locale,
           strings: strings,
@@ -287,6 +340,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
         const SizedBox(height: 16),
         MonthlyTrendChart(
+          period: _period,
           trendPoints: report.sixMonthTrend,
           currencySymbol: currencySymbol,
           locale: locale,
@@ -297,7 +351,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           title: strings.whereSpentTitle,
           categories: report.spentExpenseCategories,
           totalPaisa: report.monthExpensePaisa,
-          emptyMessage: strings.noExpensesThisMonth,
+          emptyMessage: _period.noExpenses(strings),
           currencySymbol: currencySymbol,
           locale: locale,
           hideAmount: hideBalances,
@@ -309,9 +363,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           title: strings.incomeSourcesTitle,
           categories: report.incomeByCategory,
           totalPaisa: report.monthIncomePaisa,
-          emptyMessage: strings.isBengali
-              ? 'এই মাসে এখনো কোনো আয় নেই'
-              : 'No income recorded this month',
+          emptyMessage: _period.noIncome(strings),
           currencySymbol: currencySymbol,
           locale: locale,
           hideAmount: hideBalances,
@@ -344,6 +396,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ? null
                     : () => _exportPdf(
                         report: report,
+                        range: range,
                         budgets: budgets,
                         familyName: familyName,
                         currencySymbol: currencySymbol,
@@ -377,6 +430,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ? null
                     : () => _exportPdf(
                         report: report,
+                        range: range,
                         budgets: budgets,
                         familyName: familyName,
                         currencySymbol: currencySymbol,
@@ -424,8 +478,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               const SizedBox(height: 14),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
-                onPressed: () =>
-                    ref.invalidate(monthlyReportProvider(selectedYearMonth)),
+                onPressed: () {
+                  if (range.period == ReportPeriod.month) {
+                    ref.invalidate(monthlyReportProvider(range.yearMonth));
+                  }
+                  ref.invalidate(periodReportProvider(range));
+                },
                 child: Text(strings.retry),
               ),
             ],
@@ -461,6 +519,8 @@ class _ReportsHeader extends StatelessWidget {
     required this.isExportingPdf,
     required this.hideBalances,
     required this.strings,
+    required this.period,
+    required this.onSelectPeriod,
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onTogglePrivacy,
@@ -470,6 +530,8 @@ class _ReportsHeader extends StatelessWidget {
 
   final String title;
   final String monthLabel;
+  final ReportPeriod period;
+  final ValueChanged<ReportPeriod> onSelectPeriod;
   final bool? isLocked;
   final bool isExportingPdf;
   final bool hideBalances;
@@ -493,10 +555,7 @@ class _ReportsHeader extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 4,
                 children: <Widget>[
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
                   if (isLocked != null) ...<Widget>[
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -573,78 +632,88 @@ class _ReportsHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        _PeriodSelector(
+          period: period,
+          strings: strings,
+          onSelect: onSelectPeriod,
+        ),
+        const SizedBox(height: 10),
         Row(
           children: <Widget>[
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.cardWhite,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    IconButton(
-                      key: const Key('reports_prev_month_button'),
-                      onPressed: onPreviousMonth,
-                      tooltip: strings.isBengali
-                          ? 'আগের মাস'
-                          : 'Previous month',
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardWhite,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        key: const Key('reports_prev_month_button'),
+                        onPressed: onPreviousMonth,
+                        tooltip: period.previousTooltip(strings),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
                       ),
-                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                    ),
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            const Icon(
-                              Icons.calendar_today_rounded,
-                              size: 13,
-                              color: AppColors.indigoStart,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                monthLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const Icon(
+                                Icons.calendar_today_rounded,
+                                size: 13,
+                                color: AppColors.indigoStart,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  monthLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      key: const Key('reports_next_month_button'),
-                      onPressed: onNextMonth,
-                      tooltip: strings.isBengali ? 'পরের মাস' : 'Next month',
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
+                      IconButton(
+                        key: const Key('reports_next_month_button'),
+                        onPressed: onNextMonth,
+                        tooltip: period.nextTooltip(strings),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: const Icon(Icons.chevron_right_rounded, size: 20),
                       ),
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 10),
             Container(
               decoration: BoxDecoration(
                 color: AppColors.cardWhite,
@@ -728,12 +797,14 @@ class _ReportsHeader extends StatelessWidget {
 class _CumulativeKpiCard extends StatelessWidget {
   const _CumulativeKpiCard({
     required this.report,
+    required this.period,
     required this.currencySymbol,
     required this.locale,
     required this.strings,
     required this.hideAmount,
   });
 
+  final ReportPeriod period;
   final MonthlyReportData report;
   final String currencySymbol;
   final AppLocale locale;
@@ -742,7 +813,7 @@ class _CumulativeKpiCard extends StatelessWidget {
 
   String _deltaLabel() {
     if (hideAmount) {
-      return '$currencySymbol•••••• ${strings.vsLastMonth}';
+      return '$currencySymbol•••••• ${period.vsPrevious(strings)}';
     }
     final int delta = report.endNetWorthPaisa - report.prevNetWorthPaisa;
     if (report.prevNetWorthPaisa > 0) {
@@ -751,7 +822,7 @@ class _CumulativeKpiCard extends StatelessWidget {
       final String pctStr = pct.isFinite && !pct.isNaN
           ? PaisaFormatter.toLocalizedDigits(pct.toStringAsFixed(1), locale)
           : PaisaFormatter.toLocalizedDigits('0.0', locale);
-      return '$arrow $pctStr% ${strings.vsLastMonth}';
+      return '$arrow $pctStr% ${period.vsPrevious(strings)}';
     }
     final String absFormatted = PaisaFormatter.format(
       delta,
@@ -759,7 +830,7 @@ class _CumulativeKpiCard extends StatelessWidget {
       locale: locale,
       showSign: true,
     );
-    return '$absFormatted ${strings.vsLastMonth}';
+    return '$absFormatted ${period.vsPrevious(strings)}';
   }
 
   @override
@@ -849,7 +920,7 @@ class _CumulativeKpiCard extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: _KpiTile(
-                    label: strings.monthlyIncome,
+                    label: period.incomeLabel(strings),
                     value: PaisaFormatter.format(
                       report.monthIncomePaisa,
                       symbol: currencySymbol,
@@ -867,7 +938,7 @@ class _CumulativeKpiCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _KpiTile(
-                    label: strings.monthlyExpense,
+                    label: period.expenseLabel(strings),
                     value: PaisaFormatter.format(
                       report.monthExpensePaisa,
                       symbol: currencySymbol,
@@ -1228,10 +1299,7 @@ class _BudgetMetricColumn extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          ),
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         FittedBox(
@@ -1990,6 +2058,66 @@ class _OfflineCacheBanner extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// দৈনিক / সাপ্তাহিক / মাসিক / বাৎসরিক switch above the date navigator.
+class _PeriodSelector extends StatelessWidget {
+  const _PeriodSelector({
+    required this.period,
+    required this.strings,
+    required this.onSelect,
+  });
+
+  final ReportPeriod period;
+  final AppStrings strings;
+  final ValueChanged<ReportPeriod> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (final ReportPeriod p in ReportPeriod.values)
+            Expanded(
+              child: GestureDetector(
+                key: Key('report_period_${p.code}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelect(p),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: p == period
+                        ? AppColors.indigoStart
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    p.chipLabel(strings),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: p == period
+                          ? Colors.white
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

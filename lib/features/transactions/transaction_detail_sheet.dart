@@ -315,6 +315,7 @@ class _TransactionDetailSheetState
       ref.invalidate(transactionsListProvider);
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(periodReportProvider);
       ref.invalidate(monthlyBudgetsProvider);
       ref.invalidate(projectsOverviewProvider);
       if (mounted) {

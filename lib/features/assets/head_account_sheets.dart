@@ -89,6 +89,7 @@ void invalidateAfterAccountMutation(WidgetRef ref) {
   ref.invalidate(dashboardSummaryProvider);
   ref.invalidate(transactionsListProvider);
   ref.invalidate(monthlyReportProvider);
+  ref.invalidate(periodReportProvider);
 }
 
 /// Returns localized display label for an [AccountSubtype].

@@ -866,7 +866,17 @@ class MonthlyReportData {
     required this.memberSummary,
     required this.balanceSheetAccounts,
     required this.sixMonthTrend,
+    this.period = 'MONTH',
+    this.periodStart,
+    this.periodEnd,
   });
+
+  /// DAY, WEEK, MONTH or YEAR. Monthly reports keep the default.
+  final String period;
+
+  /// `YYYY-MM-DD` range for non-monthly reports (null for monthly ones).
+  final String? periodStart;
+  final String? periodEnd;
 
   final String yearMonth;
   final bool isLocked;
@@ -946,6 +956,9 @@ class MonthlyReportData {
       sixMonthTrend: trendRaw
           .map((e) => MonthlyTrendPoint.fromJson(e as Map<String, dynamic>))
           .toList(),
+      period: (json['period'] as String?) ?? 'MONTH',
+      periodStart: json['period_start'] as String?,
+      periodEnd: json['period_end'] as String?,
     );
   }
 
@@ -971,6 +984,9 @@ class MonthlyReportData {
         'balance_sheet_accounts':
             balanceSheetAccounts.map((e) => e.toJson()).toList(),
         'six_month_trend': sixMonthTrend.map((e) => e.toJson()).toList(),
+        if (period != 'MONTH') 'period': period,
+        if (periodStart != null) 'period_start': periodStart,
+        if (periodEnd != null) 'period_end': periodEnd,
       };
 
   @override
@@ -978,6 +994,9 @@ class MonthlyReportData {
       identical(this, other) ||
       other is MonthlyReportData &&
           runtimeType == other.runtimeType &&
+          period == other.period &&
+          periodStart == other.periodStart &&
+          periodEnd == other.periodEnd &&
           yearMonth == other.yearMonth &&
           isLocked == other.isLocked &&
           monthIncomePaisa == other.monthIncomePaisa &&

@@ -486,6 +486,7 @@ void invalidateAfterPlanningMutation(
     ref.invalidate(transactionsListProvider);
     ref.invalidate(familyLedgerMetadataProvider);
     ref.invalidate(monthlyReportProvider);
+    ref.invalidate(periodReportProvider);
   }
 }
 

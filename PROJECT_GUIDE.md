@@ -324,3 +324,10 @@ Template for new entries:
 **Prompt (summary):** iPhone still showed the old print preview of the app page.
 **What was done:** The deploy workflow had pushed `deploy: 2a4bbbb` to `gh-pages`, but GitHub Pages never ran its "pages build and deployment" for it, so the live site kept serving `51feb4b`. Pushed an empty commit to `gh-pages` to retrigger Pages; the live `main.dart.js` now contains the new-tab print code (index stamp `2a4bbbb-23`).
 **Verification / notes:** confirmed with curl on the live site. If a deploy looks stale again, compare the `?v=` stamp in the live `index.html` with the latest commit.
+
+### 2026-12-06 — Faster web deploy + daily / weekly / yearly reports
+**Prompt (summary):** Use whichever method gets the site live fastest; and besides the monthly report, add daily, weekly and yearly reports.
+**What was done:**
+- Reports: new `get_period_report(family, period, start, end)` RPC (migration `202612030018_period_reports.sql`, applied to Supabase) — the same report as `get_monthly_report` for any DAY / WEEK (Saturday–Friday) / MONTH / YEAR range, with a 6-bucket trend of the same period. App: `report_period.dart` (`ReportPeriod`, `ReportRange`, Bengali/English labels), `periodReportProvider` (monthly ranges reuse `monthlyReportProvider`; others cached offline as `period_report_*`), demo store serves the same ranges. Reports screen has a দৈনিক / সাপ্তাহিক / মাসিক / বাৎসরিক switch; arrows move by the selected period; KPI labels, "vs previous" text, trend title/axis and PDF title/labels follow the period; budget card and lock badge only on monthly.
+- Deploy: a faster workflow (checks in parallel with the build, plus an explicit Pages build request and a wait-until-live step) was written but could not be pushed: the local GitHub sign-in lacks the `workflow` scope. Saved for the user to apply.
+**Verification / notes:** analyze clean, 146 tests pass (new `report_period_test.dart`); demo web build checked at 390 px for all four periods; on the live database the MONTH result of `get_period_report` equals `get_monthly_report`, and year/week/day results are balanced.

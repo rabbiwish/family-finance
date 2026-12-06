@@ -8,6 +8,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/accounting_models.dart';
 import '../../../core/money/paisa_formatter.dart';
 import '../../planning/planning_models.dart';
+import '../report_period.dart';
 
 /// Builds self-contained offline Bengali/English A4 HTML reports with embedded
 /// base64 TTF fonts (`NotoSansBengali` & `Inter`) and converts them to PDF bytes
@@ -58,23 +59,29 @@ class MonthlyReportPdfBuilder {
     final AppStrings strings = AppStrings.of(locale);
     final DateTime created = (generatedAt ?? DateTime.now()).toLocal();
     final String generatedDateLabel = _formatDate(created, strings, locale);
-    final String monthTitle = strings.formatMonthYear(report.yearMonth);
+    final ReportPeriod period = ReportPeriodX.fromCode(report.period);
+    final DateTime? periodStart = report.periodStart == null
+        ? null
+        : DateTime.tryParse(report.periodStart!);
+    final String monthTitle =
+        period == ReportPeriod.month || periodStart == null
+        ? strings.formatMonthYear(report.yearMonth)
+        : ReportRange.containing(period, periodStart).label(strings);
     final String statusLabel = report.isLocked
         ? (strings.isBengali ? 'লকড / Locked' : 'Locked')
         : (strings.isBengali ? 'চলমান / Open' : 'Open');
 
     String money(int paisa, {bool showSign = false}) => escapeHtml(
-          PaisaFormatter.format(
-            paisa,
-            symbol: currencySymbol,
-            locale: locale,
-            showSign: showSign,
-          ),
-        );
+      PaisaFormatter.format(
+        paisa,
+        symbol: currencySymbol,
+        locale: locale,
+        showSign: showSign,
+      ),
+    );
 
     String formatShare(int partPaisa, int totalPaisa) {
-      final double pct =
-          PaisaFormatter.safeSharePercent(partPaisa, totalPaisa);
+      final double pct = PaisaFormatter.safeSharePercent(partPaisa, totalPaisa);
       final double safePct = pct.isFinite && !pct.isNaN && pct > 0 ? pct : 0.0;
       final String raw = (safePct - safePct.roundToDouble()).abs() < 0.05
           ? safePct.round().toString()
@@ -82,8 +89,10 @@ class MonthlyReportPdfBuilder {
       return '${PaisaFormatter.toLocalizedDigits(raw, locale)}%';
     }
 
-    final int netWorthDelta = report.endNetWorthPaisa - report.prevNetWorthPaisa;
+    final int netWorthDelta =
+        report.endNetWorthPaisa - report.prevNetWorthPaisa;
     final String netWorthDeltaText = _formatNetWorthDelta(
+      vsLabel: period.vsPrevious(strings),
       deltaPaisa: netWorthDelta,
       prevNetWorthPaisa: report.prevNetWorthPaisa,
       currencySymbol: currencySymbol,
@@ -148,12 +157,14 @@ class MonthlyReportPdfBuilder {
       '<title>${escapeHtml(familyName)} - ${escapeHtml(monthTitle)}</title>',
     );
     buffer.writeln('<style>');
-    buffer.writeln(_buildCss(
-      bengaliRegularBase64: bengaliRegularBase64,
-      bengaliBoldBase64: bengaliBoldBase64,
-      interRegularBase64: interRegularBase64,
-      interBoldBase64: interBoldBase64,
-    ));
+    buffer.writeln(
+      _buildCss(
+        bengaliRegularBase64: bengaliRegularBase64,
+        bengaliBoldBase64: bengaliBoldBase64,
+        interRegularBase64: interRegularBase64,
+        interBoldBase64: interBoldBase64,
+      ),
+    );
     buffer.writeln('</style>');
     buffer.writeln('</head>');
     buffer.writeln('<body>');
@@ -162,7 +173,7 @@ class MonthlyReportPdfBuilder {
     buffer.writeln('''
 <header class="letterhead">
   <div>
-    <div class="brand-kicker">FAMILY FINANCE · ${escapeHtml(strings.monthlyReportTitle)}</div>
+    <div class="brand-kicker">FAMILY FINANCE · ${escapeHtml(period.reportTitle(strings))}</div>
     <h1 class="family-title">${escapeHtml(familyName)}</h1>
   </div>
   <div class="header-meta">
@@ -176,8 +187,8 @@ class MonthlyReportPdfBuilder {
     // 2. Summary strip
     buffer.writeln('''
 <section class="summary section">
-  <div><small>${escapeHtml(strings.monthlyIncome)}</small><b class="text-green">${money(report.monthIncomePaisa)}</b></div>
-  <div><small>${escapeHtml(strings.monthlyExpense)}</small><b class="text-red">${money(report.monthExpensePaisa)}</b></div>
+  <div><small>${escapeHtml(period.incomeLabel(strings))}</small><b class="text-green">${money(report.monthIncomePaisa)}</b></div>
+  <div><small>${escapeHtml(period.expenseLabel(strings))}</small><b class="text-red">${money(report.monthExpensePaisa)}</b></div>
   <div><small>${escapeHtml(strings.monthlySurplus)}</small><b class="${report.monthSurplusPaisa >= 0 ? 'text-green' : 'text-red'}">${money(report.monthSurplusPaisa, showSign: true)}</b></div>
   <div><small>${escapeHtml(strings.netWorthLabel)}</small><b>${money(report.endNetWorthPaisa)}</b><span class="sub">${escapeHtml(netWorthDeltaText)}</span></div>
 </section>
@@ -190,7 +201,7 @@ class MonthlyReportPdfBuilder {
     );
     if (sortedIncome.isEmpty) {
       buffer.writeln(
-        '<p class="empty-note">${escapeHtml(strings.isBengali ? 'এই মাসে কোনো আয় রেকর্ড করা হয়নি' : 'No income recorded this month')}</p>',
+        '<p class="empty-note">${escapeHtml(period == ReportPeriod.month ? (strings.isBengali ? 'এই মাসে কোনো আয় রেকর্ড করা হয়নি' : 'No income recorded this month') : period.noIncome(strings))}</p>',
       );
     } else {
       buffer.writeln('<table><thead><tr>');
@@ -221,7 +232,7 @@ class MonthlyReportPdfBuilder {
     );
     if (sortedExpenses.isEmpty) {
       buffer.writeln(
-        '<p class="empty-note">${escapeHtml(strings.noExpensesThisMonth)}</p>',
+        '<p class="empty-note">${escapeHtml(period.noExpenses(strings))}</p>',
       );
     } else {
       buffer.writeln('<table><thead><tr>');
@@ -395,10 +406,7 @@ class MonthlyReportPdfBuilder {
     // Using Printing.convertHtml intentionally: Android WebView/HarfBuzz
     // shapes Bengali conjuncts (যুক্তাক্ষর & ি/ে/ৈ) accurately 100% offline.
     // ignore: deprecated_member_use
-    return Printing.convertHtml(
-      format: PdfPageFormat.a4,
-      html: html,
-    );
+    return Printing.convertHtml(format: PdfPageFormat.a4, html: html);
   }
 
   static Future<String> _getBengaliRegularBase64() async =>
@@ -415,8 +423,10 @@ class MonthlyReportPdfBuilder {
 
   static Future<String> _loadAssetBase64(String path) async {
     final ByteData data = await rootBundle.load(path);
-    final Uint8List bytes =
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final Uint8List bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
     return base64Encode(bytes);
   }
 
@@ -470,10 +480,10 @@ class MonthlyReportPdfBuilder {
       final String pctClass = !cat.hasBudget
           ? 'muted'
           : (cat.isOverBudget
-              ? 'text-red fw-bold'
-              : (cat.isNearLimit
-                  ? 'text-amber fw-bold'
-                  : 'text-green fw-bold'));
+                ? 'text-red fw-bold'
+                : (cat.isNearLimit
+                      ? 'text-amber fw-bold'
+                      : 'text-green fw-bold'));
 
       buffer.writeln(
         '<tr>'
@@ -553,14 +563,19 @@ class MonthlyReportPdfBuilder {
     AppStrings strings,
     AppLocale locale,
   ) {
-    final String day =
-        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
-    final String year =
-        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    final String day = PaisaFormatter.toLocalizedDigits(
+      date.day.toString(),
+      locale,
+    );
+    final String year = PaisaFormatter.toLocalizedDigits(
+      date.year.toString(),
+      locale,
+    );
     return '$day ${strings.monthName(date.month)} $year';
   }
 
   static String _formatNetWorthDelta({
+    required String vsLabel,
     required int deltaPaisa,
     required int prevNetWorthPaisa,
     required String currencySymbol,
@@ -579,9 +594,9 @@ class MonthlyReportPdfBuilder {
           ? PaisaFormatter.toLocalizedDigits(pct.toStringAsFixed(1), locale)
           : PaisaFormatter.toLocalizedDigits('0.0', locale);
       final String arrow = deltaPaisa > 0 ? '↑' : (deltaPaisa < 0 ? '↓' : '•');
-      return '$arrow $pctStr% ($absDelta) ${strings.vsLastMonth}';
+      return '$arrow $pctStr% ($absDelta) $vsLabel';
     }
-    return '$absDelta ${strings.vsLastMonth}';
+    return '$absDelta $vsLabel';
   }
 
   static String _buildCss({

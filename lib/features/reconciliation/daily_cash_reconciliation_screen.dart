@@ -2024,6 +2024,7 @@ class _ReconciliationConfirmSheetState
       ref.invalidate(transactionsListProvider);
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(periodReportProvider);
       ref.invalidate(monthlyBudgetsProvider);
       ref.invalidate(projectsOverviewProvider);
       ref.invalidate(_reconciliationMonthEntriesProvider);

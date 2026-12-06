@@ -112,6 +112,7 @@ class SettingsScreen extends ConsumerWidget {
         ref.invalidate(currentMembershipProvider);
         ref.invalidate(dashboardSummaryProvider);
         ref.invalidate(monthlyReportProvider);
+        ref.invalidate(periodReportProvider);
       } catch (error) {
         if (!context.mounted) {
           return;
@@ -665,6 +666,7 @@ Future<void> _runLeaveOrDelete(
     container.invalidate(_currentMonthEntriesCountProvider);
     container.invalidate(dashboardSummaryProvider);
     container.invalidate(monthlyReportProvider);
+    container.invalidate(periodReportProvider);
     // Wait for the membership to resolve to "none" so the router guard lands
     // on /setup before we optionally continue to the scanner.
     await container.read(currentMembershipProvider.future);
@@ -1171,6 +1173,7 @@ class _MembersManagementSheetState
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(periodReportProvider);
       if (mounted) {
         setState(() => _removingMemberId = null);
       }
@@ -1699,6 +1702,7 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
       ref.invalidate(currentMembershipProvider);
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(monthlyReportProvider);
+      ref.invalidate(periodReportProvider);
       if (mounted) {
         Navigator.of(context).pop();
       }

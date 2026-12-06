@@ -10,6 +10,7 @@ import '../../features/onboarding/onboarding_repository.dart';
 import '../../features/planning/planning_models.dart';
 import '../../features/planning/planning_repository.dart';
 import '../../features/reports/reports_repository.dart';
+import '../../features/reports/report_period.dart';
 import '../../features/transactions/transactions_repository.dart';
 import '../models/accounting_models.dart';
 
@@ -85,6 +86,7 @@ class DemoLedgerStore
         TransactionsRepository,
         AssetsAndSettingsRepository,
         ReportsRepository,
+        PeriodReportsRepository,
         PlanningRepository {
   DemoLedgerStore() {
     _seedRealisticBangladeshiFamily();
@@ -656,9 +658,6 @@ class DemoLedgerStore
     return DateTime(s.year, s.month + 1, 0);
   }
 
-  String _ymOf(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
-
   _DemoAccountRecord _accById(String id) =>
       _accounts.firstWhere((_DemoAccountRecord a) => a.id == id);
 
@@ -1210,9 +1209,27 @@ class DemoLedgerStore
   Future<MonthlyReportData> fetchMonthlyReport({
     required String familyId,
     required String yearMonth,
-  }) async {
-    final DateTime start = _monthStart(yearMonth);
-    final DateTime end = _monthEnd(yearMonth);
+  }) async =>
+      _buildReport(ReportRange.month(yearMonth));
+
+  @override
+  Future<MonthlyReportData> fetchPeriodReport({
+    required String familyId,
+    required ReportRange range,
+  }) async =>
+      _buildReport(range);
+
+  String _trendKey(ReportRange r) => switch (r.period) {
+        ReportPeriod.month => r.yearMonth,
+        ReportPeriod.year => '${r.start.year}',
+        _ => r.startIso,
+      };
+
+  MonthlyReportData _buildReport(ReportRange range) {
+    final bool isMonth = range.period == ReportPeriod.month;
+    final String yearMonth = range.yearMonth;
+    final DateTime start = range.start;
+    final DateTime end = range.end;
     final DateTime prevEnd = start.subtract(const Duration(days: 1));
 
     int endAssets = 0;
@@ -1337,8 +1354,9 @@ class DemoLedgerStore
 
     final List<MonthlyTrendPoint> trend = <MonthlyTrendPoint>[];
     for (int offset = 5; offset >= 0; offset--) {
-      final DateTime mStart = DateTime(start.year, start.month - offset, 1);
-      final DateTime mEnd = DateTime(mStart.year, mStart.month + 1, 0);
+      final ReportRange bucket = range.shift(-offset);
+      final DateTime mStart = bucket.start;
+      final DateTime mEnd = bucket.end;
       int mInc = 0;
       int mExp = 0;
       for (final _DemoEntry e in _entries) {
@@ -1364,7 +1382,7 @@ class DemoLedgerStore
       }
       trend.add(
         MonthlyTrendPoint(
-          yearMonth: _ymOf(mStart),
+          yearMonth: _trendKey(bucket),
           incomePaisa: mInc,
           expensePaisa: mExp,
           netWorthPaisa: aSum - lSum,
@@ -1374,7 +1392,7 @@ class DemoLedgerStore
 
     return MonthlyReportData(
       yearMonth: yearMonth,
-      isLocked: _lockedYearMonths.contains(yearMonth),
+      isLocked: isMonth && _lockedYearMonths.contains(yearMonth),
       monthIncomePaisa: monthIncome,
       monthExpensePaisa: monthExpense,
       monthSurplusPaisa: monthIncome - monthExpense,
@@ -1390,6 +1408,9 @@ class DemoLedgerStore
       memberSummary: memberSummary,
       balanceSheetAccounts: bsAccounts,
       sixMonthTrend: trend,
+      period: range.period.code,
+      periodStart: isMonth ? null : range.startIso,
+      periodEnd: isMonth ? null : range.endIso,
     );
   }
 

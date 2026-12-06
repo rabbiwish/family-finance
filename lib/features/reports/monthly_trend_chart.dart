@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import 'report_period.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/theme/app_theme.dart';
@@ -19,8 +20,11 @@ class MonthlyTrendChart extends StatefulWidget {
     required this.currencySymbol,
     required this.locale,
     this.hideAmount = false,
+    this.period = ReportPeriod.month,
   });
 
+  /// Length of each trend bucket (labels and title follow it).
+  final ReportPeriod period;
   final List<MonthlyTrendPoint> trendPoints;
   final String currencySymbol;
   final AppLocale locale;
@@ -144,11 +148,11 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
             show: true,
             getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
                 FlDotCirclePainter(
-              radius: 3.2,
-              color: AppColors.incomeGreen,
-              strokeWidth: 1.5,
-              strokeColor: Colors.white,
-            ),
+                  radius: 3.2,
+                  color: AppColors.incomeGreen,
+                  strokeWidth: 1.5,
+                  strokeColor: Colors.white,
+                ),
           ),
           belowBarData: BarAreaData(
             show: true,
@@ -174,11 +178,11 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
             show: true,
             getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
                 FlDotCirclePainter(
-              radius: 3.2,
-              color: AppColors.expenseRed,
-              strokeWidth: 1.5,
-              strokeColor: Colors.white,
-            ),
+                  radius: 3.2,
+                  color: AppColors.expenseRed,
+                  strokeWidth: 1.5,
+                  strokeColor: Colors.white,
+                ),
           ),
           belowBarData: BarAreaData(
             show: true,
@@ -215,11 +219,11 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
           show: true,
           getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
               FlDotCirclePainter(
-            radius: 3.5,
-            color: AppColors.indigoStart,
-            strokeWidth: 1.5,
-            strokeColor: Colors.white,
-          ),
+                radius: 3.5,
+                color: AppColors.indigoStart,
+                strokeWidth: 1.5,
+                strokeColor: Colors.white,
+              ),
         ),
         belowBarData: BarAreaData(
           show: true,
@@ -240,8 +244,9 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
   Widget build(BuildContext context) {
     final AppStrings strings = AppStrings.of(widget.locale);
     final List<MonthlyTrendPoint> points = widget.trendPoints;
-    final ({double minY, double maxY, double interval}) bounds =
-        _computeBounds(points);
+    final ({double minY, double maxY, double interval}) bounds = _computeBounds(
+      points,
+    );
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -250,7 +255,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            strings.sixMonthTrendTitle,
+            widget.period.trendTitle(strings),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
@@ -388,7 +393,16 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                             meta: meta,
                             space: 6,
                             child: Text(
-                              _shortMonthLabel(points[idx].yearMonth, strings),
+                              widget.period == ReportPeriod.month
+                                  ? _shortMonthLabel(
+                                      points[idx].yearMonth,
+                                      strings,
+                                    )
+                                  : trendBucketShortLabel(
+                                      points[idx].yearMonth,
+                                      widget.period,
+                                      strings,
+                                    ),
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -412,9 +426,11 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                         return touchedSpots.map((LineBarSpot spot) {
                           final int idx = spot.x.round();
                           final String monthPrefix =
-                              idx >= 0 && idx < points.length && spot.barIndex == 0
-                                  ? '${strings.formatMonthYear(points[idx].yearMonth)}\n'
-                                  : '';
+                              idx >= 0 &&
+                                  idx < points.length &&
+                                  spot.barIndex == 0
+                              ? '${strings.formatMonthYear(points[idx].yearMonth)}\n'
+                              : '';
                           final int paisa = (spot.y * 100.0).round();
                           final String formatted = PaisaFormatter.format(
                             paisa,
@@ -437,8 +453,8 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                               fontWeight: FontWeight.w600,
                               color: _mode == _TrendMode.cashflow
                                   ? (spot.barIndex == 0
-                                      ? const Color(0xFF86EFAC)
-                                      : const Color(0xFFFCA5A5))
+                                        ? const Color(0xFF86EFAC)
+                                        : const Color(0xFFFCA5A5))
                                   : Colors.white,
                             ),
                           );
