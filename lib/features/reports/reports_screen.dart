@@ -290,13 +290,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           accountType: AccountType.expense,
         ),
         const SizedBox(height: 16),
-        _ZeroSpendCategoriesCard(
-          unspent: report.unspentExpenseCategories,
-          currencySymbol: currencySymbol,
-          locale: locale,
-          strings: strings,
-        ),
-        const SizedBox(height: 16),
         _CategoryProgressCard(
           title: strings.incomeSourcesTitle,
           categories: report.incomeByCategory,
@@ -1422,106 +1415,6 @@ class _CategoryProgressCard extends StatelessWidget {
                   ),
                 );
               }),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ZeroSpendCategoriesCard extends StatelessWidget {
-  const _ZeroSpendCategoriesCard({
-    required this.unspent,
-    required this.currencySymbol,
-    required this.locale,
-    required this.strings,
-  });
-
-  final List<UnspentCategory> unspent;
-  final String currencySymbol;
-  final AppLocale locale;
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final String zeroAmount = PaisaFormatter.format(
-      0,
-      symbol: currencySymbol,
-      locale: locale,
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.elevatedCardDecoration(radius: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            strings.whereNotSpentTitleForSymbol(currencySymbol),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          if (unspent.isEmpty)
-            Text(
-              strings.allCategoriesSpent,
-              style: Theme.of(context).textTheme.bodyMedium,
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: unspent.map((UnspentCategory cat) {
-                final Color subColor = colorForSubCategory(
-                  name: cat.name,
-                  accountType: AccountType.expense,
-                );
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.canvasTop,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppColors.borderSubtle),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        iconForSubCategory(
-                          name: cat.name,
-                          accountType: AccountType.expense,
-                        ),
-                        size: 13,
-                        color: subColor,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          cat.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        zeroAmount,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
             ),
         ],
       ),

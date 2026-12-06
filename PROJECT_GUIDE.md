@@ -294,3 +294,8 @@ Template for new entries:
 **Prompt (summary):** Fix the listed limitations and make the app production ready.
 **What was done:** Added the missing Loans page (migration 017 applied to the DB and appended to `setup_all_in_one.sql`, route `/loans`, Home and Accounts tiles, installments in the Home to-do card, quick-entry prefill). Reports header title/month row no longer truncates (Wrap layout). Font sizes and corner radii normalised to a small scale across all screens. Built APK v14.
 **Verification / notes:** analyze clean, 142 tests pass; loans RPCs tested with a rolled-back DB transaction; Loans and Reports pages checked in a 375 px browser. Hard-coded colours on older screens are only partly unified; not tested on a physical device.
+
+### 2026-12-06 — Remove "zero-spend categories" section
+**Prompt (summary):** Why would a user need to know where nothing was spent? (Also: wants a professional printable PDF design with samples to choose from.)
+**What was done:** Removed the "কোথায় খরচ হলো না" card from the Reports screen and the section from the PDF; tests adjusted. The data field `unspentExpenseCategories` stays in the model but is unused in the UI. PDF redesign: sample layouts prepared for the user to choose (not implemented yet).
+**Verification / notes:** analyze clean, 142 tests pass.

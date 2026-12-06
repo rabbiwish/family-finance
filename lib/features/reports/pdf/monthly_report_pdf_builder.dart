@@ -128,7 +128,6 @@ class MonthlyReportPdfBuilder {
         .where((FamilyAccount a) => a.accountType == AccountType.liability)
         .toList();
 
-    final String zeroText = money(0);
     final String assetsText = money(report.endTotalAssetsPaisa);
     final String liabText = money(report.endTotalLiabilitiesPaisa);
     final String equityText = money(report.endTotalEquityPaisa);
@@ -274,26 +273,6 @@ class MonthlyReportPdfBuilder {
 </div>
 ''');
       }
-    }
-    buffer.writeln('</section>');
-
-    // 5. Zero-Spend Expense Categories ("কোথায় খরচ হলো না")
-    buffer.writeln('<section class="card section">');
-    buffer.writeln(
-      '<h2 class="section-title">${escapeHtml(strings.isBengali ? 'কোথায় খরচ হলো না ($zeroText)' : 'Zero-Spend Categories ($zeroText)')}</h2>',
-    );
-    if (report.unspentExpenseCategories.isEmpty) {
-      buffer.writeln(
-        '<p class="empty-note">${escapeHtml(strings.allCategoriesSpent)}</p>',
-      );
-    } else {
-      buffer.writeln('<div class="pill-wrap">');
-      for (final UnspentCategory item in report.unspentExpenseCategories) {
-        buffer.writeln(
-          '<span class="zero-pill">${escapeHtml(item.name)} · <strong>$zeroText</strong></span>',
-        );
-      }
-      buffer.writeln('</div>');
     }
     buffer.writeln('</section>');
 
@@ -824,15 +803,6 @@ tr {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.zero-pill {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #F6F7FB;
-  border: 1px solid #E5E7EB;
-  font-size: 11px;
-  color: #374151;
 }
 .empty-note {
   margin: 4px 0;

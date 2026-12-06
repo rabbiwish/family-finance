@@ -364,11 +364,6 @@ void main() {
         expect(html, contains('বাজার ও খাবার'));
         expect(html, contains('বাসা ভাড়া'));
 
-        // 5. Zero-Spend Categories
-        expect(html, contains('কোথায় খরচ হলো না'));
-        expect(html, contains('শিক্ষা'));
-        expect(html, contains('চিকিৎসা'));
-        expect(html, contains('৳০'));
 
         // 6. Member Summary with separate Internal Transfer column + Balance Sheet Balanced badge
         expect(html, contains('রকিব'));
@@ -453,10 +448,6 @@ void main() {
         expect(html, isNot(contains('NaN')));
         expect(html, isNot(contains('Infinity')));
         expect(html, contains('৳১২,৪৫,০০০'));
-        expect(html, contains('কোথায় খরচ হলো না'));
-        expect(html, contains('বাজার ও খাবার'));
-        expect(html, contains('বাসা ভাড়া'));
-        expect(html, contains('শিক্ষা'));
         expect(html, contains('চলমান'));
       },
     );
@@ -552,7 +543,6 @@ void main() {
         expect(html, contains('&lt;script&gt;member&lt;/script&gt;'));
         expect(html, contains('Bank &gt; Cash &amp; &quot;Card&quot;'));
         expect(html, contains('Food &amp; &quot;Drinks&quot;'));
-        expect(html, contains('&lt;b&gt;Travel&lt;/b&gt;'));
       },
     );
 
@@ -765,14 +755,7 @@ void main() {
         expect(find.text('বাজার ও খাবার'), findsOneWidget);
         expect(find.text('৫০%'), findsOneWidget);
 
-        await tester.scrollUntilVisible(
-          find.text('শিক্ষা'),
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('কোথায় খরচ হলো না (৳০)'), findsOneWidget);
-        expect(find.text('শিক্ষা'), findsOneWidget);
-        expect(find.text('চিকিৎসা'), findsOneWidget);
+        expect(find.text('কোথায় খরচ হলো না (৳০)'), findsNothing);
 
         await tester.scrollUntilVisible(
           find.text(AppStrings.of(AppLocale.bn).balancedBadge),
@@ -887,15 +870,7 @@ void main() {
         expect(find.byKey(const Key('export_pdf_button')), findsOneWidget);
         expect(find.textContaining('NaN'), findsNothing);
         expect(find.textContaining('Infinity'), findsNothing);
-
-        await tester.scrollUntilVisible(
-          find.text('Groceries'),
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Zero-Spend Categories'), findsOneWidget);
-        expect(find.text('Groceries'), findsOneWidget);
-        expect(find.text('Transport'), findsOneWidget);
+        expect(find.text('Zero-Spend Categories'), findsNothing);
 
         await tester.scrollUntilVisible(
           find.text(AppStrings.of(AppLocale.en).balancedBadge),

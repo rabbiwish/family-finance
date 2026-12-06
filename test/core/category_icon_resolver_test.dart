@@ -1457,14 +1457,6 @@ void main() {
           250,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.scrollUntilVisible(
-          find.text('গ্যাস বিল (লাইন/সিলিন্ডার)'),
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.byIcon(Icons.bolt_rounded), findsAtLeastNWidgets(1));
-        expect(find.byIcon(Icons.medication_rounded), findsAtLeastNWidgets(1));
-        expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('ক্যাশব্যাক ও কার্ড রিওয়ার্ড'),
