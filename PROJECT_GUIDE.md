@@ -319,3 +319,8 @@ Template for new entries:
 **Prompt (summary):** On iPhone the PDF button opened a print preview of the app screen itself (not the chosen statement design); "what's the point?".
 **What was done:** The hidden-iframe `print()` is ignored by iOS browsers, which print the whole host page. Web export now opens the report HTML in its own new tab (opened synchronously inside the tap so popups are allowed, filled once the HTML is ready) with a sticky "PDF সেভ / প্রিন্ট" button (hidden when printing). Printing from that tab prints only the statement design. `printHtmlDocument` now takes `Future<String>`.
 **Verification / notes:** analyze clean, 142 tests pass. Needs confirmation on a real iPhone (print preview → share → Save to Files).
+
+### 2026-12-06 — "Still the same" after the web PDF fix
+**Prompt (summary):** iPhone still showed the old print preview of the app page.
+**What was done:** The deploy workflow had pushed `deploy: 2a4bbbb` to `gh-pages`, but GitHub Pages never ran its "pages build and deployment" for it, so the live site kept serving `51feb4b`. Pushed an empty commit to `gh-pages` to retrigger Pages; the live `main.dart.js` now contains the new-tab print code (index stamp `2a4bbbb-23`).
+**Verification / notes:** confirmed with curl on the live site. If a deploy looks stale again, compare the `?v=` stamp in the live `index.html` with the latest commit.
