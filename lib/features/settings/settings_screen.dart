@@ -18,6 +18,7 @@ import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'family_membership_repository.dart';
 import 'qr_invite_sheet.dart';
 
 final FutureProvider<int> _currentMonthEntriesCountProvider =
@@ -270,6 +271,84 @@ class SettingsScreen extends ConsumerWidget {
                           membership!.family.id,
                           strings,
                         ),
+                      ),
+                    ),
+                  ],
+                  if (membership != null) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        strings.isBengali ? 'পরিবার সদস্যপদ' : 'Family Membership',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                      ),
+                    ),
+                    Container(
+                      decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                      child: Column(
+                        children: <Widget>[
+                          _SettingsActionTile(
+                            key: const Key('settings_join_other_family_tile'),
+                            icon: Icons.qr_code_scanner_rounded,
+                            iconBg: AppColors.transferSoft,
+                            iconFg: AppColors.royalBlue,
+                            title: strings.isBengali
+                                ? 'ক্যামেরায় QR স্ক্যান করে নতুন পরিবারে যোগ দিন'
+                                : 'Join another family (scan QR)',
+                            subtitle: strings.isBengali
+                                ? 'বর্তমান পরিবার ছেড়ে নতুন পরিবারে যোগ দিন'
+                                : 'Leave this family and join a new one',
+                            onTap: () => _confirmLeaveFamily(
+                              context,
+                              ref,
+                              membership,
+                              strings,
+                              thenScanQr: true,
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          _SettingsActionTile(
+                            key: const Key('settings_leave_family_tile'),
+                            icon: Icons.logout_rounded,
+                            iconBg: const Color(0xFFFEF3C7),
+                            iconFg: const Color(0xFFD97706),
+                            title: strings.isBengali
+                                ? 'পরিবার থেকে বের হয়ে যান'
+                                : 'Leave family',
+                            subtitle: strings.isBengali
+                                ? 'আপনার সদস্যপদ বাতিল হবে, পরিবারের ডেটা থাকবে'
+                                : 'Your membership ends; family data stays',
+                            onTap: () => _confirmLeaveFamily(
+                              context,
+                              ref,
+                              membership,
+                              strings,
+                            ),
+                          ),
+                          if (isHead) ...<Widget>[
+                            const Divider(height: 1),
+                            _SettingsActionTile(
+                              key: const Key('settings_delete_family_tile'),
+                              icon: Icons.delete_forever_rounded,
+                              iconBg: const Color(0xFFFEE2E2),
+                              iconFg: AppColors.expenseRed,
+                              title: strings.isBengali
+                                  ? 'পরিবার ডিলিট করুন'
+                                  : 'Delete family',
+                              subtitle: strings.isBengali
+                                  ? 'পরিবার ও সকল ডেটা সবার জন্য স্থায়ীভাবে মুছুন'
+                                  : 'Permanently erase the family and all data for everyone',
+                              onTap: () => _confirmDeleteFamily(
+                                context,
+                                ref,
+                                membership,
+                                strings,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
@@ -529,6 +608,195 @@ Future<void> _confirmAndResetAllData(
           behavior: SnackBarBehavior.floating,
         ),
       );
+  }
+}
+
+/// Confirmation word the Head must type before the family is deleted.
+const String kDeleteFamilyConfirmWord = 'DELETE';
+
+String _mapMembershipError(Object error, AppStrings strings) {
+  final String msg = error.toString();
+  if (msg.contains('HEAD_HAS_MEMBERS')) {
+    return strings.isBengali
+        ? 'অন্য সদস্য থাকতে প্রধান বের হতে পারবেন না। আগে সদস্যদের সরান অথবা পরিবার ডিলিট করুন।'
+        : 'The head cannot leave while other members remain. Remove them first or delete the family.';
+  }
+  return mapHeadAdminError(error, strings);
+}
+
+/// Leaves the current family; optionally continues to the QR scanner so the
+/// user can join a different family straight away.
+Future<void> _confirmLeaveFamily(
+  BuildContext context,
+  WidgetRef ref,
+  ActiveFamilyContext membership,
+  AppStrings strings, {
+  bool thenScanQr = false,
+}) async {
+  final bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(
+        strings.isBengali ? 'পরিবার থেকে বের হবেন?' : 'Leave this family?',
+      ),
+      content: Text(
+        strings.isBengali
+            ? 'আপনি "${membership.family.name}" পরিবারের সদস্যপদ হারাবেন এবং এর ডেটা আর দেখতে পারবেন না।${thenScanQr ? ' এরপর QR স্ক্যান করে নতুন পরিবারে যোগ দিতে পারবেন।' : ''}'
+            : 'You will lose access to "${membership.family.name}" and its data.${thenScanQr ? ' Then you can scan a QR code to join a new family.' : ''}',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm_leave_family_button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.expenseRed,
+            minimumSize: const Size(100, 42),
+          ),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(strings.isBengali ? 'বের হয়ে যান' : 'Leave'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) {
+    return;
+  }
+  await _runLeaveOrDelete(
+    context,
+    ref,
+    strings,
+    action: (FamilyMembershipRepository repo) =>
+        repo.leaveFamily(membership.family.id),
+    thenScanQr: thenScanQr,
+  );
+}
+
+Future<void> _confirmDeleteFamily(
+  BuildContext context,
+  WidgetRef ref,
+  ActiveFamilyContext membership,
+  AppStrings strings,
+) async {
+  final bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext dialogContext) =>
+        _DeleteFamilyDialog(strings: strings, familyName: membership.family.name),
+  );
+  if (confirmed != true || !context.mounted) {
+    return;
+  }
+  await _runLeaveOrDelete(
+    context,
+    ref,
+    strings,
+    action: (FamilyMembershipRepository repo) =>
+        repo.deleteFamily(membership.family.id),
+  );
+}
+
+Future<void> _runLeaveOrDelete(
+  BuildContext context,
+  WidgetRef ref,
+  AppStrings strings, {
+  required Future<void> Function(FamilyMembershipRepository repo) action,
+  bool thenScanQr = false,
+}) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final GoRouter router = GoRouter.of(context);
+  final ProviderContainer container = ProviderScope.containerOf(context);
+  try {
+    await action(container.read(familyMembershipRepositoryProvider));
+    container.invalidate(currentMembershipProvider);
+    container.invalidate(familyLedgerMetadataProvider);
+    container.invalidate(_currentMonthEntriesCountProvider);
+    container.invalidate(dashboardSummaryProvider);
+    container.invalidate(monthlyReportProvider);
+    // Wait for the membership to resolve to "none" so the router guard lands
+    // on /setup before we optionally continue to the scanner.
+    await container.read(currentMembershipProvider.future);
+    router.go(thenScanQr ? '/setup/scan-qr' : '/setup');
+  } catch (error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(_mapMembershipError(error, strings)),
+          backgroundColor: AppColors.expenseRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+}
+
+class _DeleteFamilyDialog extends StatefulWidget {
+  const _DeleteFamilyDialog({required this.strings, required this.familyName});
+
+  final AppStrings strings;
+  final String familyName;
+
+  @override
+  State<_DeleteFamilyDialog> createState() => _DeleteFamilyDialogState();
+}
+
+class _DeleteFamilyDialogState extends State<_DeleteFamilyDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings strings = widget.strings;
+    final bool matches = _controller.text.trim() == kDeleteFamilyConfirmWord;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(strings.isBengali ? 'পরিবার ডিলিট?' : 'Delete family?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            strings.isBengali
+                ? '"${widget.familyName}" পরিবার, সকল সদস্য, অ্যাকাউন্ট, লেনদেন, বাজেট ও প্রকল্প সবার জন্য স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।'
+                : '"${widget.familyName}" with all members, accounts, transactions, budgets and projects will be permanently deleted for everyone. This cannot be undone.',
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const Key('delete_family_confirm_input'),
+            controller: _controller,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: strings.isBengali
+                  ? 'নিশ্চিত করতে $kDeleteFamilyConfirmWord লিখুন'
+                  : 'Type $kDeleteFamilyConfirmWord to confirm',
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm_delete_family_button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.expenseRed,
+            minimumSize: const Size(100, 42),
+          ),
+          onPressed: matches ? () => Navigator.of(context).pop(true) : null,
+          child: Text(strings.isBengali ? 'ডিলিট করুন' : 'Delete'),
+        ),
+      ],
+    );
   }
 }
 
