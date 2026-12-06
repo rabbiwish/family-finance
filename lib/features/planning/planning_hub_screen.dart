@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -1532,6 +1533,7 @@ class _EditCategoryBudgetSheetState
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _amountController),
               labelText: strings.isBengali
                   ? 'মাসিক বাজেট (০ দিলে মুছে যাবে)'
                   : 'Monthly Budget (0 to clear)',
@@ -1732,6 +1734,7 @@ class _CreateProjectSheetState extends ConsumerState<_CreateProjectSheet> {
             controller: _budgetController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _budgetController),
               labelText: strings.isBengali
                   ? 'লক্ষ্য বাজেট (ঐচ্ছিক)'
                   : 'Target Budget (Optional)',

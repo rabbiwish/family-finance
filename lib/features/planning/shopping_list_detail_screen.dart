@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -1580,6 +1581,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
+                    suffixIcon: CalculatorButton(controller: _estController),
                     labelText:
                         strings.isBengali ? 'আনুমানিক দাম' : 'Estimated',
                     prefixText: '$symbol ',
@@ -1825,6 +1827,7 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _priceController),
               labelText: strings.isBengali ? 'আসল দাম' : 'Actual Price',
               prefixText: '$symbol ',
               hintText: PaisaFormatter.toLocalizedDigits('0', locale),

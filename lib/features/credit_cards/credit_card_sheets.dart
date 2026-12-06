@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -253,6 +254,7 @@ class _CreditCardFormSheetState extends ConsumerState<CreditCardFormSheet> {
                   controller: _limit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
+                    suffixIcon: CalculatorButton(controller: _limit),
                     labelText: tr(s, 'ক্রেডিট লিমিট (ব্যাংকের টাকা)', 'Credit limit (bank\'s money)'),
                     prefixText: '$symbol ',
                   ),
@@ -292,6 +294,7 @@ class _CreditCardFormSheetState extends ConsumerState<CreditCardFormSheet> {
                     controller: _opening,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
+                      suffixIcon: CalculatorButton(controller: _opening),
                       labelText: tr(s, 'এখন কার্ডে বকেয়া (থাকলে)', 'Currently owed on the card (if any)'),
                       prefixText: '$symbol ',
                     ),
@@ -547,6 +550,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
             onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _amount, onApplied: () => setState(() {})),
               labelText: tr(s, 'বিলের টাকা (কার্ডের বকেয়া কমবে)', 'Bill amount (reduces what you owe)'),
               prefixText: '$symbol ',
             ),
@@ -558,6 +562,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
             onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _interest, onApplied: () => setState(() {})),
               labelText: tr(s, 'দেরির সুদ / ফি (থাকলে)', 'Late interest / fees (if any)'),
               prefixText: '$symbol ',
             ),

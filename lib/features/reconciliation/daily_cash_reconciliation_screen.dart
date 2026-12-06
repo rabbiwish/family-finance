@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -875,6 +876,7 @@ class _BalanceInputColumn extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
           decoration: InputDecoration(
+            suffixIcon: enabled ? CalculatorButton(controller: controller) : null,
             prefixText: '$symbol ',
             prefixStyle: const TextStyle(
               fontSize: 16,
@@ -1849,6 +1851,7 @@ class _ReconciliationDraftItemSheetState
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _amountController),
               prefixText: '${widget.currencySymbol} ',
               prefixStyle: const TextStyle(
                 fontSize: 18,

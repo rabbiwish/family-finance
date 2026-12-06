@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -1446,6 +1447,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       color: AppColors.textPrimary,
                     ),
                     decoration: InputDecoration(
+                      suffixIcon: CalculatorButton(controller: _amountController),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -1540,6 +1542,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           controller: _interestController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
+            suffixIcon: CalculatorButton(controller: _interestController),
             labelText: strings.interestAmountLabel,
             prefixText: '$symbol ',
           ),

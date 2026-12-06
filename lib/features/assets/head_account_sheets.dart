@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -420,6 +421,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                     decimal: true,
                   ),
                   decoration: InputDecoration(
+                    suffixIcon: CalculatorButton(controller: _openingController),
                     labelText:
                         '${strings.openingBalanceLabel} (${strings.isBengali ? 'ঐচ্ছিক' : 'Optional'})',
                     prefixText: '$currencySymbol ',
@@ -673,6 +675,7 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() => _errorMessage = null),
             decoration: InputDecoration(
+              suffixIcon: CalculatorButton(controller: _valueController, onApplied: () => setState(() => _errorMessage = null)),
               labelText: strings.newMarketValueLabel,
               prefixText: '$currencySymbol ',
               prefixIcon: const Icon(Icons.trending_up_rounded),
@@ -935,6 +938,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                 decimal: true,
               ),
               decoration: InputDecoration(
+                suffixIcon: CalculatorButton(controller: _balanceController),
                 labelText: strings.isBengali
                     ? 'বর্তমান ব্যালেন্স'
                     : 'Current balance',

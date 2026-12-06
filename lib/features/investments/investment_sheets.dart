@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -729,6 +730,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                     controller: _principal,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
+                      suffixIcon: CalculatorButton(controller: _principal),
                       labelText: isDps
                           ? tr(s, 'শুরুতে জমা দেওয়া টাকা (ঐচ্ছিক)', 'Initial deposit (optional)')
                           : tr(s, 'আসল (বিনিয়োগের পরিমাণ)', 'Principal'),
@@ -741,6 +743,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                     controller: _installment,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
+                      suffixIcon: CalculatorButton(controller: _installment),
                       labelText: tr(s, 'মাসিক কিস্তি (ফাঁকা = পরিবর্তনশীল)', 'Monthly installment (blank = variable)'),
                       prefixText: '$symbol ',
                     ),
@@ -751,6 +754,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                     controller: _expectedInterest,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
+                      suffixIcon: CalculatorButton(controller: _expectedInterest),
                       labelText: tr(s, 'মেয়াদশেষে প্রত্যাশিত মোট সুদ', 'Expected total interest at maturity'),
                       prefixText: '$symbol ',
                     ),
@@ -1113,6 +1117,7 @@ class _InvestmentPaymentSheetState
               onChanged: (_) => setState(() {}),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
+                suffixIcon: CalculatorButton(controller: _gross, onApplied: () => setState(() {})),
                 labelText: tr(s, 'মোট মুনাফা (TDS কাটার আগে)', 'Gross profit (before TDS)'),
                 prefixText: '$symbol ',
               ),
@@ -1124,6 +1129,7 @@ class _InvestmentPaymentSheetState
               onChanged: (_) => setState(() {}),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
+                suffixIcon: CalculatorButton(controller: _tds, onApplied: () => setState(() {})),
                 labelText: tr(s, 'কাটা TDS', 'TDS deducted'),
                 prefixText: '$symbol ',
               ),
@@ -1137,6 +1143,7 @@ class _InvestmentPaymentSheetState
               onChanged: (_) => setState(() {}),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
+                suffixIcon: CalculatorButton(controller: _principal, onApplied: () => setState(() {})),
                 labelText: isInstallment
                     ? tr(s, 'কিস্তির পরিমাণ', 'Installment amount')
                     : tr(s, 'ফেরত আসা আসল', 'Principal returned'),
