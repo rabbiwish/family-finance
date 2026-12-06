@@ -315,10 +315,25 @@ Template for new entries:
 **What was done:** `quick_entry_sheet.dart`: the category dropdown field plus chip row was replaced by a 4-column grid of icon tiles (7 category tiles + a "More" tile that opens the full grouped picker); tile order = recently used categories first (remembered locally in `quick_entry_recent_categories`), then everyday defaults; the selected category is highlighted with a check and its "group › name" shown below; long names are shortened ("কাঁচাবাজার (সবজি…)" → "কাঁচাবাজার"). Account pills now show name + balance on two lines; the selected one offers "Make this my default account", the default shows a star and is preselected next time (stored locally in `quick_entry_default_account`; used for expense/income/transfer/loan repayment defaults). Keys: `category_tile_<id>`, `open_all_categories_chip`, `set_default_account_button`, `default_account_caption`.
 **Verification / notes:** analyze clean, 142 tests pass (tests updated for tiles, new default-account assertions); checked in a 375 px browser. Default account/recents are per device (not synced across devices).
 
+### 2026-12-06 — APK v16
+**Prompt (summary):** "দাও" — build the APK with the quick-entry tile picker and default account.
+**What was done:** Built the release APK (v16) and uploaded it to Gofile: https://gofile.io/d/H7ookV3u
+**Verification / notes:** analyze clean and tests passing before the build.
+
+### 2026-12-06 — GitHub update status
+**Prompt (summary):** "Has GitHub been updated? Tell me the GitHub news."
+**What was done:** Checked: local `main` = `origin/main`; listed the commits pushed that day; the web deploy run for `51feb4b` was still running, earlier runs had succeeded. No code change.
+**Verification / notes:** `git fetch` / `git status`, GitHub Actions runs API.
+
 ### 2026-12-06 — Web PDF printed the whole app page, not the report
 **Prompt (summary):** On iPhone the PDF button opened a print preview of the app screen itself (not the chosen statement design); "what's the point?".
 **What was done:** The hidden-iframe `print()` is ignored by iOS browsers, which print the whole host page. Web export now opens the report HTML in its own new tab (opened synchronously inside the tap so popups are allowed, filled once the HTML is ready) with a sticky "PDF সেভ / প্রিন্ট" button (hidden when printing). Printing from that tab prints only the statement design. `printHtmlDocument` now takes `Future<String>`.
 **Verification / notes:** analyze clean, 142 tests pass. Needs confirmation on a real iPhone (print preview → share → Save to Files).
+
+### 2026-12-06 — "Check whether it reached GitHub; I still get the same thing"
+**Prompt (summary):** Check that the web PDF fix was uploaded; the iPhone still shows the old print preview.
+**What was done:** Confirmed `2a4bbbb` was on `main` and its deploy workflow succeeded; at that point I assumed a stale cache on the phone and gave cache-clearing steps (the real cause — Pages never published the build — was found in the next prompt).
+**Verification / notes:** git and Actions API checks only.
 
 ### 2026-12-06 — "Still the same" after the web PDF fix
 **Prompt (summary):** iPhone still showed the old print preview of the app page.
@@ -331,3 +346,8 @@ Template for new entries:
 - Reports: new `get_period_report(family, period, start, end)` RPC (migration `202612030018_period_reports.sql`, applied to Supabase) — the same report as `get_monthly_report` for any DAY / WEEK (Saturday–Friday) / MONTH / YEAR range, with a 6-bucket trend of the same period. App: `report_period.dart` (`ReportPeriod`, `ReportRange`, Bengali/English labels), `periodReportProvider` (monthly ranges reuse `monthlyReportProvider`; others cached offline as `period_report_*`), demo store serves the same ranges. Reports screen has a দৈনিক / সাপ্তাহিক / মাসিক / বাৎসরিক switch; arrows move by the selected period; KPI labels, "vs previous" text, trend title/axis and PDF title/labels follow the period; budget card and lock badge only on monthly.
 - Deploy: a faster workflow (checks in parallel with the build, plus an explicit Pages build request and a wait-until-live step) was written but could not be pushed: the local GitHub sign-in lacks the `workflow` scope. Saved for the user to apply.
 **Verification / notes:** analyze clean, 146 tests pass (new `report_period_test.dart`); demo web build checked at 390 px for all four periods; on the live database the MONTH result of `get_period_report` equals `get_monthly_report`, and year/week/day results are balanced.
+
+### 2026-12-06 — Is the guide up to date?
+**Prompt (summary):** "Is the file you were told to update regularly up to date?"
+**What was done:** Audited the Prompt Log: entries for APK v16, the two GitHub status checks and this question were missing; added them (backfilled in date order).
+**Verification / notes:** Pending from the previous prompt: the faster deploy workflow is still not on GitHub (needs a sign-in with `workflow` scope or an edit on github.com).
