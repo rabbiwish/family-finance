@@ -631,7 +631,7 @@ void main() {
 
         // HEAD admin tiles hidden
         expect(find.byKey(const Key('settings_qr_invite_tile')), findsNothing);
-        expect(find.byKey(const Key('settings_members_tile')), findsNothing);
+        expect(find.byKey(const Key('settings_members_tile')), findsOneWidget);
         expect(find.byKey(const Key('settings_categories_tile')), findsNothing);
         expect(find.byKey(const Key('settings_month_lock_tile')), findsNothing);
         expect(find.byKey(const Key('settings_family_currency_tile')), findsNothing);

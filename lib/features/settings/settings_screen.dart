@@ -21,27 +21,25 @@ import '../transactions/transactions_repository.dart';
 import 'family_membership_repository.dart';
 import 'qr_invite_sheet.dart';
 
-final FutureProvider<int> _currentMonthEntriesCountProvider =
-    FutureProvider<int>(
-  (Ref ref) async {
-    final ActiveFamilyContext? membership =
-        await ref.watch(currentMembershipProvider.future);
-    if (membership == null) {
-      return 0;
-    }
-    final DateTime now = DateTime.now();
-    final String currentYm =
-        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
-    final List<JournalEntrySummary> entries = await ref
-        .watch(transactionsRepositoryProvider)
-        .listTransactions(
-          membership.family.id,
-          TransactionFilter(yearMonth: currentYm),
-        );
-    return entries.length;
-  },
-  retry: (int _, Object _) => null,
-);
+final FutureProvider<int>
+_currentMonthEntriesCountProvider = FutureProvider<int>((Ref ref) async {
+  final ActiveFamilyContext? membership = await ref.watch(
+    currentMembershipProvider.future,
+  );
+  if (membership == null) {
+    return 0;
+  }
+  final DateTime now = DateTime.now();
+  final String currentYm =
+      '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+  final List<JournalEntrySummary> entries = await ref
+      .watch(transactionsRepositoryProvider)
+      .listTransactions(
+        membership.family.id,
+        TransactionFilter(yearMonth: currentYm),
+      );
+  return entries.length;
+}, retry: (int _, Object _) => null);
 
 /// Family & Settings screen featuring the dark-navy family profile header,
 /// Head-only admin controls (QR invite, members, categories, sequential month
@@ -54,12 +52,15 @@ class SettingsScreen extends ConsumerWidget {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
     final bool hideBalances = ref.watch(privacyHideBalancesProvider);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? metadata =
-        ref.watch(familyLedgerMetadataProvider).value;
-    final int? monthEntriesCount =
-        ref.watch(_currentMonthEntriesCountProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final FamilyLedgerMetadata? metadata = ref
+        .watch(familyLedgerMetadataProvider)
+        .value;
+    final int? monthEntriesCount = ref
+        .watch(_currentMonthEntriesCountProvider)
+        .value;
 
     final bool isHead = membership?.member.role == MemberRole.head;
     final int activeMembersCount = metadata != null
@@ -67,21 +68,22 @@ class SettingsScreen extends ConsumerWidget {
         : (membership != null ? 1 : 0);
     final int activeAccountsCount = metadata != null
         ? metadata.accounts
-            .where(
-              (FamilyAccount a) =>
-                  !a.isSystem &&
-                  !a.isArchived &&
-                  (a.accountType == AccountType.asset ||
-                      a.accountType == AccountType.liability),
-            )
-            .length
+              .where(
+                (FamilyAccount a) =>
+                    !a.isSystem &&
+                    !a.isArchived &&
+                    (a.accountType == AccountType.asset ||
+                        a.accountType == AccountType.liability),
+              )
+              .length
         : 0;
     final int entriesCount = monthEntriesCount ?? 0;
     final String currentCurrencyCode = membership?.family.currencyCode ?? 'USD';
     final String currentCurrencySymbol =
         membership?.family.currencySymbol ?? r'$';
-    final WorldCurrency? matchedCurrency =
-        findCurrencyByCode(currentCurrencyCode);
+    final WorldCurrency? matchedCurrency = findCurrencyByCode(
+      currentCurrencyCode,
+    );
     final String currencyBadgeText = matchedCurrency != null
         ? '${matchedCurrency.flag} $currentCurrencyCode ($currentCurrencySymbol)'
         : '$currentCurrencyCode ($currentCurrencySymbol)';
@@ -99,7 +101,9 @@ class SettingsScreen extends ConsumerWidget {
         return;
       }
       try {
-        await ref.read(assetsAndSettingsRepositoryProvider).updateFamilySettings(
+        await ref
+            .read(assetsAndSettingsRepositoryProvider)
+            .updateFamilySettings(
               familyId: membership.family.id,
               name: membership.family.name,
               currencyCode: picked.code,
@@ -151,7 +155,7 @@ class SettingsScreen extends ConsumerWidget {
                     locale: locale,
                     strings: strings,
                   ),
-                  if (isHead) ...<Widget>[
+                  if (membership != null) ...<Widget>[
                     const SizedBox(height: 18),
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -159,29 +163,30 @@ class SettingsScreen extends ConsumerWidget {
                         strings.isBengali
                             ? 'পরিবার ও অ্যাডমিন নিয়ন্ত্রণ'
                             : 'Family & Admin',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: AppColors.textSecondary),
                       ),
                     ),
                     Container(
                       decoration: AppTheme.elevatedCardDecoration(radius: 22),
                       child: Column(
                         children: <Widget>[
-                          _SettingsActionTile(
-                            key: const Key('settings_qr_invite_tile'),
-                            icon: Icons.qr_code_2_rounded,
-                            iconBg: AppColors.transferSoft,
-                            iconFg: AppColors.indigoStart,
-                            title: strings.isBengali
-                                ? 'QR কোড দেখান (সদস্য যোগ করুন)'
-                                : 'Show QR Code (Add Member)',
-                            subtitle: strings.isBengali
-                                ? '১৫ মিনিটের নিরাপদ আমন্ত্রণ লিংক'
-                                : '15-minute secure family invite',
-                            onTap: () => showQrInviteSheet(context),
-                          ),
-                          const Divider(height: 1),
+                          if (isHead) ...<Widget>[
+                            _SettingsActionTile(
+                              key: const Key('settings_qr_invite_tile'),
+                              icon: Icons.qr_code_2_rounded,
+                              iconBg: AppColors.transferSoft,
+                              iconFg: AppColors.indigoStart,
+                              title: strings.isBengali
+                                  ? 'QR কোড দেখান (সদস্য যোগ করুন)'
+                                  : 'Show QR Code (Add Member)',
+                              subtitle: strings.isBengali
+                                  ? '১৫ মিনিটের নিরাপদ আমন্ত্রণ লিংক'
+                                  : '15-minute secure family invite',
+                              onTap: () => showQrInviteSheet(context),
+                            ),
+                            const Divider(height: 1),
+                          ],
                           _SettingsActionTile(
                             key: const Key('settings_members_tile'),
                             icon: Icons.group_outlined,
@@ -195,173 +200,115 @@ class SettingsScreen extends ConsumerWidget {
                                 : 'View active or former members',
                             onTap: () => showBlurredModalSheet<void>(
                               context,
-                              child: const _MembersManagementSheet(),
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          _SettingsActionTile(
-                            key: const Key('settings_categories_tile'),
-                            icon: Icons.category_outlined,
-                            iconBg: const Color(0xFFEDE9FE),
-                            iconFg: AppColors.indigoStart,
-                            title: strings.categoryManagerTitle,
-                            subtitle: strings.isBengali
-                                ? 'আয় ও খরচের ক্যাটাগরি যোগ বা পরিবর্তন'
-                                : 'Add, rename, or archive categories',
-                            onTap: () => context.push('/settings/categories'),
-                          ),
-                          const Divider(height: 1),
-                          _SettingsActionTile(
-                            key: const Key('settings_month_lock_tile'),
-                            icon: Icons.lock_clock_outlined,
-                            iconBg: const Color(0xFFFEF3C7),
-                            iconFg: const Color(0xFFD97706),
-                            title: strings.monthLockTitle,
-                            subtitle: strings.isBengali
-                                ? 'ধারাবাহিকভাবে মাসিক হিসাব লক করুন'
-                                : 'Sequentially lock or unlock months',
-                            onTap: () => showBlurredModalSheet<void>(
-                              context,
-                              child: const _MonthLockSheet(),
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          _SettingsActionTile(
-                            key: const Key('settings_family_currency_tile'),
-                            icon: Icons.tune_rounded,
-                            iconBg: AppColors.transferSoft,
-                            iconFg: AppColors.royalBlue,
-                            title: strings.familyCurrencyTitle,
-                            subtitle:
-                                '${membership?.family.name ?? ''} · $currencyBadgeText',
-                            onTap: () => showBlurredModalSheet<void>(
-                              context,
-                              child: const _FamilyCurrencySheet(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(
-                        strings.isBengali ? 'বিপজ্জনক এলাকা' : 'Danger Zone',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: AppColors.expenseRed,
-                            ),
-                      ),
-                    ),
-                    Container(
-                      decoration: AppTheme.elevatedCardDecoration(radius: 22),
-                      child: _SettingsActionTile(
-                        key: const Key('settings_reset_all_data_tile'),
-                        icon: Icons.delete_forever_rounded,
-                        iconBg: const Color(0xFFFEE2E2),
-                        iconFg: AppColors.expenseRed,
-                        title: strings.isBengali
-                            ? 'সব ডেটা রিসেট করুন'
-                            : 'Reset All Data',
-                        subtitle: strings.isBengali
-                            ? 'সকল অ্যাকাউন্ট, লেনদেন, বাজেট ও প্রকল্প মুছুন'
-                            : 'Permanently erase all accounts & financial data',
-                        onTap: () => _confirmAndResetAllData(
-                          context,
-                          ref,
-                          membership!.family.id,
-                          strings,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (membership != null) ...<Widget>[
-                    const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(
-                        strings.isBengali ? 'পরিবার সদস্যপদ' : 'Family Membership',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                    ),
-                    Container(
-                      decoration: AppTheme.elevatedCardDecoration(radius: 22),
-                      child: Column(
-                        children: <Widget>[
-                          _SettingsActionTile(
-                            key: const Key('settings_join_other_family_tile'),
-                            icon: Icons.qr_code_scanner_rounded,
-                            iconBg: AppColors.transferSoft,
-                            iconFg: AppColors.royalBlue,
-                            title: strings.isBengali
-                                ? 'ক্যামেরায় QR স্ক্যান করে নতুন পরিবারে যোগ দিন'
-                                : 'Join another family (scan QR)',
-                            subtitle: strings.isBengali
-                                ? 'বর্তমান পরিবার ছেড়ে নতুন পরিবারে যোগ দিন'
-                                : 'Leave this family and join a new one',
-                            onTap: () => _confirmLeaveFamily(
-                              context,
-                              ref,
-                              membership,
-                              strings,
-                              thenScanQr: true,
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          _SettingsActionTile(
-                            key: const Key('settings_leave_family_tile'),
-                            icon: Icons.logout_rounded,
-                            iconBg: const Color(0xFFFEF3C7),
-                            iconFg: const Color(0xFFD97706),
-                            title: strings.isBengali
-                                ? 'পরিবার থেকে বের হয়ে যান'
-                                : 'Leave family',
-                            subtitle: strings.isBengali
-                                ? 'আপনার সদস্যপদ বাতিল হবে, পরিবারের ডেটা থাকবে'
-                                : 'Your membership ends; family data stays',
-                            onTap: () => _confirmLeaveFamily(
-                              context,
-                              ref,
-                              membership,
-                              strings,
+                              child: _MembersManagementSheet(
+                                onJoinOther: () => _confirmLeaveFamily(
+                                  context,
+                                  ref,
+                                  membership,
+                                  strings,
+                                  thenScanQr: true,
+                                ),
+                                onLeave: () => _confirmLeaveFamily(
+                                  context,
+                                  ref,
+                                  membership,
+                                  strings,
+                                ),
+                                onDelete: () => _confirmDeleteFamily(
+                                  context,
+                                  ref,
+                                  membership,
+                                  strings,
+                                ),
+                              ),
                             ),
                           ),
                           if (isHead) ...<Widget>[
                             const Divider(height: 1),
                             _SettingsActionTile(
-                              key: const Key('settings_delete_family_tile'),
-                              icon: Icons.delete_forever_rounded,
-                              iconBg: const Color(0xFFFEE2E2),
-                              iconFg: AppColors.expenseRed,
-                              title: strings.isBengali
-                                  ? 'পরিবার ডিলিট করুন'
-                                  : 'Delete family',
+                              key: const Key('settings_categories_tile'),
+                              icon: Icons.category_outlined,
+                              iconBg: const Color(0xFFEDE9FE),
+                              iconFg: AppColors.indigoStart,
+                              title: strings.categoryManagerTitle,
                               subtitle: strings.isBengali
-                                  ? 'পরিবার ও সকল ডেটা সবার জন্য স্থায়ীভাবে মুছুন'
-                                  : 'Permanently erase the family and all data for everyone',
-                              onTap: () => _confirmDeleteFamily(
+                                  ? 'আয় ও খরচের ক্যাটাগরি যোগ বা পরিবর্তন'
+                                  : 'Add, rename, or archive categories',
+                              onTap: () => context.push('/settings/categories'),
+                            ),
+                            const Divider(height: 1),
+                            _SettingsActionTile(
+                              key: const Key('settings_month_lock_tile'),
+                              icon: Icons.lock_clock_outlined,
+                              iconBg: const Color(0xFFFEF3C7),
+                              iconFg: const Color(0xFFD97706),
+                              title: strings.monthLockTitle,
+                              subtitle: strings.isBengali
+                                  ? 'ধারাবাহিকভাবে মাসিক হিসাব লক করুন'
+                                  : 'Sequentially lock or unlock months',
+                              onTap: () => showBlurredModalSheet<void>(
                                 context,
-                                ref,
-                                membership,
-                                strings,
+                                child: const _MonthLockSheet(),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            _SettingsActionTile(
+                              key: const Key('settings_family_currency_tile'),
+                              icon: Icons.tune_rounded,
+                              iconBg: AppColors.transferSoft,
+                              iconFg: AppColors.royalBlue,
+                              title: strings.familyCurrencyTitle,
+                              subtitle:
+                                  '${membership.family.name ?? ''} · $currencyBadgeText',
+                              onTap: () => showBlurredModalSheet<void>(
+                                context,
+                                child: const _FamilyCurrencySheet(),
                               ),
                             ),
                           ],
                         ],
                       ),
                     ),
+                    if (isHead) ...<Widget>[
+                      const SizedBox(height: 18),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 8),
+                        child: Text(
+                          strings.isBengali ? 'বিপজ্জনক এলাকা' : 'Danger Zone',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(color: AppColors.expenseRed),
+                        ),
+                      ),
+                      Container(
+                        decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                        child: _SettingsActionTile(
+                          key: const Key('settings_reset_all_data_tile'),
+                          icon: Icons.delete_forever_rounded,
+                          iconBg: const Color(0xFFFEE2E2),
+                          iconFg: AppColors.expenseRed,
+                          title: strings.isBengali
+                              ? 'সব ডেটা রিসেট করুন'
+                              : 'Reset All Data',
+                          subtitle: strings.isBengali
+                              ? 'সকল অ্যাকাউন্ট, লেনদেন, বাজেট ও প্রকল্প মুছুন'
+                              : 'Permanently erase all accounts & financial data',
+                          onTap: () => _confirmAndResetAllData(
+                            context,
+                            ref,
+                            membership.family.id,
+                            strings,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 18),
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 8),
                     child: Text(
-                      strings.isBengali
-                          ? 'অ্যাপ পছন্দসমূহ'
-                          : 'App Preferences',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                      strings.isBengali ? 'অ্যাপ পছন্দসমূহ' : 'App Preferences',
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: AppColors.textSecondary),
                     ),
                   ),
                   Container(
@@ -508,8 +455,9 @@ class SettingsScreen extends ConsumerWidget {
                                   strings.isBengali
                                       ? 'ব্যালেন্স লুকান (Privacy Mode)'
                                       : 'Hide Balances (Privacy Mode)',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
                               ),
                               Switch(
@@ -528,8 +476,7 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: 18),
                   OutlinedButton.icon(
                     key: const Key('settings_logout_button'),
-                    onPressed: () =>
-                        ref.read(authRepositoryProvider).signOut(),
+                    onPressed: () => ref.read(authRepositoryProvider).signOut(),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 52),
                       foregroundColor: AppColors.expenseRed,
@@ -574,7 +521,8 @@ Future<void> _confirmAndResetAllData(
 ) async {
   final bool? confirmed = await showDialog<bool>(
     context: context,
-    builder: (BuildContext dialogContext) => _ResetAllDataDialog(strings: strings),
+    builder: (BuildContext dialogContext) =>
+        _ResetAllDataDialog(strings: strings),
   );
   if (confirmed != true || !context.mounted) {
     return;
@@ -582,9 +530,9 @@ Future<void> _confirmAndResetAllData(
 
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   try {
-    await ref.read(assetsAndSettingsRepositoryProvider).resetAllFinancialData(
-          familyId,
-        );
+    await ref
+        .read(assetsAndSettingsRepositoryProvider)
+        .resetAllFinancialData(familyId);
     invalidateAllFinancialData(ref);
     messenger
       ..hideCurrentSnackBar()
@@ -683,8 +631,10 @@ Future<void> _confirmDeleteFamily(
 ) async {
   final bool? confirmed = await showDialog<bool>(
     context: context,
-    builder: (BuildContext dialogContext) =>
-        _DeleteFamilyDialog(strings: strings, familyName: membership.family.name),
+    builder: (BuildContext dialogContext) => _DeleteFamilyDialog(
+      strings: strings,
+      familyName: membership.family.name,
+    ),
   );
   if (confirmed != true || !context.mounted) {
     return;
@@ -1147,7 +1097,15 @@ class _SettingsActionTile extends StatelessWidget {
 }
 
 class _MembersManagementSheet extends ConsumerStatefulWidget {
-  const _MembersManagementSheet();
+  const _MembersManagementSheet({
+    required this.onJoinOther,
+    required this.onLeave,
+    required this.onDelete,
+  });
+
+  final VoidCallback onJoinOther;
+  final VoidCallback onLeave;
+  final VoidCallback onDelete;
 
   @override
   ConsumerState<_MembersManagementSheet> createState() =>
@@ -1159,10 +1117,12 @@ class _MembersManagementSheetState
   String? _removingMemberId;
   String? _errorMessage;
 
-  Future<void> _confirmRemove(
-    FamilyMember member,
-    AppStrings strings,
-  ) async {
+  void _closeThen(VoidCallback action) {
+    Navigator.of(context).pop();
+    action();
+  }
+
+  Future<void> _confirmRemove(FamilyMember member, AppStrings strings) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -1229,23 +1189,76 @@ class _MembersManagementSheetState
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
-        ref.watch(familyLedgerMetadataProvider);
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync = ref.watch(
+      familyLedgerMetadataProvider,
+    );
 
     final List<FamilyMember> members =
         metadataAsync.value?.members ?? const <FamilyMember>[];
-    final List<FamilyMember> active =
-        members.where((FamilyMember m) => m.isActive).toList();
-    final List<FamilyMember> former =
-        members.where((FamilyMember m) => !m.isActive).toList();
+    final List<FamilyMember> active = members
+        .where((FamilyMember m) => m.isActive)
+        .toList();
+    final List<FamilyMember> former = members
+        .where((FamilyMember m) => !m.isActive)
+        .toList();
 
     return _AdminModalContainer(
       title: strings.membersListTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          _SettingsActionTile(
+            key: const Key('settings_join_other_family_tile'),
+            icon: Icons.qr_code_scanner_rounded,
+            iconBg: AppColors.transferSoft,
+            iconFg: AppColors.royalBlue,
+            title: strings.isBengali
+                ? 'ক্যামেরায় QR স্ক্যান করে নতুন পরিবারে যোগ দিন'
+                : 'Join another family (scan QR)',
+            subtitle: strings.isBengali
+                ? 'বর্তমান পরিবার ছেড়ে নতুন পরিবারে যোগ দিন'
+                : 'Leave this family and join a new one',
+            onTap: () => _closeThen(widget.onJoinOther),
+          ),
+          const Divider(height: 1),
+          _SettingsActionTile(
+            key: const Key('settings_leave_family_tile'),
+            icon: Icons.logout_rounded,
+            iconBg: const Color(0xFFFEF3C7),
+            iconFg: const Color(0xFFD97706),
+            title: strings.isBengali
+                ? 'পরিবার থেকে বের হয়ে যান'
+                : 'Leave family',
+            subtitle: strings.isBengali
+                ? 'আপনার সদস্যপদ বাতিল হবে, পরিবারের ডেটা থাকবে'
+                : 'Your membership ends; family data stays',
+            onTap: () => _closeThen(widget.onLeave),
+          ),
+          if (membership != null && membership.member.isHead) ...<Widget>[
+            const Divider(height: 1),
+            _SettingsActionTile(
+              key: const Key('settings_delete_family_tile'),
+              icon: Icons.delete_forever_rounded,
+              iconBg: const Color(0xFFFEE2E2),
+              iconFg: AppColors.expenseRed,
+              title: strings.isBengali ? 'পরিবার ডিলিট করুন' : 'Delete family',
+              subtitle: strings.isBengali
+                  ? 'পরিবার ও সকল ডেটা সবার জন্য স্থায়ীভাবে মুছুন'
+                  : 'Permanently erase the family and all data for everyone',
+              onTap: () => _closeThen(widget.onDelete),
+            ),
+          ],
+          const Divider(height: 24),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              strings.isBengali ? 'পরিবারের সদস্যরা' : 'Family Members',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
           if (_errorMessage != null) ...<Widget>[
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -1267,7 +1280,8 @@ class _MembersManagementSheetState
             )
           else ...<Widget>[
             ...active.map((FamilyMember m) {
-              final bool canRemove = membership != null &&
+              final bool canRemove =
+                  membership != null &&
                   membership.member.isHead &&
                   m.id != membership.member.id &&
                   m.role == MemberRole.member;
@@ -1404,7 +1418,9 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
     });
 
     try {
-      await ref.read(assetsAndSettingsRepositoryProvider).toggleMonthLock(
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .toggleMonthLock(
             familyId: familyId,
             yearMonth: yearMonth,
             lock: lock,
@@ -1429,10 +1445,12 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<FamilyLockSummary> locksAsync =
-        ref.watch(lockedMonthsProvider);
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<FamilyLockSummary> locksAsync = ref.watch(
+      lockedMonthsProvider,
+    );
 
     return _AdminModalContainer(
       title: strings.monthLockTitle,
@@ -1494,10 +1512,11 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                                   latest != null
                                       ? strings.formatMonthYear(latest)
                                       : (strings.isBengali
-                                          ? 'এখনো কোনো মাস লক করা হয়নি'
-                                          : 'No months locked yet'),
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                                            ? 'এখনো কোনো মাস লক করা হয়নি'
+                                            : 'No months locked yet'),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
                               ],
                             ),
@@ -1512,8 +1531,9 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                         children: <Widget>[
                           IconButton(
                             key: const Key('lock_month_prev'),
-                            onPressed:
-                                _isSubmitting ? null : () => _shiftCandidate(-1),
+                            onPressed: _isSubmitting
+                                ? null
+                                : () => _shiftCandidate(-1),
                             icon: const Icon(Icons.chevron_left_rounded),
                           ),
                           Text(
@@ -1522,8 +1542,9 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                           ),
                           IconButton(
                             key: const Key('lock_month_next'),
-                            onPressed:
-                                _isSubmitting ? null : () => _shiftCandidate(1),
+                            onPressed: _isSubmitting
+                                ? null
+                                : () => _shiftCandidate(1),
                             icon: const Icon(Icons.chevron_right_rounded),
                           ),
                         ],
@@ -1545,11 +1566,11 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                       onPressed: _isSubmitting
                           ? null
                           : () => _toggleLock(
-                                familyId: membership.family.id,
-                                yearMonth: targetLockMonth,
-                                lock: true,
-                                strings: strings,
-                              ),
+                              familyId: membership.family.id,
+                              yearMonth: targetLockMonth,
+                              lock: true,
+                              strings: strings,
+                            ),
                       icon: const Icon(Icons.lock_rounded, size: 18),
                       label: Text(
                         strings.isBengali
@@ -1564,17 +1585,16 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                         onPressed: _isSubmitting
                             ? null
                             : () => _toggleLock(
-                                  familyId: membership.family.id,
-                                  yearMonth: latest,
-                                  lock: false,
-                                  strings: strings,
-                                ),
+                                familyId: membership.family.id,
+                                yearMonth: latest,
+                                lock: false,
+                                strings: strings,
+                              ),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(double.infinity, 48),
                           foregroundColor: AppColors.expenseRed,
                           side: BorderSide(
-                            color:
-                                AppColors.expenseRed.withValues(alpha: 0.45),
+                            color: AppColors.expenseRed.withValues(alpha: 0.45),
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -1668,7 +1688,9 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
     });
 
     try {
-      await ref.read(assetsAndSettingsRepositoryProvider).updateFamilySettings(
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .updateFamilySettings(
             familyId: family.id,
             name: name,
             currencyCode: code,
@@ -1695,8 +1717,9 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
 
     if (!_initialized && membership != null) {
       _initialized = true;
@@ -1762,8 +1785,7 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
                         controller: _symbolController,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          labelText:
-                              strings.isBengali ? 'চিহ্ন' : 'Symbol',
+                          labelText: strings.isBengali ? 'চিহ্ন' : 'Symbol',
                         ),
                       ),
                     ),
@@ -1833,10 +1855,7 @@ class _AdminModalContainer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 16),
                   child,
                 ],
