@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -147,6 +148,21 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           locale: locale,
           strings: strings,
           hideBalances: hideBalances,
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          key: const Key('open_investments_button'),
+          onPressed: () => context.push('/investments'),
+          icon: const Icon(Icons.trending_up_rounded),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          label: Text(strings.isBengali
+              ? 'বিনিয়োগ (FDR, সঞ্চয়পত্র, DPS)'
+              : 'Investments (FDR, certificates, DPS)'),
         ),
         if (isHead) ...<Widget>[
           const SizedBox(height: 14),
