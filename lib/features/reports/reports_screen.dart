@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import '../planning/planning_models.dart';
 import '../planning/planning_repository.dart';
 import '../planning/planning_widgets.dart';
 import 'monthly_trend_chart.dart';
+import 'pdf/html_print.dart';
 import 'pdf/monthly_report_pdf_builder.dart';
 import 'reports_repository.dart';
 
@@ -68,6 +70,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     final String filename = 'family_finance_${report.yearMonth}.pdf';
     try {
+      if (kIsWeb) {
+        // Web: Printing.convertHtml is unavailable, so use the browser's own
+        // print dialog (Save as PDF / Share) on the generated HTML.
+        final String html = await MonthlyReportPdfBuilder.generateHtml(
+          report,
+          familyName: familyName,
+          currencySymbol: currencySymbol,
+          locale: locale,
+          budgets: budgets,
+        );
+        await printHtmlDocument(html);
+        return;
+      }
       final Uint8List pdfBytes = await MonthlyReportPdfBuilder.generatePdfBytes(
         report,
         familyName: familyName,

@@ -342,9 +342,9 @@ class MonthlyReportPdfBuilder {
     return buffer.toString();
   }
 
-  /// Loads the 4 bundled TTF font assets (cached after first load), builds the
-  /// offline HTML document, and renders A4 PDF bytes via [Printing.convertHtml].
-  static Future<Uint8List> generatePdfBytes(
+  /// Loads the 4 bundled TTF font assets (cached after first load) and builds
+  /// the offline HTML document.
+  static Future<String> generateHtml(
     MonthlyReportData report, {
     required String familyName,
     required String currencySymbol,
@@ -359,7 +359,7 @@ class MonthlyReportPdfBuilder {
       _getInterBoldBase64(),
     ]);
 
-    final String html = buildHtml(
+    return buildHtml(
       report,
       familyName: familyName,
       currencySymbol: currencySymbol,
@@ -368,6 +368,26 @@ class MonthlyReportPdfBuilder {
       bengaliBoldBase64: fonts[1],
       interRegularBase64: fonts[2],
       interBoldBase64: fonts[3],
+      generatedAt: generatedAt,
+      budgets: budgets,
+    );
+  }
+
+  /// Renders A4 PDF bytes via [Printing.convertHtml] (Android/iOS only; on web
+  /// use [generateHtml] with the browser print dialog instead).
+  static Future<Uint8List> generatePdfBytes(
+    MonthlyReportData report, {
+    required String familyName,
+    required String currencySymbol,
+    required AppLocale locale,
+    DateTime? generatedAt,
+    MonthlyBudgetsOverview? budgets,
+  }) async {
+    final String html = await generateHtml(
+      report,
+      familyName: familyName,
+      currencySymbol: currencySymbol,
+      locale: locale,
       generatedAt: generatedAt,
       budgets: budgets,
     );
