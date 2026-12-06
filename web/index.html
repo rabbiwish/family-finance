@@ -57,6 +57,34 @@
     <div class="spinner"></div>
     <div>Family Finance</div>
   </div>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Build id is stamped by the deploy workflow; on iOS home-screen apps the
+    // HTTP cache can serve stale files, so poll build.json and hard-reload
+    // whenever a newer build has been published.
+    (function () {
+      var BUILD = '__BUILD_ID__';
+      if (BUILD.indexOf('__') === 0) return; // local/dev build
+      var checking = false;
+      async function check() {
+        if (checking) return;
+        checking = true;
+        try {
+          var r = await fetch('build.json?t=' + Date.now(), { cache: 'no-store' });
+          var j = await r.json();
+          if (j.build && j.build !== BUILD) {
+            await fetch(location.pathname, { cache: 'reload' });
+            location.reload();
+          }
+        } catch (e) { /* offline: ignore */ }
+        checking = false;
+      }
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check();
+      });
+      window.addEventListener('pageshow', check);
+      setInterval(check, 60000);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js?v=__BUILD_ID__" async></script>
 </body>
 </html>

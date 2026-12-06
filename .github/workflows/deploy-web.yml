@@ -39,6 +39,15 @@ jobs:
           --dart-define=SUPABASE_URL=https://zykgejuawsuouuuhhucf.supabase.co
           --dart-define=SUPABASE_ANON_KEY=sb_publishable_6XXUZHbHqunNYkStKRpnBw_R2GKb3qB
 
+      - name: Stamp build id for cache busting
+        run: |
+          cd build/web
+          SHA=${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}
+          sed -i "s/__BUILD_ID__/$SHA/g" index.html
+          sed -i "s#\"mainJsPath\":\"main.dart.js\"#\"mainJsPath\":\"main.dart.js?v=$SHA\"#" flutter_bootstrap.js
+          echo "{\"build\":\"$SHA\"}" > build.json
+          grep -c "main.dart.js?v=$SHA" flutter_bootstrap.js
+
       - name: Publish to gh-pages
         run: |
           cd build/web
