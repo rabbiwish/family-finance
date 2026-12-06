@@ -72,7 +72,9 @@ old files. Users therefore do not need to delete/re-add the PWA (which would for
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
 `curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK: **1.0.0** (build 1), https://gofile.io/d/ymmEo3YN.
+Latest built APK: **1.0.1** (build 2), https://gofile.io/d/rfrrvRpS.
+
+**Official app logo (permanent branding):** Option 2 (**Family Roof & Wallet** — Teal gradient with white folded wallet, house roof, and 3 family members). Canonical 1024×1024 master file lives at `assets/branding/app_icon.png` and must always be used across all future Android (`mipmap-*/ic_launcher.png`, `ic_launcher_foreground.png`, `mipmap-anydpi-v26/ic_launcher.xml`), Web / iPhone / iPad PWA (`web/favicon.png`, `web/icons/apple-touch-icon.png`, `Icon-192.png`, `Icon-512.png`, `Icon-maskable-*.png`), Play Store listings, and in-app branding (`LoginScreen`, web loading splash).
 
 **Version numbers (owner's rule, for the Play Store):** the APK of 2026-12-06 (formerly "v17") is
 **1.0.0**; the old v1–v17 numbering is retired. Every later APK build bumps `version:` in `pubspec.yaml`
@@ -370,3 +372,8 @@ Template for new entries:
 **Prompt (summary):** Treat the latest APK as version 1 (1.0.0); later updates are 1.0.1, 1.0.2 … 1.0.9, then 1.1.0 — the "v17/v18" style makes no sense for a Play Store app.
 **What was done:** `pubspec.yaml` was already `1.0.0+1`, so the APK just built is 1.0.0 internally; re-uploaded it as `family-finance-1.0.0.apk`: https://gofile.io/d/ymmEo3YN (the "v17" link has the same file). Added the numbering rule to §3 (patch 0–9 then roll to minor; build number +1 every build) and to the assistant's memory.
 **Verification / notes:** no code change. Before a Play Store upload the app needs a release signing keystore (currently debug-signed).
+
+### 2026-12-06 — Official app logo (Option 2: Family Roof & Wallet) + APK 1.0.1
+**Prompt (summary):** Generate 4–5 logo options for Family Finance, show them, and finalize the selected Option 2 (**Family Roof & Wallet**) everywhere — Android launcher icons, iPhone/iPad Web PWA icons, in-app branding, and push to GitHub.
+**What was done:** Saved the 1024×1024 master logo at `assets/branding/app_icon.png` (registered in `pubspec.yaml`); generated all Android legacy mipmap icons (`mdpi`–`xxxhdpi`), Android Adaptive Icon (`mipmap-anydpi-v26/ic_launcher.xml`, `values/colors.xml`, `ic_launcher_foreground.png`), and updated `AndroidManifest.xml` label to `Family Finance`; generated all Web & iPhone/iPad PWA icons (`web/favicon.png`, `web/icons/apple-touch-icon.png` 180×180, `Icon-192/512.png`, `Icon-maskable-192/512.png`) and updated `web/index.html` (`apple-touch-icon` + splash logo); wired `assets/branding/app_icon.png` into `LoginScreen`. Bumped `pubspec.yaml` to `1.0.1+2`, built `family-finance-1.0.1.apk` (76.5 MB), and uploaded to Gofile: https://gofile.io/d/rfrrvRpS. Recorded permanent branding rule in §3.
+**Verification / notes:** `flutter analyze` clean (0 issues), `flutter test` 146/146 passing, APK built and uploaded cleanly; pushed to `origin/main` to trigger GitHub Pages PWA deploy.

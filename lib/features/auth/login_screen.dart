@@ -242,16 +242,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Expanded(
                           child: Row(
                             children: <Widget>[
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: AppTheme.heroGradientDecoration(
-                                  radius: 12,
-                                ),
-                                child: const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  color: Colors.white,
-                                  size: 20,
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  'assets/branding/app_icon.png',
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               const SizedBox(width: 10),
