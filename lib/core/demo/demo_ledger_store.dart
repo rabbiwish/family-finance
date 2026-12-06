@@ -1658,6 +1658,9 @@ class DemoLedgerStore
   Future<void> deleteShoppingItem(String itemId) async {}
 
   @override
+  Future<void> deleteShoppingList(String shoppingListId) async {}
+
+  @override
   Future<String> postShoppingListToLedger({
     required String shoppingListId,
     required String clientTxId,

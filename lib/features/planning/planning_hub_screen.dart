@@ -440,6 +440,59 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
     );
   }
 
+  Future<void> _confirmDeleteShoppingList(
+    FamilyShoppingList list,
+    AppStrings strings,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          strings.isBengali ? 'বাজারের লিস্ট ডিলিট?' : 'Delete shopping list?',
+        ),
+        content: Text(
+          strings.isBengali
+              ? '"${list.title}" এবং এর সব আইটেম মুছে যাবে।'
+              : '"${list.title}" and all its items will be deleted.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm_delete_shopping_list_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.expenseRed,
+              minimumSize: const Size(100, 42),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.isBengali ? 'ডিলিট করুন' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(planningRepositoryProvider).deleteShoppingList(list.id);
+      ref.invalidate(shoppingListsProvider);
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(mapPlanningError(error, strings)),
+            backgroundColor: AppColors.expenseRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
   Widget _buildShoppingListsTab({
     required BuildContext context,
     required AppStrings strings,
@@ -507,6 +560,9 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                     strings: strings,
                     locale: locale,
                     symbol: symbol,
+                    onDelete: list.isOpen
+                        ? () => _confirmDeleteShoppingList(list, strings)
+                        : null,
                     onTap: () => navigateToPlanningRoute(
                       context,
                       path: '/planning/shopping/${list.id}',
@@ -1180,8 +1236,10 @@ class _ShoppingListSummaryCard extends StatelessWidget {
     required this.locale,
     required this.symbol,
     required this.onTap,
+    this.onDelete,
   });
 
+  final VoidCallback? onDelete;
   final FamilyShoppingList list;
   final String? linkedProjectName;
   final AppStrings strings;
@@ -1284,6 +1342,18 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (onDelete != null)
+                    IconButton(
+                      key: Key('delete_shopping_list_${list.id}'),
+                      onPressed: onDelete,
+                      tooltip: strings.isBengali ? 'ডিলিট' : 'Delete',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.expenseRed,
+                        size: 22,
+                      ),
+                    ),
                 ],
               ),
               if (linkedProjectName != null) ...<Widget>[

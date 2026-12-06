@@ -89,6 +89,9 @@ abstract class PlanningRepository {
 
   Future<void> deleteShoppingItem(String itemId);
 
+  /// Deletes an OPEN shopping list with all its items.
+  Future<void> deleteShoppingList(String shoppingListId);
+
   Future<String> postShoppingListToLedger({
     required String shoppingListId,
     required String clientTxId,
@@ -383,6 +386,15 @@ class SupabasePlanningRepository implements PlanningRepository {
       params: <String, dynamic>{
         'p_item_id': itemId,
       },
+    );
+  }
+
+  @override
+  Future<void> deleteShoppingList(String shoppingListId) async {
+    final SupabaseClient client = _requireClient();
+    await client.rpc(
+      'delete_shopping_list',
+      params: <String, dynamic>{'p_shopping_list_id': shoppingListId},
     );
   }
 

@@ -316,6 +316,9 @@ class _FakePlanningRepository implements PlanningRepository {
   Future<void> deleteShoppingItem(String itemId) async {}
 
   @override
+  Future<void> deleteShoppingList(String shoppingListId) async {}
+
+  @override
   Future<MonthlyBudgetsOverview> fetchMonthlyBudgets(
     String familyId,
     String yearMonth,
