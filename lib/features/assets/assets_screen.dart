@@ -164,6 +164,19 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               ? 'বিনিয়োগ (FDR, সঞ্চয়পত্র, DPS)'
               : 'Investments (FDR, certificates, DPS)'),
         ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('open_credit_cards_button'),
+          onPressed: () => context.push('/credit-cards'),
+          icon: const Icon(Icons.credit_card_rounded),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          label: Text(strings.isBengali ? 'ক্রেডিট কার্ড' : 'Credit cards'),
+        ),
         if (isHead) ...<Widget>[
           const SizedBox(height: 14),
           FilledButton(
