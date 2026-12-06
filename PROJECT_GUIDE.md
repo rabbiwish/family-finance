@@ -233,3 +233,8 @@ Template for new entries:
 ### 2026-12-06 — This guide
 **Prompt (summary):** Create a markdown file in the project that records, after every prompt, what was done, so any AI can read it and understand the whole project.
 **What was done:** Created `PROJECT_GUIDE.md` (this file) and linked it from `README.md`. From now on every request appends an entry here.
+
+### 2026-12-06 — Guide must be updated after every prompt
+**Prompt (summary):** Every prompt the owner gives must be followed by an update of this markdown file, so it keeps getting newer and more complete.
+**What was done:** Confirmed as a permanent working rule (also stored in the assistant's memory): after each request, append a Prompt Log entry here, refresh any outdated section above, and commit/push it together with the change.
+**Verification / notes:** documentation only, no code changed.
