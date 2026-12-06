@@ -722,6 +722,7 @@ void main() {
 
         // Category 'বাজার ও খাবার' has budget ৳15,000 and spent ৳12,000.
         // Entering ৳5,000 projects total spent ৳17,000 > ৳15,000.
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_5000')));
         await tester.tap(find.byKey(const Key('quick_chip_5000')));
         await tester.pumpAndSettle();
 
@@ -757,6 +758,7 @@ void main() {
         planningRepo.budgetsError = Exception('Offline');
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_500')));
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
@@ -828,6 +830,7 @@ void main() {
         await tester.tap(find.text('হোটেল বুকিং').last);
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_1000')));
         await tester.tap(find.byKey(const Key('quick_chip_1000')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
@@ -881,6 +884,7 @@ void main() {
         expect(find.text('কক্সবাজার পারিবারিক ভ্রমণ'), findsWidgets);
         expect(find.text('হোটেল বুকিং'), findsWidgets);
 
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_500')));
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(

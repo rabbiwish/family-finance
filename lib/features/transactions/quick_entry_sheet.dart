@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/cache/local_cache_service.dart';
 import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -128,10 +130,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   bool _isPreflighting = false;
   bool _isSubmitting = false;
   String? _errorMessage;
+  String? _defaultAccountId;
+  List<String> _recentExpenseCategoryIds = const <String>[];
+  List<String> _recentIncomeCategoryIds = const <String>[];
+
+  static const String _defaultAccountKey = 'quick_entry_default_account';
+  static const String _recentCategoriesKey = 'quick_entry_recent_categories';
 
   @override
   void initState() {
     super.initState();
+    _loadQuickEntryPrefs();
     _clientTxId = _uuid.v4();
 
     final JournalEntrySummary? editing = widget.editingEntry;
@@ -374,10 +383,69 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     return expenseCats.firstOrNull;
   }
 
+  void _loadQuickEntryPrefs() {
+    final LocalCacheService cache = ref.read(localCacheServiceProvider);
+    _defaultAccountId = cache.readJson(_defaultAccountKey)?['id'] as String?;
+    final Map<String, dynamic>? recents = cache.readJson(_recentCategoriesKey);
+    List<String> ids(String key) =>
+        ((recents?[key] as List<dynamic>?) ?? const <dynamic>[])
+            .whereType<String>()
+            .toList();
+    _recentExpenseCategoryIds = ids('expense');
+    _recentIncomeCategoryIds = ids('income');
+  }
+
+  void _setDefaultAccount(String id) {
+    setState(() => _defaultAccountId = id);
+    unawaited(
+      ref
+          .read(localCacheServiceProvider)
+          .saveJson(_defaultAccountKey, <String, dynamic>{'id': id}),
+    );
+  }
+
+  /// Remembers the category just used so it is first in the quick tiles next
+  /// time (newest first, at most 7).
+  void _rememberRecentCategory() {
+    final bool isExpense = _txKind == TxKind.expense;
+    final bool isIncome = _txKind == TxKind.income;
+    if (!isExpense && !isIncome) {
+      return;
+    }
+    final String? id = isExpense ? _toAccountId : _fromAccountId;
+    if (id == null) {
+      return;
+    }
+    final List<String> updated = <String>[
+      id,
+      ...(isExpense ? _recentExpenseCategoryIds : _recentIncomeCategoryIds)
+          .where((String x) => x != id),
+    ].take(7).toList();
+    if (isExpense) {
+      _recentExpenseCategoryIds = updated;
+    } else {
+      _recentIncomeCategoryIds = updated;
+    }
+    unawaited(
+      ref.read(localCacheServiceProvider).saveJson(
+        _recentCategoriesKey,
+        <String, dynamic>{
+          'expense': _recentExpenseCategoryIds,
+          'income': _recentIncomeCategoryIds,
+        },
+      ),
+    );
+  }
+
   FamilyAccount? _pickDefaultLiquidAccount(
     List<FamilyAccount> candidates,
     FamilyMember me,
   ) {
+    for (final FamilyAccount a in candidates) {
+      if (a.id == _defaultAccountId) {
+        return a;
+      }
+    }
     for (final FamilyAccount a in candidates) {
       if (a.subtype == AccountSubtype.cash && a.ownerMemberId == me.id) {
         return a;
@@ -979,6 +1047,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       ref.invalidate(monthlyReportProvider);
       ref.invalidate(monthlyBudgetsProvider);
       ref.invalidate(projectsOverviewProvider);
+
+      _rememberRecentCategory();
 
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -1640,6 +1710,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             locale: locale,
             symbol: symbol,
             showBalance: true,
+            defaultId: _defaultAccountId,
+            onSetDefault: _setDefaultAccount,
             onSelect: (String id) => setState(() => _fromAccountId = id),
           ),
           const SizedBox(height: 10),
@@ -1651,6 +1723,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             categories: toList,
             selectedCategory: selectedCategory,
             locale: locale,
+            recentIds: _recentExpenseCategoryIds,
             onSelect: (String id) => setState(() => _toAccountId = id),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: toList,
@@ -1675,6 +1748,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             categories: fromList,
             selectedCategory: selectedIncomeCategory,
             locale: locale,
+            recentIds: _recentIncomeCategoryIds,
             onSelect: (String id) => setState(() => _fromAccountId = id),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: fromList,
@@ -1692,6 +1766,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             locale: locale,
             symbol: symbol,
             showBalance: true,
+            defaultId: _defaultAccountId,
+            onSetDefault: _setDefaultAccount,
             onSelect: (String id) => setState(() => _toAccountId = id),
           ),
         ];
@@ -1705,6 +1781,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             locale: locale,
             symbol: symbol,
             showBalance: true,
+            defaultId: _defaultAccountId,
+            onSetDefault: _setDefaultAccount,
             onSelect: (String id) {
               setState(() {
                 _fromAccountId = id;
@@ -1758,6 +1836,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             locale: locale,
             symbol: symbol,
             showBalance: true,
+            defaultId: _defaultAccountId,
+            onSetDefault: _setDefaultAccount,
             onSelect: (String id) => setState(() => _fromAccountId = id),
           ),
           const SizedBox(height: 14),
@@ -2069,9 +2149,12 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
     required this.categories,
     required this.selectedCategory,
     required this.locale,
+    required this.recentIds,
     required this.onSelect,
     required this.onOpenAllPicker,
   });
+
+  static const int _maxTiles = 7;
 
   final AccountType accountType;
   final Key selectorKey;
@@ -2080,21 +2163,56 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
   final List<FamilyAccount> categories;
   final FamilyAccount? selectedCategory;
   final AppLocale locale;
+
+  /// Most recently used category ids (newest first); shown before the
+  /// everyday defaults so the usual choices are one tap away.
+  final List<String> recentIds;
   final ValueChanged<String> onSelect;
   final VoidCallback onOpenAllPicker;
+
+  List<FamilyAccount> _tiles() {
+    final bool isIncome = accountType == AccountType.income;
+    final List<FamilyAccount> popular = isIncome
+        ? selectQuickPickIncomeCategories(categories, maxCount: _maxTiles)
+        : selectQuickPickExpenseCategories(categories, maxCount: _maxTiles);
+    final List<FamilyAccount> picks = <FamilyAccount>[];
+    void add(FamilyAccount? c) {
+      if (c != null &&
+          picks.length < _maxTiles &&
+          !picks.any((FamilyAccount p) => p.id == c.id)) {
+        picks.add(c);
+      }
+    }
+
+    for (final String id in recentIds) {
+      add(categories.where((FamilyAccount c) => c.id == id).firstOrNull);
+    }
+    popular.forEach(add);
+    final FamilyAccount? selected = selectedCategory;
+    if (selected != null && !picks.any((FamilyAccount p) => p.id == selected.id)) {
+      if (picks.length >= _maxTiles) {
+        picks.removeLast();
+      }
+      picks.insert(0, selected);
+    }
+    return picks;
+  }
+
+  /// "কাঁচাবাজার (সবজি, মাছ, মাংস)" -> "কাঁচাবাজার" so tiles stay readable.
+  static String shortName(String name) {
+    final String short = name.split(RegExp(r'\s*[(/]')).first.trim();
+    return short.isEmpty ? name : short;
+  }
 
   @override
   Widget build(BuildContext context) {
     final bool isIncome = accountType == AccountType.income;
-    final List<FamilyAccount> quickPicks = isIncome
-        ? selectQuickPickIncomeCategories(categories, maxCount: 6)
-        : selectQuickPickExpenseCategories(categories, maxCount: 6);
     final Color accentColor = isIncome
         ? AppColors.incomeGreen
         : AppColors.indigoStart;
-    final String allGroupsLabel = isIncome
-        ? (locale == AppLocale.bn ? 'সব (৭ গ্রুপ)' : 'All (7 Groups)')
-        : (locale == AppLocale.bn ? 'সব (১৩ গ্রুপ)' : 'All (13 Groups)');
+    final bool bn = locale == AppLocale.bn;
+    final FamilyAccount? selected = selectedCategory;
+    final String? group = selected?.categoryGroup;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2107,109 +2225,171 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         if (categories.isEmpty)
           Text(
-            locale == AppLocale.bn
-                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
+            bn
+                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
             style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
           )
         else ...<Widget>[
-          GroupedCategorySelectorField(
+          LayoutBuilder(
             key: selectorKey,
-            selectedCategory: selectedCategory,
-            locale: locale,
-            accountType: accountType,
-            onTap: onOpenAllPicker,
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: quickPicks.map((FamilyAccount cat) {
-                      final bool selected = cat.id == selectedCategory?.id;
-                      final Color chipColor = colorForSubCategory(
-                        name: cat.name,
-                        group: cat.categoryGroup,
-                        accountType: cat.accountType,
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          avatar: Icon(
-                            iconForSubCategory(
-                              name: cat.name,
-                              group: cat.categoryGroup,
-                              accountType: cat.accountType,
-                            ),
-                            size: 16,
-                            color: selected ? Colors.white : chipColor,
-                          ),
-                          label: Text(cat.name),
-                          selected: selected,
-                          showCheckmark: false,
-                          selectedColor: accentColor,
-                          backgroundColor: AppColors.canvasTop,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          side: BorderSide(
-                            color: selected
-                                ? accentColor
-                                : AppColors.borderSubtle,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: selected
-                                ? Colors.white
-                                : AppColors.textPrimary,
-                          ),
-                          onSelected: (_) => onSelect(cat.id),
+            builder: (BuildContext context, BoxConstraints constraints) {
+              const double gap = 8;
+              final double tileWidth = (constraints.maxWidth - gap * 3) / 4;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: <Widget>[
+                  for (final FamilyAccount cat in _tiles())
+                    SizedBox(
+                      width: tileWidth,
+                      child: _CategoryTile(
+                        key: Key('category_tile_${cat.id}'),
+                        label: shortName(cat.name),
+                        tooltip: cat.name,
+                        icon: iconForSubCategory(
+                          name: cat.name,
+                          group: cat.categoryGroup,
+                          accountType: cat.accountType,
                         ),
-                      );
-                    }).toList(),
+                        color: colorForSubCategory(
+                          name: cat.name,
+                          group: cat.categoryGroup,
+                          accountType: cat.accountType,
+                        ),
+                        accent: accentColor,
+                        selected: cat.id == selected?.id,
+                        onTap: () => onSelect(cat.id),
+                      ),
+                    ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _CategoryTile(
+                      key: allChipKey,
+                      label: bn ? 'আরও' : 'More',
+                      tooltip: bn ? 'সব ক্যাটাগরি দেখুন' : 'All categories',
+                      icon: Icons.grid_view_rounded,
+                      color: accentColor,
+                      accent: accentColor,
+                      selected: false,
+                      dashed: true,
+                      onTap: onOpenAllPicker,
+                    ),
                   ),
-                ),
+                ],
+              );
+            },
+          ),
+          if (selected != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              group == null || group.isEmpty
+                  ? selected.name
+                  : '$group › ${selected.name}',
+              key: const Key('selected_category_caption'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(width: 6),
-              ActionChip(
-                key: allChipKey,
-                avatar: Icon(
-                  Icons.grid_view_rounded,
-                  size: 14,
-                  color: accentColor,
-                ),
-                label: Text(
-                  allGroupsLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: accentColor,
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+    this.dashed = false,
+  });
+
+  final String label;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Color accent;
+  final bool selected;
+  final bool dashed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.10)
+                : AppColors.canvasTop,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? accent : AppColors.borderSubtle,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: dashed ? 0.08 : 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 20, color: color),
                   ),
+                  if (selected)
+                    Positioned(
+                      right: -4,
+                      top: -4,
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: accent,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: AppColors.textPrimary,
                 ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: accentColor.withValues(alpha: 0.08),
-                side: BorderSide(color: accentColor.withValues(alpha: 0.24)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                onPressed: onOpenAllPicker,
               ),
             ],
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
@@ -2223,6 +2403,8 @@ class _AccountSelectorBlock extends StatelessWidget {
     required this.symbol,
     required this.showBalance,
     required this.onSelect,
+    this.defaultId,
+    this.onSetDefault,
   });
 
   final String title;
@@ -2233,8 +2415,19 @@ class _AccountSelectorBlock extends StatelessWidget {
   final bool showBalance;
   final ValueChanged<String> onSelect;
 
+  /// The account the user marked as their usual one (shown with a star).
+  final String? defaultId;
+
+  /// When set, a "make default" action is offered for the selected account.
+  final ValueChanged<String>? onSetDefault;
+
   @override
   Widget build(BuildContext context) {
+    final bool bn = locale == AppLocale.bn;
+    final bool canSetDefault = onSetDefault != null &&
+        selectedId != null &&
+        selectedId != defaultId &&
+        accounts.any((FamilyAccount a) => a.id == selectedId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -2249,8 +2442,8 @@ class _AccountSelectorBlock extends StatelessWidget {
         const SizedBox(height: 6),
         if (accounts.isEmpty)
           Text(
-            locale == AppLocale.bn
-                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
+            bn
+                ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
             style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
           )
@@ -2259,16 +2452,55 @@ class _AccountSelectorBlock extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: accounts.map((FamilyAccount acc) {
-              final bool selected = acc.id == selectedId;
-              final String balanceText = showBalance
-                  ? ' · ${PaisaFormatter.format(acc.balancePaisa, symbol: symbol, locale: locale)}'
-                  : '';
               return _ChoicePill(
-                label: '${acc.name}$balanceText',
-                selected: selected,
+                key: Key('account_pill_${acc.id}'),
+                label: acc.name,
+                sublabel: showBalance
+                    ? PaisaFormatter.format(
+                        acc.balancePaisa,
+                        symbol: symbol,
+                        locale: locale,
+                      )
+                    : null,
+                selected: acc.id == selectedId,
+                isDefault: acc.id == defaultId,
                 onTap: () => onSelect(acc.id),
               );
             }).toList(),
+          ),
+        if (canSetDefault)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: TextButton.icon(
+              key: const Key('set_default_account_button'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => onSetDefault!(selectedId!),
+              icon: const Icon(Icons.star_border_rounded, size: 18),
+              label: Text(
+                bn
+                    ? 'এটাকে ডিফল্ট অ্যাকাউন্ট করুন'
+                    : 'Make this my default account',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+          )
+        else if (onSetDefault != null &&
+            defaultId != null &&
+            selectedId == defaultId)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              bn ? '★ ডিফল্ট অ্যাকাউন্ট' : '★ Default account',
+              key: const Key('default_account_caption'),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ),
       ],
     );
@@ -2277,37 +2509,74 @@ class _AccountSelectorBlock extends StatelessWidget {
 
 class _ChoicePill extends StatelessWidget {
   const _ChoicePill({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.sublabel,
+    this.isDefault = false,
   });
 
   final String label;
+  final String? sublabel;
   final bool selected;
+  final bool isDefault;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final Color fg = selected ? Colors.white : AppColors.textPrimary;
     return InkWell(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.indigoStart : AppColors.canvasTop,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? Colors.white : AppColors.textPrimary,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (isDefault) ...<Widget>[
+                  Icon(
+                    Icons.star_rounded,
+                    size: 15,
+                    color: selected ? Colors.white : const Color(0xFFF59E0B),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (sublabel != null)
+              Text(
+                sublabel!,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.85)
+                      : AppColors.textSecondary,
+                ),
+              ),
+          ],
         ),
       ),
     );

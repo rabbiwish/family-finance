@@ -977,17 +977,28 @@ void main() {
           find.byKey(const Key('open_all_categories_chip')),
           findsOneWidget,
         );
-        expect(find.text('সব (১৩ গ্রুপ)'), findsOneWidget);
+        expect(find.text('আরও'), findsOneWidget);
+        expect(find.text('কাঁচাবাজার'), findsOneWidget);
+        expect(find.text('বিদ্যুৎ বিল'), findsOneWidget);
+
+        // Default account: offered for the selected account, saved locally.
+        await tester.ensureVisible(
+          find.byKey(const Key('set_default_account_button')),
+        );
+        await tester.tap(find.byKey(const Key('set_default_account_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('default_account_caption')), findsOneWidget);
         expect(
-          find.widgetWithText(ChoiceChip, 'কাঁচাবাজার (সবজি, মাছ, মাংস)'),
-          findsOneWidget,
+          find.byKey(const Key('set_default_account_button')),
+          findsNothing,
         );
         expect(
-          find.widgetWithText(ChoiceChip, 'বিদ্যুৎ বিল'),
-          findsOneWidget,
+          cache.readJson('quick_entry_default_account')?['id'],
+          isNotNull,
         );
 
         // Open grouped picker via 'সব (১৩ গ্রুপ)' chip and pick a non-quick-pick category.
+        await tester.ensureVisible(find.byKey(const Key('open_all_categories_chip')));
         await tester.tap(find.byKey(const Key('open_all_categories_chip')));
         await tester.pumpAndSettle();
 
@@ -996,16 +1007,12 @@ void main() {
           'উপহার',
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('বিয়ে, জন্মদিন ও উপহার'));
+        await tester.tap(find.text('বিয়ে, জন্মদিন ও উপহার').last);
         await tester.pumpAndSettle();
 
-        final GroupedCategorySelectorField selector =
-            tester.widget<GroupedCategorySelectorField>(
-          find.byKey(const Key('expense_category_selector')),
-        );
-        expect(selector.selectedCategory?.id, 'exp-gift');
-        expect(selector.selectedCategory?.categoryGroup, 'সামাজিকতা, উপহার ও দান');
+        expect(          find.descendant(            of: find.byKey(const Key('category_tile_exp-gift')),            matching: find.byIcon(Icons.check_circle_rounded),          ),          findsOneWidget,        );        expect(find.textContaining('সামাজিকতা, উপহার ও দান'), findsOneWidget);
 
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_500')));
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
@@ -1152,15 +1159,10 @@ void main() {
           find.byKey(const Key('open_all_income_categories_chip')),
           findsOneWidget,
         );
-        expect(find.text('সব (৭ গ্রুপ)'), findsOneWidget);
-        expect(
-          find.widgetWithText(ChoiceChip, 'মূল মাসিক বেতন / মজুরি'),
-          findsOneWidget,
-        );
-        expect(
-          find.widgetWithText(ChoiceChip, 'ক্যাশব্যাক ও কার্ড রিওয়ার্ড'),
-          findsOneWidget,
-        );
+        expect(find.text('আরও'), findsOneWidget);
+        expect(find.text('মূল মাসিক বেতন'), findsOneWidget);
+        expect(find.text('ক্যাশব্যাক ও কার্ড রিওয়ার্ড'), findsOneWidget);
+        await tester.ensureVisible(          find.byKey(const Key('open_all_income_categories_chip')),        );
 
         await tester.tap(
           find.byKey(const Key('open_all_income_categories_chip')),
@@ -1173,19 +1175,12 @@ void main() {
           'সুদ',
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('ব্যাংক সেভিংস অ্যাকাউন্টের সুদ বা মুনাফা'));
+        await tester.tap(find.text('ব্যাংক সেভিংস অ্যাকাউন্টের সুদ বা মুনাফা').last);
         await tester.pumpAndSettle();
 
-        final GroupedCategorySelectorField selector =
-            tester.widget<GroupedCategorySelectorField>(
-          find.byKey(const Key('income_category_selector')),
-        );
-        expect(selector.selectedCategory?.id, 'inc-bank-interest');
-        expect(
-          selector.selectedCategory?.categoryGroup,
-          'বিনিয়োগ ও আর্থিক মুনাফা',
-        );
+        expect(          find.descendant(            of: find.byKey(const Key('category_tile_inc-bank-interest')),            matching: find.byIcon(Icons.check_circle_rounded),          ),          findsOneWidget,        );        expect(find.textContaining('বিনিয়োগ ও আর্থিক মুনাফা'), findsOneWidget);
 
+        await tester.ensureVisible(find.byKey(const Key('quick_chip_1000')));
         await tester.tap(find.byKey(const Key('quick_chip_1000')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(

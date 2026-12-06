@@ -1039,12 +1039,13 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Selected default is exp-kacha (shopping_basket_rounded) and quick-pick chips include bolt, medication, local_cafe
-        expect(find.byIcon(Icons.shopping_basket_rounded), findsAtLeastNWidgets(2));
+        expect(find.byIcon(Icons.shopping_basket_rounded), findsAtLeastNWidgets(1));
         expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
         expect(find.byIcon(Icons.medication_rounded), findsOneWidget);
         expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
 
         // Open grouped picker and inspect expanded group chips AND flat search result row icons
+        await tester.ensureVisible(find.byKey(const Key('open_all_categories_chip')));
         await tester.tap(find.byKey(const Key('open_all_categories_chip')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -1082,11 +1083,6 @@ void main() {
         await tester.pumpAndSettle();
 
         // Selector field now displays local_fire_department_rounded
-        final GroupedCategorySelectorField field =
-            tester.widget<GroupedCategorySelectorField>(
-          find.byKey(const Key('expense_category_selector')),
-        );
-        expect(field.selectedCategory?.id, 'exp-gas');
         expect(
           find.descendant(
             of: find.byKey(const Key('expense_category_selector')),
@@ -1095,10 +1091,11 @@ void main() {
           findsOneWidget,
         );
 
-        // Switch to Income -> quick-pick chips show payments_rounded and redeem_rounded
+        // Switch to Income -> quick-pick tiles show payments_rounded and redeem_rounded
+        await tester.ensureVisible(find.byKey(const Key('tx_kind_income')));
         await tester.tap(find.byKey(const Key('tx_kind_income')));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.payments_rounded), findsAtLeastNWidgets(2));
+        expect(find.byIcon(Icons.payments_rounded), findsAtLeastNWidgets(1));
         expect(find.byIcon(Icons.redeem_rounded), findsOneWidget);
 
         // 2. CategoryManagerScreen shows pastel sub-category badges for Expense & Income
