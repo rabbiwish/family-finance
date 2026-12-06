@@ -146,7 +146,7 @@ RPCs below.
 **Migrations (in order):** 001 core schema+RLS · 002 onboarding RPCs · 003 ledger RPCs · 004 reporting RPCs ·
 005 budgets/projects/shopping · 006 expense category hierarchy · 007 income category hierarchy · 008 default USD ·
 009 reset financial data · 010 delete account + full reset · 011 leave/delete family · 012 set liquid account balance ·
-013 delete shopping list · 014 investments.
+013 delete shopping list · 014 investments · 015 investment opening balance.
 
 ## 6. Investments feature (FDR, savings certificates, DPS)
 
@@ -163,6 +163,8 @@ Added 2026-12-06. Entry point: Assets tab → "Investments" button → routes `/
 - **Accounting:** interest = `INCOME` entry: Dr bank (net), Dr TDS **expense** category, Cr income category (gross).
   DPS installment = `TRANSFER`/`SAVINGS_CONTRIBUTION` bank → DPS account. Maturity = Dr bank, Dr TDS, Cr investment account (principal), Cr income (interest).
   DPS interest is recognised only at maturity (user enters the expected total interest).
+- **Variable DPS:** leave the monthly installment blank (0) when deposits vary or months are skipped; no per-month rows are generated and every deposit is recorded ad hoc ("Add installment", any amount, any date). A fixed installment generates a monthly schedule that can still be skipped.
+- **Already-running investments:** link an existing account ("already exists") or create a new one without choosing a funding account; the initial amount (DPS "initial deposit" or principal) is then posted as an `OPENING_BALANCE` against *Opening Balance Equity* and does not touch any bank account. With a funding account it is a normal transfer.
 - **Schedule** is computed client-side in `investment_models.dart` (`buildSchedule`): interest per period =
   `principal × rate × months/12`, TDS = `gross × tds%`; unrecorded items older than 60 days show as "earlier — not recorded"
   and are not treated as overdue. Rates/TDS are user-entered (government rates change); nothing is hard-coded.
@@ -238,3 +240,8 @@ Template for new entries:
 **Prompt (summary):** Every prompt the owner gives must be followed by an update of this markdown file, so it keeps getting newer and more complete.
 **What was done:** Confirmed as a permanent working rule (also stored in the assistant's memory): after each request, append a Prompt Log entry here, refresh any outdated section above, and commit/push it together with the change.
 **Verification / notes:** documentation only, no code changed.
+
+### 2026-12-06 — DPS with variable installments and already-running DPS
+**Prompt (summary):** A DPS may be opened with an initial deposit, its monthly installment may be variable (pay what is possible, skip months), and a DPS may already be running (e.g. one installment already paid) so its amount must be kept as an opening balance.
+**What was done:** Migration 015 replaces `save_investment`: creating a new investment account without a funding account and with an amount > 0 posts an `OPENING_BALANCE` entry (no bank deduction). Form: DPS shows "Initial deposit (optional)" for new accounts, installment label "blank = variable", funding dropdown option "Do not deduct (already running — opening balance)". `buildSchedule` skips generated installment rows when `installmentPaisa == 0`; detail screen shows "Variable". Extra unit test added.
+**Verification / notes:** analyze clean, tests pass; rolled-back DB run confirmed opening balance without bank movement, three different-sized ad-hoc deposits, maturity, all entries balanced.

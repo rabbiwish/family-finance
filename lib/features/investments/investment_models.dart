@@ -320,7 +320,9 @@ List<ScheduleItem> buildSchedule(
     return null;
   }
 
-  if (inv.isDps) {
+  if (inv.isDps && inv.installmentPaisa == 0) {
+    // Variable DPS: deposits are whatever is affordable; recorded ones appear below.
+  } else if (inv.isDps) {
     final int count = totalMonths ??
         (monthsBetween(inv.startDate, today) + 12).clamp(1, 600);
     for (int k = 0; k < count; k++) {

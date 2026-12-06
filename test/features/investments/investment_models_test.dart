@@ -36,6 +36,7 @@ Investment _inv({
 }
 
 void main() {
+  variableDpsTests();
   test('interest and TDS math', () {
     // 5,00,000.00 = 50,000,000 paisa at 12% for 3 months = 15,000.00
     expect(interestFor(50000000, 12, 3), 1500000);
@@ -180,5 +181,44 @@ void main() {
     // 12% of 5,00,000 = 60,000/yr, minus 10% TDS = 54,000/yr = 4,500/month.
     expect(sum.expectedMonthlyNetPaisa, 450000);
     expect(sum.activeCount, 1);
+  });
+}
+
+void variableDpsTests() {
+  test('variable DPS has no generated installments, only maturity and recorded deposits', () {
+    final Investment inv = _inv(
+      kind: InvestmentKind.dps,
+      frequency: PayoutFrequency.atMaturity,
+      principal: 0,
+      installment: 0,
+      expectedInterest: 100000,
+      start: DateTime(2026, 1, 5),
+      maturity: DateTime(2026, 7, 5),
+    );
+    final InvestmentPayment deposit = InvestmentPayment(
+      id: 'd1',
+      investmentId: 'i1',
+      kind: InvestmentPaymentKind.installment,
+      periodNo: 0,
+      dueDate: null,
+      entryDate: DateTime(2026, 2, 3),
+      grossPaisa: 0,
+      tdsPaisa: 0,
+      principalPaisa: 300000,
+      journalEntryId: 'e1',
+    );
+    final List<ScheduleItem> items = buildSchedule(
+      inv,
+      <InvestmentPayment>[deposit],
+      accountBalancePaisa: 800000,
+      today: DateTime(2026, 3, 1),
+    );
+    expect(
+      items.where((ScheduleItem i) => i.kind == InvestmentPaymentKind.installment).length,
+      1,
+    );
+    expect(items.first.payment?.id, 'd1');
+    expect(items.last.kind, InvestmentPaymentKind.maturity);
+    expect(items.last.principalPaisa, 800000);
   });
 }

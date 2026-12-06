@@ -700,7 +700,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                       label: tr(s, 'কোন অ্যাকাউন্ট থেকে টাকা যাবে', 'Pay from account'),
                       value: _fundingAccountId,
                       accounts: liquid,
-                      noneLabel: tr(s, 'টাকা কাটবে না (শুধু অ্যাকাউন্ট খুলুন)', 'Do not move money'),
+                      noneLabel: tr(s, 'কোনো অ্যাকাউন্ট থেকে কাটবে না (চলমান — প্রারম্ভিক ব্যালেন্স)', 'Do not deduct (already running — opening balance)'),
                       onChanged: (String? id) => setState(() => _fundingAccountId = id),
                     ),
                     const SizedBox(height: 12),
@@ -722,13 +722,15 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   ],
                 ],
                 const SizedBox(height: 14),
-                if (!isDps)
+                if (!isDps || (!_isEdit && !_useExistingAccount))
                   TextField(
                     key: const Key('investment_principal_input'),
                     controller: _principal,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: tr(s, 'আসল (বিনিয়োগের পরিমাণ)', 'Principal'),
+                      labelText: isDps
+                          ? tr(s, 'শুরুতে জমা দেওয়া টাকা (ঐচ্ছিক)', 'Initial deposit (optional)')
+                          : tr(s, 'আসল (বিনিয়োগের পরিমাণ)', 'Principal'),
                       prefixText: '$symbol ',
                     ),
                   ),
@@ -738,7 +740,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                     controller: _installment,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: tr(s, 'মাসিক কিস্তি', 'Monthly installment'),
+                      labelText: tr(s, 'মাসিক কিস্তি (ফাঁকা = পরিবর্তনশীল)', 'Monthly installment (blank = variable)'),
                       prefixText: '$symbol ',
                     ),
                   ),

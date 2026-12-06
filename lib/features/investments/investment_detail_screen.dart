@@ -210,7 +210,11 @@ class _InvestmentDetailScreenState
                             _Row(tr(s, 'আসল', 'Principal'), money(inv.principalPaisa)),
                             _Row(tr(s, 'মুনাফা', 'Profit'), frequencyLabel(inv.frequency, s)),
                           ] else ...<Widget>[
-                            _Row(tr(s, 'মাসিক কিস্তি', 'Installment'), money(inv.installmentPaisa)),
+                            _Row(
+                                tr(s, 'মাসিক কিস্তি', 'Installment'),
+                                inv.installmentPaisa > 0
+                                    ? money(inv.installmentPaisa)
+                                    : tr(s, 'পরিবর্তনশীল', 'Variable')),
                             _Row(tr(s, 'প্রত্যাশিত সুদ', 'Expected interest'),
                                 money(inv.expectedMaturityInterestPaisa)),
                           ],
