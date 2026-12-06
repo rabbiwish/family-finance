@@ -299,3 +299,8 @@ Template for new entries:
 **Prompt (summary):** Why would a user need to know where nothing was spent? (Also: wants a professional printable PDF design with samples to choose from.)
 **What was done:** Removed the "কোথায় খরচ হলো না" card from the Reports screen and the section from the PDF; tests adjusted. The data field `unspentExpenseCategories` stays in the model but is unused in the UI. PDF redesign: sample layouts prepared for the user to choose (not implemented yet).
 **Verification / notes:** analyze clean, 142 tests pass.
+
+### 2026-12-06 — PDF redesign: classic statement (sample A)
+**Prompt (summary):** Chose sample A ("classic statement") for the monthly PDF.
+**What was done:** `monthly_report_pdf_builder.dart` rewritten to the statement layout: letterhead with double rule (family name left, month/generated date/status right), 4-figure summary strip (income, expense, surplus, net worth), tables for income sources and spending by category each with share % and a total row, budget vs actual, member summary, balance sheet with balanced badge, signature lines (prepared by / verified by) and a footer line. Sober colours (print-friendly); cards, gradients and bars removed. Section titles kept so existing tests still match.
+**Verification / notes:** analyze clean, 142 tests pass; rendered real HTML to PDF with Edge headless and checked the layout. Not yet checked through Android WebView on a device.

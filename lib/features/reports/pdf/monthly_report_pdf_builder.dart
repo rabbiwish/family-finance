@@ -158,73 +158,39 @@ class MonthlyReportPdfBuilder {
     buffer.writeln('</head>');
     buffer.writeln('<body>');
 
-    // 1. Report Header
+    // 1. Letterhead
     buffer.writeln('''
-<header class="report-header">
-  <div class="header-top">
-    <div>
-      <div class="brand-kicker">${escapeHtml(strings.monthlyReportTitle)}</div>
-      <h1 class="family-title">${escapeHtml(familyName)}</h1>
-      <div class="header-meta">${escapeHtml(monthTitle)} · ${escapeHtml(strings.isBengali ? 'তৈরির তারিখ' : 'Generated')}: ${escapeHtml(generatedDateLabel)}</div>
-    </div>
-    <span class="status-badge ${report.isLocked ? 'status-locked' : 'status-open'}">${escapeHtml(statusLabel)}</span>
+<header class="letterhead">
+  <div>
+    <div class="brand-kicker">FAMILY FINANCE · ${escapeHtml(strings.monthlyReportTitle)}</div>
+    <h1 class="family-title">${escapeHtml(familyName)}</h1>
+  </div>
+  <div class="header-meta">
+    ${escapeHtml(monthTitle)}<br/>
+    ${escapeHtml(strings.isBengali ? 'তৈরির তারিখ' : 'Generated')}: ${escapeHtml(generatedDateLabel)}<br/>
+    ${escapeHtml(strings.isBengali ? 'অবস্থা' : 'Status')}: ${escapeHtml(statusLabel)}
   </div>
 </header>
 ''');
 
-    // 2. Monthly Summary & Cumulative Standing
+    // 2. Summary strip
     buffer.writeln('''
-<section class="card section">
-  <h2 class="section-title">${escapeHtml(strings.isBengali ? 'মাসিক ও ক্রমপুঞ্জিত সারসংক্ষেপ' : 'Monthly Summary & Cumulative Standing')}</h2>
-  <div class="kpi-grid">
-    <div class="kpi-box">
-      <div class="kpi-label">${escapeHtml(strings.monthlyIncome)}</div>
-      <div class="kpi-value text-green">${money(report.monthIncomePaisa)}</div>
-    </div>
-    <div class="kpi-box">
-      <div class="kpi-label">${escapeHtml(strings.monthlyExpense)}</div>
-      <div class="kpi-value text-red">${money(report.monthExpensePaisa)}</div>
-    </div>
-    <div class="kpi-box">
-      <div class="kpi-label">${escapeHtml(strings.monthlySurplus)}</div>
-      <div class="kpi-value ${report.monthSurplusPaisa >= 0 ? 'text-green' : 'text-red'}">${money(report.monthSurplusPaisa, showSign: true)}</div>
-    </div>
-    <div class="kpi-box">
-      <div class="kpi-label">${escapeHtml(strings.totalAssetsLabel)}</div>
-      <div class="kpi-value">${money(report.endTotalAssetsPaisa)}</div>
-    </div>
-    <div class="kpi-box">
-      <div class="kpi-label">${escapeHtml(strings.totalLiabilitiesLabel)}</div>
-      <div class="kpi-value text-red">${money(report.endTotalLiabilitiesPaisa)}</div>
-    </div>
-    <div class="kpi-box kpi-highlight">
-      <div class="kpi-label">${escapeHtml(strings.netWorthLabel)}</div>
-      <div class="kpi-value text-indigo">${money(report.endNetWorthPaisa)}</div>
-      <div class="kpi-sub">${escapeHtml(netWorthDeltaText)}</div>
-    </div>
-  </div>
+<section class="summary section">
+  <div><small>${escapeHtml(strings.monthlyIncome)}</small><b class="text-green">${money(report.monthIncomePaisa)}</b></div>
+  <div><small>${escapeHtml(strings.monthlyExpense)}</small><b class="text-red">${money(report.monthExpensePaisa)}</b></div>
+  <div><small>${escapeHtml(strings.monthlySurplus)}</small><b class="${report.monthSurplusPaisa >= 0 ? 'text-green' : 'text-red'}">${money(report.monthSurplusPaisa, showSign: true)}</b></div>
+  <div><small>${escapeHtml(strings.netWorthLabel)}</small><b>${money(report.endNetWorthPaisa)}</b><span class="sub">${escapeHtml(netWorthDeltaText)}</span></div>
 </section>
 ''');
 
-    // 2B. Budget vs. Actual (when monthly budgets are configured)
-    if (budgets != null && budgets.totalBudgetPaisa > 0) {
-      _writeBudgetVsActualSection(
-        buffer,
-        budgets: budgets,
-        strings: strings,
-        money: money,
-        formatShare: formatShare,
-      );
-    }
-
     // 3. Income Breakdown by Category
-    buffer.writeln('<section class="card section">');
+    buffer.writeln('<section class="section">');
     buffer.writeln(
       '<h2 class="section-title">${escapeHtml(strings.isBengali ? 'আয়ের উৎসসমূহ' : 'Income Sources')}</h2>',
     );
     if (sortedIncome.isEmpty) {
       buffer.writeln(
-        '<p class="empty-note">${escapeHtml(strings.isBengali ? 'এই মাসে কোনো আয় রেকর্ড করা হয়নি' : 'No income recorded this month')}</p>',
+        '<p class="empty-note">${escapeHtml(strings.isBengali ? 'এই মাসে কোনো আয় রেকর্ড করা হয়নি' : 'No income recorded this month')}</p>',
       );
     } else {
       buffer.writeln('<table><thead><tr>');
@@ -236,15 +202,20 @@ class MonthlyReportPdfBuilder {
         buffer.writeln(
           '<tr><td>${escapeHtml(item.name)}</td>'
           '<td class="num">${escapeHtml(formatShare(item.amountPaisa, report.monthIncomePaisa))}</td>'
-          '<td class="num text-green fw-bold">${money(item.amountPaisa)}</td></tr>',
+          '<td class="num text-green">${money(item.amountPaisa)}</td></tr>',
         );
       }
+      buffer.writeln(
+        '<tr class="total-row"><td>${escapeHtml(strings.isBengali ? 'মোট আয়' : 'Total income')}</td>'
+        '<td class="num">${escapeHtml(formatShare(report.monthIncomePaisa, report.monthIncomePaisa))}</td>'
+        '<td class="num">${money(report.monthIncomePaisa)}</td></tr>',
+      );
       buffer.writeln('</tbody></table>');
     }
     buffer.writeln('</section>');
 
-    // 4. Spent Expense Categories ("কোথায় খরচ হলো")
-    buffer.writeln('<section class="card section">');
+    // 4. Spent Expense Categories ("কোথায় খরচ হলো")
+    buffer.writeln('<section class="section">');
     buffer.writeln(
       '<h2 class="section-title">${escapeHtml(strings.whereSpentTitle)}</h2>',
     );
@@ -253,31 +224,40 @@ class MonthlyReportPdfBuilder {
         '<p class="empty-note">${escapeHtml(strings.noExpensesThisMonth)}</p>',
       );
     } else {
+      buffer.writeln('<table><thead><tr>');
+      buffer.writeln(
+        '<th>${escapeHtml(strings.categoryLabel)}</th><th class="num">${escapeHtml(strings.isBengali ? 'অংশ' : 'Share')}</th><th class="num">${escapeHtml(strings.amountLabel)}</th>',
+      );
+      buffer.writeln('</tr></thead><tbody>');
       for (final CategoryAmount item in sortedExpenses) {
-        final double rawPct = PaisaFormatter.safeSharePercent(
-          item.amountPaisa,
-          report.monthExpensePaisa,
+        buffer.writeln(
+          '<tr><td>${escapeHtml(item.name)}</td>'
+          '<td class="num">${escapeHtml(formatShare(item.amountPaisa, report.monthExpensePaisa))}</td>'
+          '<td class="num">${money(item.amountPaisa)}</td></tr>',
         );
-        final double clampedPct =
-            rawPct.isFinite && !rawPct.isNaN ? rawPct.clamp(0.0, 100.0) : 0.0;
-        final String shareLabel =
-            formatShare(item.amountPaisa, report.monthExpensePaisa);
-
-        buffer.writeln('''
-<div class="bar-row">
-  <div class="bar-head">
-    <span class="bar-name">${escapeHtml(item.name)}</span>
-    <span class="bar-meta">${money(item.amountPaisa)} · ${escapeHtml(shareLabel)}</span>
-  </div>
-  <div class="bar-track"><div class="bar-fill" style="width: ${clampedPct.toStringAsFixed(1)}%"></div></div>
-</div>
-''');
       }
+      buffer.writeln(
+        '<tr class="total-row"><td>${escapeHtml(strings.isBengali ? 'মোট খরচ' : 'Total expense')}</td>'
+        '<td class="num">${escapeHtml(formatShare(report.monthExpensePaisa, report.monthExpensePaisa))}</td>'
+        '<td class="num">${money(report.monthExpensePaisa)}</td></tr>',
+      );
+      buffer.writeln('</tbody></table>');
     }
     buffer.writeln('</section>');
 
+    // 4B. Budget vs. Actual (when monthly budgets are configured)
+    if (budgets != null && budgets.totalBudgetPaisa > 0) {
+      _writeBudgetVsActualSection(
+        buffer,
+        budgets: budgets,
+        strings: strings,
+        money: money,
+        formatShare: formatShare,
+      );
+    }
+
     // 6A. Member-wise Activity Summary
-    buffer.writeln('<section class="card section">');
+    buffer.writeln('<section class="section">');
     buffer.writeln(
       '<h2 class="section-title">${escapeHtml(strings.memberSummaryTitle)}</h2>',
     );
@@ -317,7 +297,7 @@ class MonthlyReportPdfBuilder {
     buffer.writeln('</section>');
 
     // 6B. Month-End Balance Sheet & Verification Badge
-    buffer.writeln('<section class="card section">');
+    buffer.writeln('<section class="section">');
     buffer.writeln(
       '<h2 class="section-title">${escapeHtml(strings.balanceSheetTitle)}</h2>',
     );
@@ -348,6 +328,14 @@ class MonthlyReportPdfBuilder {
       '<div class="verify-badge ${report.isBalanced ? 'verify-ok' : 'verify-warn'}">$verificationText</div>',
     );
     buffer.writeln('</section>');
+
+    buffer.writeln('''
+<div class="signatures">
+  <div>${escapeHtml(strings.isBengali ? 'প্রস্তুতকারী' : 'Prepared by')}</div>
+  <div>${escapeHtml(strings.isBengali ? 'যাচাইকারী / স্বাক্ষর' : 'Verified by / Signature')}</div>
+</div>
+<div class="doc-footer">Family Finance · ${escapeHtml(familyName)} · ${escapeHtml(monthTitle)}</div>
+''');
 
     buffer.writeln('</body>');
     buffer.writeln('</html>');
@@ -425,7 +413,7 @@ class MonthlyReportPdfBuilder {
         )
         .toList();
 
-    buffer.writeln('<section class="card section">');
+    buffer.writeln('<section class="section">');
     buffer.writeln(
       '<h2 class="section-title">${escapeHtml(strings.isBengali ? 'বাজেট বনাম প্রকৃত খরচ (Budget vs. Actual)' : 'Budget vs. Actual')}</h2>',
     );
@@ -620,73 +608,77 @@ body {
   font-family: 'NotoSansBengali', 'Inter', sans-serif;
   font-size: 12px;
   line-height: 1.5;
-  color: #111827;
-  background: #ffffff;
+  color: #1F2933;
+  background: #FFFFFF;
 }
-.report-header {
-  background: linear-gradient(135deg, #0B6E5F 0%, #0E8A76 100%);
-  color: #ffffff;
-  border-radius: 14px;
-  padding: 16px 18px;
+.letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 3px double #0B6E5F;
+  padding-bottom: 10px;
   margin-bottom: 14px;
   break-inside: avoid;
   page-break-inside: avoid;
 }
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
 .brand-kicker {
-  font-size: 11px;
-  opacity: 0.88;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  color: #0B6E5F;
   font-weight: 700;
-  letter-spacing: 0.3px;
 }
 .family-title {
-  margin: 2px 0 4px 0;
-  font-size: 20px;
+  margin: 2px 0 0 0;
+  font-size: 24px;
   font-weight: 700;
 }
 .header-meta {
-  font-size: 11.5px;
-  opacity: 0.92;
-}
-.status-badge {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
+  text-align: right;
+  color: #52606D;
   font-size: 11px;
+  line-height: 1.5;
+}
+.summary {
+  display: flex;
+  border: 1px solid #D9E2EC;
+  margin-bottom: 6px;
+}
+.summary > div {
+  flex: 1;
+  padding: 9px 11px;
+  border-right: 1px solid #D9E2EC;
+}
+.summary > div:last-child {
+  border-right: none;
+}
+.summary small {
+  display: block;
+  color: #52606D;
+  font-size: 10px;
+}
+.summary b {
+  display: block;
+  font-size: 15px;
   font-weight: 700;
-  white-space: nowrap;
 }
-.status-locked {
-  background: #FEF3C7;
-  color: #92400E;
-}
-.status-open {
-  background: #DCFCE7;
-  color: #166534;
-}
-.card {
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  background: #FFFFFF;
+.summary .sub {
+  display: block;
+  font-size: 9.5px;
+  color: #0B6E5F;
 }
 .section {
   break-inside: avoid;
   page-break-inside: avoid;
+  margin-bottom: 4px;
 }
 .section-title {
-  margin: 0 0 10px 0;
-  font-size: 14px;
+  margin: 16px 0 6px 0;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #141B2D;
-  border-bottom: 1px solid #EEF1FA;
-  padding-bottom: 6px;
+  color: #0B6E5F;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid #0B6E5F;
+  padding-bottom: 3px;
 }
 .group-title {
   margin: 10px 0 4px 0;
@@ -694,50 +686,22 @@ body {
   font-weight: 700;
   color: #0B6E5F;
 }
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.kpi-box {
-  background: #F6F7FB;
-  border: 1px solid #E5E7EB;
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-.kpi-highlight {
-  background: #EEF1FA;
-  border-color: #C7D2FE;
-}
-.kpi-label {
-  font-size: 10.5px;
-  color: #6B7280;
-}
-.kpi-value {
-  font-size: 14px;
-  font-weight: 700;
-  margin-top: 2px;
-}
-.kpi-sub {
-  font-size: 10px;
-  color: #0B6E5F;
-  margin-top: 2px;
-}
 table {
   width: 100%;
   border-collapse: collapse;
   font-size: 11.5px;
 }
 th, td {
-  padding: 6px 6px;
-  border-bottom: 1px solid #F3F4F6;
+  padding: 5px 6px;
+  border-bottom: 1px solid #E4E7EB;
   text-align: left;
   vertical-align: top;
 }
 th {
-  color: #6B7280;
+  color: #52606D;
   font-weight: 700;
-  font-size: 10.5px;
+  font-size: 10px;
+  background: #F5F7FA;
 }
 tr {
   break-inside: avoid;
@@ -751,86 +715,75 @@ tr {
   font-weight: 700;
 }
 .text-green {
-  color: #16A34A;
+  color: #18794E;
 }
 .text-red {
-  color: #EF4444;
+  color: #C0392B;
 }
 .text-indigo {
   color: #0B6E5F;
 }
 .text-amber {
-  color: #D97706;
+  color: #B7791F;
 }
 .total-row td {
-  border-top: 1.5px solid #CBD5E1;
+  font-weight: 700;
+  border-top: 1.5px solid #52606D;
   border-bottom: none;
-  background: #F8FAFC;
+  background: #F5F7FA;
 }
 .muted {
-  color: #6B7280;
+  color: #52606D;
   font-size: 10.5px;
-}
-.bar-row {
-  margin-bottom: 8px;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-.bar-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11.5px;
-  margin-bottom: 3px;
-}
-.bar-name {
-  font-weight: 700;
-}
-.bar-meta {
-  color: #374151;
-}
-.bar-track {
-  height: 7px;
-  border-radius: 999px;
-  background: #EEF1FA;
-  overflow: hidden;
-}
-.bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #0B6E5F 0%, #0E8A76 100%);
-  border-radius: 999px;
-}
-.pill-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .empty-note {
   margin: 4px 0;
-  color: #6B7280;
+  color: #52606D;
   font-size: 11.5px;
 }
 .footnote {
   margin: 8px 0 0 0;
-  font-size: 10.5px;
-  color: #6B7280;
+  font-size: 10px;
+  color: #52606D;
 }
 .verify-badge {
   margin-top: 12px;
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 8px 12px;
   font-weight: 700;
   font-size: 11.5px;
   text-align: center;
 }
 .verify-ok {
-  background: #DCFCE7;
+  background: #F0FDF4;
   color: #166534;
   border: 1px solid #86EFAC;
 }
 .verify-warn {
-  background: #FEE2E2;
+  background: #FEF2F2;
   color: #991B1B;
   border: 1px solid #FCA5A5;
+}
+.signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 46px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.signatures div {
+  width: 200px;
+  border-top: 1px solid #52606D;
+  padding-top: 4px;
+  font-size: 10px;
+  color: #52606D;
+  text-align: center;
+}
+.doc-footer {
+  margin-top: 18px;
+  border-top: 1px solid #E4E7EB;
+  padding-top: 6px;
+  font-size: 9.5px;
+  color: #9AA5B1;
 }
 ''';
 }
