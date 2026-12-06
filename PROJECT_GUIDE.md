@@ -351,3 +351,8 @@ Template for new entries:
 **Prompt (summary):** "Is the file you were told to update regularly up to date?"
 **What was done:** Audited the Prompt Log: entries for APK v16, the two GitHub status checks and this question were missing; added them (backfilled in date order).
 **Verification / notes:** Pending from the previous prompt: the faster deploy workflow is still not on GitHub (needs a sign-in with `workflow` scope or an edit on github.com).
+
+### 2026-12-06 — APK v17
+**Prompt (summary):** "Give me the latest APK with an updated Gofile link."
+**What was done:** Built the release APK (v17, 74.7 MB) from `af1dcbc` — includes daily/weekly/yearly reports, web PDF in its own tab, quick-entry tiles and default account — and uploaded it to Gofile: https://gofile.io/d/mocQmnjK
+**Verification / notes:** analyze clean and 146 tests passing on this code before the build; not yet installed on a device.
