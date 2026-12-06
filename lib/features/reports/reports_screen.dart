@@ -73,7 +73,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       if (kIsWeb) {
         // Web: Printing.convertHtml is unavailable, so use the browser's own
         // print dialog (Save as PDF / Share) on the generated HTML.
-        final String html = await MonthlyReportPdfBuilder.generateHtml(
+        final Future<String> html = MonthlyReportPdfBuilder.generateHtml(
           report,
           familyName: familyName,
           currencySymbol: currencySymbol,
