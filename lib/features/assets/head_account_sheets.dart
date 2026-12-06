@@ -18,8 +18,9 @@ import 'assets_repository.dart';
 /// Maps Supabase RPC error codes for account, asset, member, and lock actions
 /// to localized user-friendly messages.
 String mapHeadAdminError(Object error, AppStrings strings) {
-  final String msg =
-      error is PostgrestException ? error.message : error.toString();
+  final String msg = error is PostgrestException
+      ? error.message
+      : error.toString();
 
   if (msg.contains('FORBIDDEN_HEAD_ONLY')) {
     return strings.isBengali
@@ -115,10 +116,7 @@ String subtypeDisplayLabel(AccountSubtype subtype, AppStrings strings) {
 
 /// Opens the Head-only sheet for creating a new Asset or Liability account.
 Future<bool?> showAddAccountSheet(BuildContext context) {
-  return showBlurredModalSheet<bool>(
-    context,
-    child: const AddAccountSheet(),
-  );
+  return showBlurredModalSheet<bool>(context, child: const AddAccountSheet());
 }
 
 /// Opens the Head-only sheet for revaluing a `SAVINGS` or `FIXED_ASSET` account.
@@ -207,11 +205,13 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             maxLockedMonthEnd.day + 1,
           )
         : DateTime(2000, 1, 1);
-    final DateTime initial =
-        _openingDate.isBefore(firstAllowed) ? firstAllowed : _openingDate;
+    final DateTime initial = _openingDate.isBefore(firstAllowed)
+        ? firstAllowed
+        : _openingDate;
     final DateTime lastDate = DateTime(now.year + 2, 12, 31);
-    final DateTime effectiveFirst =
-        firstAllowed.isAfter(lastDate) ? lastDate : firstAllowed;
+    final DateTime effectiveFirst = firstAllowed.isAfter(lastDate)
+        ? lastDate
+        : firstAllowed;
 
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -291,7 +291,9 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     });
 
     try {
-      await ref.read(assetsAndSettingsRepositoryProvider).createAccount(
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .createAccount(
             familyId: membership.family.id,
             name: name,
             accountType: _selected.accountType,
@@ -320,15 +322,17 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? metadata =
-        ref.watch(familyLedgerMetadataProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final FamilyLedgerMetadata? metadata = ref
+        .watch(familyLedgerMetadataProvider)
+        .value;
 
-    final List<FamilyMember> activeMembers = (metadata?.members ??
-            const <FamilyMember>[])
-        .where((FamilyMember m) => m.isActive)
-        .toList();
+    final List<FamilyMember> activeMembers =
+        (metadata?.members ?? const <FamilyMember>[])
+            .where((FamilyMember m) => m.isActive)
+            .toList();
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
 
     return _SheetShell(
@@ -351,8 +355,9 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                     hintText: strings.isBengali
                         ? 'যেমন: ইসলামী ব্যাংক, সঞ্চয়পত্র'
                         : 'e.g. City Bank, Savings Bond',
-                    prefixIcon:
-                        const Icon(Icons.account_balance_wallet_outlined),
+                    prefixIcon: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -365,14 +370,14 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                   spacing: 8,
                   runSpacing: 8,
                   children: _options.map((_SubtypeOption option) {
-                    final bool isSelected =
-                        option.subtype == _selected.subtype;
+                    final bool isSelected = option.subtype == _selected.subtype;
                     return ChoiceChip(
                       key: Key('subtype_chip_${option.subtype.dbValue}'),
                       label: Text(subtypeDisplayLabel(option.subtype, strings)),
                       selected: isSelected,
-                      selectedColor:
-                          AppColors.indigoStart.withValues(alpha: 0.16),
+                      selectedColor: AppColors.indigoStart.withValues(
+                        alpha: 0.16,
+                      ),
                       onSelected: _isSubmitting
                           ? null
                           : (_) => setState(() => _selected = option),
@@ -402,8 +407,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                         selected: _ownerMemberId == member.id,
                         onSelected: _isSubmitting
                             ? null
-                            : (_) =>
-                                setState(() => _ownerMemberId = member.id),
+                            : (_) => setState(() => _ownerMemberId = member.id),
                       ),
                     ),
                   ],
@@ -412,8 +416,9 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                 TextField(
                   key: const Key('add_account_opening_balance_input'),
                   controller: _openingController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText:
                         '${strings.openingBalanceLabel} (${strings.isBengali ? 'ঐচ্ছিক' : 'Optional'})',
@@ -430,9 +435,9 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                     onPressed: _isSubmitting
                         ? null
                         : () => _pickOpeningDate(
-                              metadata?.maxLockedMonthEnd,
-                              strings,
-                            ),
+                            metadata?.maxLockedMonthEnd,
+                            strings,
+                          ),
                     icon: const Icon(Icons.calendar_today_rounded, size: 16),
                     label: Text(
                       '${strings.dateLabel}: ${_formatDate(_openingDate, strings, locale)}',
@@ -449,10 +454,10 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                   onPressed: _isSubmitting
                       ? null
                       : () => _submit(
-                            membership: membership,
-                            metadata: metadata,
-                            strings: strings,
-                          ),
+                          membership: membership,
+                          metadata: metadata,
+                          strings: strings,
+                        ),
                   child: _isSubmitting
                       ? const _ButtonLoader()
                       : Text(strings.save),
@@ -511,11 +516,13 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
             maxLockedMonthEnd.day + 1,
           )
         : DateTime(2000, 1, 1);
-    final DateTime initial =
-        _entryDate.isBefore(firstAllowed) ? firstAllowed : _entryDate;
+    final DateTime initial = _entryDate.isBefore(firstAllowed)
+        ? firstAllowed
+        : _entryDate;
     final DateTime lastDate = DateTime(now.year + 2, 12, 31);
-    final DateTime effectiveFirst =
-        firstAllowed.isAfter(lastDate) ? lastDate : firstAllowed;
+    final DateTime effectiveFirst = firstAllowed.isAfter(lastDate)
+        ? lastDate
+        : firstAllowed;
 
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -540,8 +547,9 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
       return;
     }
 
-    final int? newValuePaisa =
-        PaisaFormatter.parseToPaisa(_valueController.text);
+    final int? newValuePaisa = PaisaFormatter.parseToPaisa(
+      _valueController.text,
+    );
     if (newValuePaisa == null || newValuePaisa < 0) {
       setState(() {
         _errorMessage = strings.isBengali
@@ -561,8 +569,11 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
     }
 
     if (metadata?.maxLockedMonthEnd != null) {
-      final DateTime day =
-          DateTime(_entryDate.year, _entryDate.month, _entryDate.day);
+      final DateTime day = DateTime(
+        _entryDate.year,
+        _entryDate.month,
+        _entryDate.day,
+      );
       final DateTime lockEnd = DateTime(
         metadata!.maxLockedMonthEnd!.year,
         metadata.maxLockedMonthEnd!.month,
@@ -584,7 +595,9 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
     });
 
     try {
-      await ref.read(assetsAndSettingsRepositoryProvider).revalueAsset(
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .revalueAsset(
             accountId: widget.account.id,
             clientTxId: _clientTxId,
             entryDate: _entryDate,
@@ -610,15 +623,18 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? metadata =
-        ref.watch(familyLedgerMetadataProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final FamilyLedgerMetadata? metadata = ref
+        .watch(familyLedgerMetadataProvider)
+        .value;
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
 
     final int? parsedInput = PaisaFormatter.parseToPaisa(_valueController.text);
-    final int? deltaPaisa =
-        parsedInput != null ? parsedInput - widget.account.balancePaisa : null;
+    final int? deltaPaisa = parsedInput != null
+        ? parsedInput - widget.account.balancePaisa
+        : null;
 
     return _SheetShell(
       title: '${strings.updateValueButton} · ${widget.account.name}',
@@ -713,9 +729,7 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
             onPressed: _isSubmitting
                 ? null
                 : () => _submit(metadata: metadata, strings: strings),
-            child: _isSubmitting
-                ? const _ButtonLoader()
-                : Text(strings.save),
+            child: _isSubmitting ? const _ButtonLoader() : Text(strings.save),
           ),
         ],
       ),
@@ -733,9 +747,16 @@ class EditAccountSheet extends ConsumerStatefulWidget {
   ConsumerState<EditAccountSheet> createState() => _EditAccountSheetState();
 }
 
+String _plainAmount(int paisa) {
+  final int whole = paisa ~/ 100;
+  final int frac = paisa % 100;
+  return frac == 0 ? '$whole' : '$whole.${frac.toString().padLeft(2, '0')}';
+}
+
 class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   late final TextEditingController _nameController;
   late bool _isArchived;
+  late final TextEditingController _balanceController;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -744,11 +765,15 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
     super.initState();
     _nameController = TextEditingController(text: widget.account.name);
     _isArchived = widget.account.isArchived;
+    _balanceController = TextEditingController(
+      text: _plainAmount(widget.account.balancePaisa),
+    );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _balanceController.dispose();
     super.dispose();
   }
 
@@ -766,13 +791,40 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
       return;
     }
 
+    final bool canSetBalance = widget.account.isLiquid && !_isArchived;
+    int? newBalance;
+    if (canSetBalance) {
+      newBalance = PaisaFormatter.parseToPaisa(_balanceController.text);
+      if (newBalance == null || newBalance < 0) {
+        setState(() {
+          _errorMessage = strings.isBengali
+              ? 'সঠিক ব্যালেন্স লিখুন'
+              : 'Please enter a valid balance';
+        });
+        return;
+      }
+    }
+
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
 
     try {
-      await ref.read(assetsAndSettingsRepositoryProvider).updateAccount(
+      if (newBalance != null && newBalance != widget.account.balancePaisa) {
+        await ref
+            .read(assetsAndSettingsRepositoryProvider)
+            .revalueAsset(
+              accountId: widget.account.id,
+              clientTxId: const Uuid().v4(),
+              entryDate: DateTime.now(),
+              newValuePaisa: newBalance,
+              description: strings.isBengali ? 'ব্যালেন্স সেট' : 'Balance set',
+            );
+      }
+      await ref
+          .read(assetsAndSettingsRepositoryProvider)
+          .updateAccount(
             accountId: widget.account.id,
             name: name,
             isArchived: _isArchived,
@@ -873,6 +925,26 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
               prefixIcon: const Icon(Icons.edit_outlined),
             ),
           ),
+          if (widget.account.isLiquid &&
+              !widget.account.isArchived) ...<Widget>[
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('edit_account_balance_input'),
+              controller: _balanceController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: strings.isBengali
+                    ? 'বর্তমান ব্যালেন্স'
+                    : 'Current balance',
+                helperText: strings.isBengali
+                    ? 'পরিবর্তন করলে পার্থক্যটি সমন্বয় হিসেবে যোগ হবে'
+                    : 'Changing it records the difference as an adjustment',
+                prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -919,9 +991,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
           FilledButton(
             key: const Key('submit_edit_account_button'),
             onPressed: _isSubmitting ? null : () => _submit(strings),
-            child: _isSubmitting
-                ? const _ButtonLoader()
-                : Text(strings.save),
+            child: _isSubmitting ? const _ButtonLoader() : Text(strings.save),
           ),
           if (!widget.account.isSystem) ...<Widget>[
             const SizedBox(height: 10),
@@ -990,10 +1060,7 @@ class _SheetShell extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 16),
                   child,
                 ],
@@ -1052,18 +1119,19 @@ class _ButtonLoader extends StatelessWidget {
     return const SizedBox(
       width: 20,
       height: 20,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        color: Colors.white,
-      ),
+      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
     );
   }
 }
 
 String _formatDate(DateTime date, AppStrings strings, AppLocale locale) {
-  final String day =
-      PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
-  final String year =
-      PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+  final String day = PaisaFormatter.toLocalizedDigits(
+    date.day.toString(),
+    locale,
+  );
+  final String year = PaisaFormatter.toLocalizedDigits(
+    date.year.toString(),
+    locale,
+  );
   return '$day ${strings.monthName(date.month)} $year';
 }
