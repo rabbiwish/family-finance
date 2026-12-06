@@ -1,0 +1,235 @@
+# Family Finance — Project Guide for Humans and AI Assistants
+
+> **Read this file first.** It explains what the project is, how it is built, how to run/deploy it,
+> the conventions to follow, and a chronological **Prompt Log** of every change request and what was done.
+>
+> **Rule for any AI/developer working here:** after finishing each user request, append a new entry to
+> the [Prompt Log](#7-prompt-log-newest-at-the-bottom) (see the template there) and update any section
+> above it that became outdated (features, RPCs, routes, migrations). Commit this file together with the change.
+>
+> The project owner writes in **Bengali**; reply to them in Bengali. Code, commits and this guide are in English.
+
+---
+
+## 1. What this project is
+
+**Family Finance** is a double-entry household accounting app for a family.
+
+- One **family** has a **Head** (full control) and **Members** (limited). Each user belongs to at most one
+  active family at a time (enforced by a unique partial index).
+- Money is tracked with real double-entry bookkeeping: every transaction is a balanced `journal_entries`
+  row with `journal_lines` (debit = credit). Amounts are stored as integer **paisa** (1/100 of a unit).
+- Delivered as an **Android APK** and an **iPhone-installable Web PWA** (Flutter web on GitHub Pages).
+- UI languages: **Bengali and English** (default English). Default currency USD, with a 60-currency picker
+  (family's own symbol, e.g. `৳`).
+- Backend: **Supabase** (Postgres + Auth + Row-Level Security + SECURITY DEFINER RPCs). There is no custom server.
+
+## 2. Tech stack and key packages
+
+| Area | Choice |
+|---|---|
+| Framework | Flutter (Dart SDK `^3.14.0`), package `material_ui`, state with **Riverpod 3** (`flutter_riverpod`) |
+| Routing | `go_router` (auth + membership guard in `lib/app.dart`) |
+| Backend | `supabase_flutter`, Google Sign-In (`google_sign_in`) and email/password |
+| Charts / PDF | `fl_chart`, `pdf` + `printing` (Bengali HTML-style monthly PDF), `share_plus` |
+| QR | `qr_flutter` (invite), `mobile_scanner` (join by scan) |
+| Misc | `shared_preferences` (locale/cache), `uuid` (idempotency keys), `intl` |
+
+## 3. Running, building, deploying
+
+Prerequisites: Flutter SDK, Git. Config is passed at compile time via `--dart-define`:
+
+| Define | Meaning |
+|---|---|
+| `SUPABASE_URL` | `https://zykgejuawsuouuuhhucf.supabase.co` (Supabase project id `zykgejuawsuouuuhhucf`, name `family-finance`) |
+| `SUPABASE_ANON_KEY` | the project's **publishable** key (public by design; it is already in `.github/workflows/deploy-web.yml`). Data is protected by login + RLS |
+| `GOOGLE_WEB_CLIENT_ID` | optional, for Google Sign-In |
+| `DEMO_MODE=true` | runs fully offline with an in-memory ledger (`lib/core/demo/demo_ledger_store.dart`), no backend needed |
+
+```powershell
+flutter pub get
+flutter analyze            # must be clean: CI treats warnings as failures
+flutter test               # all tests must pass
+
+# Offline demo (no backend):
+flutter run --dart-define=DEMO_MODE=true
+
+# Real backend:
+flutter run --dart-define=SUPABASE_URL=https://zykgejuawsuouuuhhucf.supabase.co --dart-define=SUPABASE_ANON_KEY=<publishable key>
+
+# Android release APK:
+flutter build apk --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+# output: build/app/outputs/flutter-apk/app-release.apk (copied to family-finance-vN.apk)
+```
+
+**Web PWA (iPhone):** every push to `main` runs `.github/workflows/deploy-web.yml`
+(analyze → test → `flutter build web --base-href /family-finance/` → stamp build id → publish to `gh-pages`).
+Live at **https://rabbiwish.github.io/family-finance/** (repo `rabbiwish/family-finance`).
+The workflow replaces `__BUILD_ID__` in `web/index.html`, appends `?v=<sha>-<run>` to `main.dart.js` and
+writes `build.json`; `web/index.html` polls `build.json` (on open, on foreground, every 60 s) and reloads
+itself when the build changes, because GitHub Pages caches files ~10 minutes and iOS home-screen apps keep
+old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
+
+**APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
+`curl -F "file=@family-finance-vN.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
+Latest built APK at time of writing: v13 (does not yet include Investments).
+
+**Database changes:** add a file in `supabase/migrations/` (name `YYYYMMDDNNNN_description.sql`), apply it to the
+Supabase project, and append the same SQL to `supabase/setup_all_in_one.sql` (single-file bootstrap for a fresh project).
+SQL tests live in `supabase/tests/`.
+
+## 4. Repository map
+
+```
+lib/
+  main.dart, app.dart          entry, providers wiring, GoRouter (guards)
+  core/
+    models/accounting_models.dart   enums (MemberRole, AccountType/Subtype, TxKind...), FamilyAccount, FamilyMember, ...
+    money/                          paisa_formatter.dart (format/parse), world_currencies.dart
+    l10n/app_strings.dart           Bengali/English strings (AppStrings.of(locale))
+    supabase/supabase_client_provider.dart   config, client, appLocaleProvider, privacy toggle
+    theme/app_theme.dart            AppColors, AppTheme (fintech lavender/indigo look)
+    cache/, demo/, widgets/         local cache, DEMO_MODE store, category pickers/icons
+  features/
+    auth/            login (Google/email)
+    onboarding/      create family, join by QR, current membership provider
+    dashboard/       summary, donut chart, privacy toggle, monthly selector
+    transactions/    quick entry sheet, ledger list, detail sheet, void/replace
+    assets/          accounts overview, Head account sheets (add/edit/revalue/delete), repository
+    investments/     FDR / savings certificate / DPS tracking (see §6)
+    planning/        monthly budgets, projects & tasks, shopping lists, market item catalog
+    reconciliation/  daily cash reconciliation (batch posting)
+    reports/         monthly cumulative report, trend chart, PDF
+    settings/        language/currency, categories, month lock, QR invite, members & management, reset
+    shell/           bottom-nav shell (Home, Transactions, Assets, Reports) + center "+" quick entry
+supabase/
+  migrations/*.sql, setup_all_in_one.sql, tests/*.sql
+test/               widget/unit tests mirroring lib/
+web/                PWA shell (index.html with update checker, manifest)
+.github/workflows/deploy-web.yml
+docs/superpowers/   original design spec and implementation plan (2026-12-03)
+```
+
+Pattern per feature: an abstract `*Repository` + `Supabase*Repository` implementation (PostgREST reads, RPC writes),
+Riverpod providers (`FutureProvider` for reads), screens/sheets as `ConsumerWidget`s. After mutations call the
+matching `invalidateAfter...` helper so ledger views refresh. New repository methods must also be stubbed in
+`DemoLedgerStore` and in test fakes that implement the interface.
+
+## 5. Domain model and rules
+
+**Roles.** `HEAD`: everything (accounts, assets, categories, month lock, invites, investments, reset, delete family).
+`MEMBER`: record income/expense/transfers only from own or joint liquid accounts, void/edit own entries within 24 h.
+
+**Account types / subtypes** (`accounts` table): `ASSET` (`CASH`, `BANK`, `MFS` = "liquid"; `SAVINGS`, `FIXED_ASSET`),
+`LIABILITY` (`LOAN`, `CREDIT_CARD`), `EQUITY` (`SYSTEM_EQUITY`: *Opening Balance Equity*, *Asset Revaluation Reserve*),
+`INCOME`/`EXPENSE` (`CATEGORY`, two-level via `category_group`). Accounts may have an `owner_member_id` (NULL = joint).
+
+**Transaction kinds** (`tx_kind`): `INCOME`, `EXPENSE`, `TRANSFER` (subtypes `MEMBER_TRANSFER`, `SELF_TRANSFER`,
+`SAVINGS_CONTRIBUTION`, `ASSET_PURCHASE`, `CREDIT_CARD_PAYMENT`), `LOAN_BORROW`, `LOAN_REPAYMENT`, `OPENING_BALANCE`, `REVALUATION`.
+
+**Invariants.** Entries are idempotent through `client_tx_id` (unique per family); never edited in place, only voided
+(`status='VOIDED'`) or replaced; a deferred trigger enforces debit = credit; months can be locked **sequentially**
+(`monthly_locks`) and no entry may be created/voided in a locked month (`_assert_entry_date_unlocked`).
+
+**Supabase RPCs** (all `SECURITY DEFINER`, executed as `authenticated`; errors are raised as `CODE: message`
+and mapped to localized text in the UI):
+`create_family`, `create_family_invite`, `revoke_family_invite`, `join_family_by_invite`, `remove_family_member`,
+`leave_family`, `delete_family`, `update_family_settings`, `post_transaction`, `void_or_replace_transaction`,
+`create_account`, `update_account`, `revalue_asset` (also sets balance of cash/bank/MFS via Opening Balance Equity),
+`delete_account`, `toggle_month_lock`, `reset_family_financial_data`, `get_dashboard_summary`, `get_monthly_report`,
+budgets (`upsert_monthly_budget`, `get_monthly_budgets`, `copy_previous_month_budgets`), projects/tasks
+(`create_project`, `update_project`, `create_project_task`, `update_project_task`, `tag_entry_project`,
+`get_projects_overview`), shopping (`create_shopping_list`, `upsert_shopping_item`, `delete_shopping_item`,
+`delete_shopping_list`, `post_shopping_list_to_ledger`, `get_shopping_lists`), category seeding, and the investment
+RPCs below.
+
+**Migrations (in order):** 001 core schema+RLS · 002 onboarding RPCs · 003 ledger RPCs · 004 reporting RPCs ·
+005 budgets/projects/shopping · 006 expense category hierarchy · 007 income category hierarchy · 008 default USD ·
+009 reset financial data · 010 delete account + full reset · 011 leave/delete family · 012 set liquid account balance ·
+013 delete shopping list · 014 investments.
+
+## 6. Investments feature (FDR, savings certificates, DPS)
+
+Added 2026-12-06. Entry point: Assets tab → "Investments" button → routes `/investments` and `/investments/:id`.
+
+- **Tables:** `investments` (settings linked 1:1 to a `SAVINGS`/`FIXED_ASSET` asset account: kind
+  `FDR|SANCHAYAPATRA|DPS|OTHER`, principal, `rate_percent`, `tds_percent`, `payout_frequency`
+  `MONTHLY|QUARTERLY|HALF_YEARLY|YEARLY|AT_MATURITY`, start/maturity dates, DPS `installment_paisa` and
+  `expected_maturity_interest_paisa`, payout/income/TDS account ids, status `ACTIVE|MATURED|CLOSED`, notes) and
+  `investment_payments` (recorded interest/installment/maturity, linked to the journal entry). RLS: members can read; all writes via RPC, Head only.
+- **RPCs:** `save_investment` (create new account + optional funded purchase, or link an existing account, or edit every field),
+  `record_investment_payment`, `undo_investment_payment` (voids the entry, frees the period), `delete_investment`
+  (removes settings only; account and ledger stay).
+- **Accounting:** interest = `INCOME` entry: Dr bank (net), Dr TDS **expense** category, Cr income category (gross).
+  DPS installment = `TRANSFER`/`SAVINGS_CONTRIBUTION` bank → DPS account. Maturity = Dr bank, Dr TDS, Cr investment account (principal), Cr income (interest).
+  DPS interest is recognised only at maturity (user enters the expected total interest).
+- **Schedule** is computed client-side in `investment_models.dart` (`buildSchedule`): interest per period =
+  `principal × rate × months/12`, TDS = `gross × tds%`; unrecorded items older than 60 days show as "earlier — not recorded"
+  and are not treated as overdue. Rates/TDS are user-entered (government rates change); nothing is hard-coded.
+- **UI files:** `investments_screen.dart` (overview + cards), `investment_detail_screen.dart` (details, schedule, Head actions),
+  `investment_sheets.dart` (create/edit form and payment sheet), `investment_repository.dart`, `investment_models.dart`.
+
+## 7. Prompt Log (newest at the bottom)
+
+Template for new entries:
+
+```
+### YYYY-MM-DD — <short title>
+**Prompt (summary):** what the owner asked.
+**What was done:** files/areas changed, migrations, behaviour.
+**Verification / notes:** tests run, deployment, caveats, commit hash.
+```
+
+### 2026-12-03 — Foundation (design, database, app scaffold)
+**Prompt (summary):** Build a family finance double-entry app (Flutter + Supabase).
+**What was done:** Design spec and plan in `docs/superpowers/`. Core schema with RLS and deferred balance trigger; onboarding, ledger (void/replace, revaluation, month lock) and reporting RPCs; Flutter scaffold, fintech theme, paisa formatter, accounting models; Google/email auth, family setup and QR join.
+**Notes:** commits `9e2229d`…`7d27e5a`.
+
+### 2026-12-04 — Core UI
+**What was done:** Dashboard with donut chart and floating nav shell; quick entry sheet, date-grouped ledger and detail sheet; assets overview, dark-navy settings, QR invite, categories and month lock; monthly cumulative reports with Bengali PDF; interactive offline `DEMO_MODE`. Fixes to ledger pagination ordering.
+
+### 2026-12-05 — Planning, categories, localisation, reconciliation
+**What was done:** Monthly budgets, projects/tasks, shopping lists with 250-item Bangla/English market autocomplete (migration 005); 13-group expense and 7-group income category hierarchies with icons and grouped pickers (006, 007); default English + USD with 60-currency picker (008); Daily Cash Reconciliation with idempotent batch posting; sample planning data in demo store.
+
+### 2026-12-06 — iPhone PWA
+**Prompt (summary):** Make it usable on iPhone like a previous reference app.
+**What was done:** Enabled Flutter web, iOS standalone manifest, GitHub Actions deploy to GitHub Pages (`deploy-web.yml`).
+
+### 2026-12-06 — Reset All Data and delete account
+**Prompt (summary):** Add "Reset All Data" in Settings; reset should also remove accounts; allow deleting accounts; auto commit/push on every change.
+**What was done:** `reset_family_financial_data`, `delete_account` RPCs (migrations 009, 010); Head-only Danger Zone in Settings and delete-account in Assets; standing rule to commit and push every change (web auto-deploys).
+
+### 2026-12-06 — Leave/delete family and join another family via QR
+**Prompt (summary):** Every logged-in user must be able to leave or delete their family and join another by scanning a QR code.
+**What was done:** Migration 011 (`leave_family`, `delete_family`; Head with other members gets `HEAD_HAS_MEMBERS`); `family_membership_repository.dart`; router sends users without membership to `/setup`.
+
+### 2026-12-06 — Members & Management sheet
+**Prompt (summary):** Put those three options inside Settings → Family & Admin → Members & Management, above the member list; Head can remove members, anyone can leave.
+**What was done:** `settings_screen.dart` `_MembersManagementSheet` (join other family, leave, delete family (type `DELETE` to confirm), active/former members, Head "Remove"). Fixed a failing CI run (analyzer warnings: unnecessary `!`, `?.`, `??`) and a test that needed `ensureVisible` for the logout button.
+**Notes:** CI treats analyzer warnings as failures — keep `flutter analyze` clean before committing.
+
+### 2026-12-06 — Set current balance of cash/bank/MFS
+**Prompt (summary):** Hand cash and bank accounts could not be given an initial value; allow editing the balance.
+**What was done:** Migration 012 extends `revalue_asset` to `CASH/BANK/MFS` (posts `OPENING_BALANCE` against *Opening Balance Equity*); Edit Account sheet gets a balance field (`edit_account_balance_input`).
+
+### 2026-12-06 — Delete open shopping lists
+**Prompt (summary):** Mistakenly created shopping lists cannot be deleted.
+**What was done:** Migration 013 `delete_shopping_list` (any active member, OPEN lists only); trash button on open list cards (`delete_shopping_list_<id>`); stubs in demo store and test fakes.
+
+### 2026-12-06 — Gofile APK links
+**Prompt (summary):** Upload APKs to Gofile (fast) and always send the download link after every build.
+**What was done:** Process rule recorded (see §3). Latest APK v13.
+
+### 2026-12-06 — iOS PWA not updating
+**Prompt (summary):** The iPhone web app does not pick up changes; deleting and re-adding forces re-login. What can be done?
+**What was done:** Cache-busting build id in the deploy workflow, `build.json`, and an in-page update checker in `web/index.html` (commit `8bae4fd`). One-time manual refresh needed on a phone that still has the old loader; afterwards updates arrive within ~1 minute of opening/foregrounding.
+**Notes:** not tested on a physical iPhone.
+
+### 2026-12-06 — Investments (FDR, savings certificates, DPS)
+**Prompt (summary):** Track investments that pay profit periodically with TDS withheld. After discussion the owner chose: existing FDRs and a DPS already exist as accounts with balances, so they must be linkable without double-counting; payout frequency selectable (monthly, quarterly, half-yearly, yearly, at maturity); TDS booked as an **expense**; DPS interest recognised only at maturity; Head has full edit control over everything.
+**What was done:** Migration 014 (tables `investments`, `investment_payments`, RPCs `save_investment`, `record_investment_payment`, `undo_investment_payment`, `delete_investment`); new `lib/features/investments/` module (overview, detail with schedule, create/edit and payment sheets); routes `/investments`, `/investments/:id`; "Investments" button on the Assets tab; unit tests in `test/features/investments/investment_models_test.dart`.
+**Verification / notes:** analyze clean, 125 tests passing; RPCs exercised against the real database inside a rolled-back transaction (create+fund, interest, duplicate block, idempotent replay, undo/re-record, maturity, DPS, balanced entries, delete keeps account); deployed build `e747d8f-9`. No APK built yet for this feature. Government rates/TDS are not hard-coded.
+
+### 2026-12-06 — This guide
+**Prompt (summary):** Create a markdown file in the project that records, after every prompt, what was done, so any AI can read it and understand the whole project.
+**What was done:** Created `PROJECT_GUIDE.md` (this file) and linked it from `README.md`. From now on every request appends an entry here.

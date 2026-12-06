@@ -1,17 +1,16 @@
-# family_finance
+# Family Finance
 
-A new Flutter project.
+Double-entry household accounting app (Flutter + Supabase) for Android and an iPhone-installable web PWA.
 
-## Getting Started
+**Start with [PROJECT_GUIDE.md](PROJECT_GUIDE.md)** — it describes the architecture, how to run/build/deploy,
+the database and RPCs, the conventions, and a prompt-by-prompt log of everything that was built.
+Every new change request must add an entry to that log.
 
-This project is a starting point for a Flutter application.
+Quick start:
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter pub get
+flutter analyze
+flutter test
+flutter run --dart-define=DEMO_MODE=true   # offline demo, no backend
+```
