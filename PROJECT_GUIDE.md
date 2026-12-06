@@ -59,7 +59,7 @@ flutter run --dart-define=SUPABASE_URL=https://zykgejuawsuouuuhhucf.supabase.co 
 
 # Android release APK:
 flutter build apk --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
-# output: build/app/outputs/flutter-apk/app-release.apk (copied to family-finance-vN.apk)
+# output: build/app/outputs/flutter-apk/app-release.apk (copied to family-finance-<version>.apk, e.g. family-finance-1.0.1.apk)
 ```
 
 **Web PWA (iPhone):** every push to `main` runs `.github/workflows/deploy-web.yml`
@@ -71,8 +71,17 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
-`curl -F "file=@family-finance-vN.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK at time of writing: v13 (does not yet include Investments).
+`curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
+Latest built APK: **1.0.0** (build 1), https://gofile.io/d/ymmEo3YN.
+
+**Version numbers (owner's rule, for the Play Store):** the APK of 2026-12-06 (formerly "v17") is
+**1.0.0**; the old v1–v17 numbering is retired. Every later APK build bumps `version:` in `pubspec.yaml`
+before building: the patch digit goes 0→9 and then rolls into the minor digit
+(1.0.0 → 1.0.1 → … → 1.0.9 → 1.1.0 → 1.1.1 → … → 1.1.9 → 1.2.0 …), and the build number after `+`
+(Android `versionCode`, which Play requires to always increase) goes up by 1 each time:
+1.0.0+1, 1.0.1+2, 1.0.2+3 … Name the file `family-finance-<version>.apk`.
+Note: release builds are still signed with the debug key (`android/app/build.gradle.kts`); a Play Store
+upload needs a private upload keystore first.
 
 **Database changes:** add a file in `supabase/migrations/` (name `YYYYMMDDNNNN_description.sql`), apply it to the
 Supabase project, and append the same SQL to `supabase/setup_all_in_one.sql` (single-file bootstrap for a fresh project).
@@ -356,3 +365,8 @@ Template for new entries:
 **Prompt (summary):** "Give me the latest APK with an updated Gofile link."
 **What was done:** Built the release APK (v17, 74.7 MB) from `af1dcbc` — includes daily/weekly/yearly reports, web PDF in its own tab, quick-entry tiles and default account — and uploaded it to Gofile: https://gofile.io/d/mocQmnjK
 **Verification / notes:** analyze clean and 146 tests passing on this code before the build; not yet installed on a device.
+
+### 2026-12-06 — Version numbering for the Play Store
+**Prompt (summary):** Treat the latest APK as version 1 (1.0.0); later updates are 1.0.1, 1.0.2 … 1.0.9, then 1.1.0 — the "v17/v18" style makes no sense for a Play Store app.
+**What was done:** `pubspec.yaml` was already `1.0.0+1`, so the APK just built is 1.0.0 internally; re-uploaded it as `family-finance-1.0.0.apk`: https://gofile.io/d/ymmEo3YN (the "v17" link has the same file). Added the numbering rule to §3 (patch 0–9 then roll to minor; build number +1 every build) and to the assistant's memory.
+**Verification / notes:** no code change. Before a Play Store upload the app needs a release signing keystore (currently debug-signed).
