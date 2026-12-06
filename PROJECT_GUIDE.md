@@ -97,6 +97,7 @@ lib/
     transactions/    quick entry sheet, ledger list, detail sheet, void/replace
     assets/          accounts overview, Head account sheets (add/edit/revalue/delete), repository
     investments/     FDR / savings certificate / DPS tracking (see §6)
+    credit_cards/    credit card limit, statement/due dates, bill payment with late interest (see §6b)
     planning/        monthly budgets, projects & tasks, shopping lists, market item catalog
     reconciliation/  daily cash reconciliation (batch posting)
     reports/         monthly cumulative report, trend chart, PDF
@@ -146,7 +147,7 @@ RPCs below.
 **Migrations (in order):** 001 core schema+RLS · 002 onboarding RPCs · 003 ledger RPCs · 004 reporting RPCs ·
 005 budgets/projects/shopping · 006 expense category hierarchy · 007 income category hierarchy · 008 default USD ·
 009 reset financial data · 010 delete account + full reset · 011 leave/delete family · 012 set liquid account balance ·
-013 delete shopping list · 014 investments · 015 investment opening balance.
+013 delete shopping list · 014 investments · 015 investment opening balance · 016 credit cards.
 
 ## 6. Investments feature (FDR, savings certificates, DPS)
 
@@ -170,6 +171,16 @@ Added 2026-12-06. Entry point: Assets tab → "Investments" button → routes `/
   and are not treated as overdue. Rates/TDS are user-entered (government rates change); nothing is hard-coded.
 - **UI files:** `investments_screen.dart` (overview + cards), `investment_detail_screen.dart` (details, schedule, Head actions),
   `investment_sheets.dart` (create/edit form and payment sheet), `investment_repository.dart`, `investment_models.dart`.
+
+## 6b. Credit cards
+
+Added 2026-12-06. Entry point: Assets tab → "Credit cards" button → route `/credit-cards`.
+
+- **Accounting principle:** the card limit is the bank's money, never an asset. A card is a `LIABILITY`/`CREDIT_CARD` account whose balance is what the family owes; spending on the card is a normal expense paid from it (Dr expense, Cr card). "Bank limit left" = limit − owed is informational only and is not counted in net worth.
+- **Table `credit_cards`** (settings linked 1:1 to the liability account): `bank_name`, `credit_limit_paisa`, `statement_day` (bill generated, e.g. 26), `due_day` (payment deadline; falls in the next month when it is before the statement day). RLS: members read, Head writes via RPC.
+- **RPCs:** `save_credit_card` (create new card account with optional opening owed amount via *Opening Balance Equity*, link an existing card account, or edit everything incl. name), `pay_credit_card_bill` (Dr card for the bill amount + Dr expense category for late interest/fees, Cr bank/cash; amount cannot exceed what is owed; interest only is booked as an `EXPENSE`; no percentages — the owner types the actual interest charged), `delete_credit_card` (settings only).
+- **Client logic (`credit_card_models.dart`):** `computeCardStatus` derives owed, limit left, utilisation, last/next statement date, statement balance (owed minus activity after the statement date), amount paid since, bill outstanding, due date and overdue flag from the card's ledger lines.
+- **UI:** `credit_cards_screen.dart` (summary, per-card tiles, Head buttons Pay bill / Edit / Remove settings, "Set up" for card accounts without settings), `credit_card_sheets.dart` (form and pay-bill sheet). Shared sheet widgets `SheetShell`, `SheetErrorBanner`, `AccountDropdown` live in `investments/investment_sheets.dart`.
 
 ## 7. Prompt Log (newest at the bottom)
 
@@ -245,3 +256,8 @@ Template for new entries:
 **Prompt (summary):** A DPS may be opened with an initial deposit, its monthly installment may be variable (pay what is possible, skip months), and a DPS may already be running (e.g. one installment already paid) so its amount must be kept as an opening balance.
 **What was done:** Migration 015 replaces `save_investment`: creating a new investment account without a funding account and with an amount > 0 posts an `OPENING_BALANCE` entry (no bank deduction). Form: DPS shows "Initial deposit (optional)" for new accounts, installment label "blank = variable", funding dropdown option "Do not deduct (already running — opening balance)". `buildSchedule` skips generated installment rows when `installmentPaisa == 0`; detail screen shows "Variable". Extra unit test added.
 **Verification / notes:** analyze clean, tests pass; rolled-back DB run confirmed opening balance without bank movement, three different-sized ad-hoc deposits, maturity, all entries balanced.
+
+### 2026-12-06 — Credit cards (limit is the bank's money, bill dates, late interest)
+**Prompt (summary):** Update the credit card system for Bangladesh-style cards: the limit (e.g. 2 lakh at a bank) is the bank's money, not the family's asset; money spent on the card is a liability; the bill is generated on a user-chosen day each month (e.g. 26–27) and must be paid by a due date; if not paid, interest is charged — the owner enters the actual interest when settling (no percentage math). Loans will be updated next.
+**What was done:** Migration 016 (`credit_cards` table, RPCs `save_credit_card`, `pay_credit_card_bill`, `delete_credit_card`); new `lib/features/credit_cards/` module (models with statement/due-date math, repository, screen, form and pay-bill sheets); route `/credit-cards` and "Credit cards" button on the Assets tab; unit tests for the date/status logic. Existing card accounts can be given settings through "Set up".
+**Verification / notes:** analyze clean, 132 tests pass; rolled-back DB run: opening owed, overpayment blocked, payment with interest (bank delta = bill + interest, owed reduced by bill only), interest-only charge, settings edit, all entries balanced, delete keeps the account. Pending: Loans update (separate request), APK not rebuilt.

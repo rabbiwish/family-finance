@@ -160,8 +160,8 @@ Future<DateTime?> _pickDate(
   );
 }
 
-class _SheetShell extends StatelessWidget {
-  const _SheetShell({required this.title, required this.child});
+class SheetShell extends StatelessWidget {
+  const SheetShell({super.key, required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -212,8 +212,8 @@ class _SheetShell extends StatelessWidget {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner(this.message);
+class SheetErrorBanner extends StatelessWidget {
+  const SheetErrorBanner(this.message, {super.key});
 
   final String message;
 
@@ -233,8 +233,9 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-class _AccountDropdown extends StatelessWidget {
-  const _AccountDropdown({
+class AccountDropdown extends StatelessWidget {
+  const AccountDropdown({
+    super.key,
     required this.fieldKey,
     required this.label,
     required this.value,
@@ -605,7 +606,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
     final String symbol = membership?.family.currencySymbol ?? r'$';
     final bool isDps = _kind == InvestmentKind.dps;
 
-    return _SheetShell(
+    return SheetShell(
       title: _isEdit
           ? tr(s, 'বিনিয়োগ সংশোধন', 'Edit Investment')
           : tr(s, 'নতুন বিনিয়োগ', 'New Investment'),
@@ -678,7 +679,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   ),
                   const SizedBox(height: 12),
                   if (_useExistingAccount)
-                    _AccountDropdown(
+                    AccountDropdown(
                       fieldKey: const Key('investment_link_account_dropdown'),
                       label: tr(s, 'সঞ্চয়/স্থায়ী সম্পদ অ্যাকাউন্ট', 'Savings / fixed-asset account'),
                       value: _linkedAccountId,
@@ -695,7 +696,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                       }),
                     )
                   else ...<Widget>[
-                    _AccountDropdown(
+                    AccountDropdown(
                       fieldKey: const Key('investment_funding_dropdown'),
                       label: tr(s, 'কোন অ্যাকাউন্ট থেকে টাকা যাবে', 'Pay from account'),
                       value: _fundingAccountId,
@@ -839,7 +840,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   onClear: () => setState(() => _maturity = null),
                 ),
                 const SizedBox(height: 14),
-                _AccountDropdown(
+                AccountDropdown(
                   fieldKey: const Key('investment_payout_dropdown'),
                   label: tr(s, 'মুনাফা/টাকা যে অ্যাকাউন্টে আসে', 'Payout account'),
                   value: _payoutId,
@@ -847,7 +848,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   onChanged: (String? id) => setState(() => _payoutId = id),
                 ),
                 const SizedBox(height: 12),
-                _AccountDropdown(
+                AccountDropdown(
                   fieldKey: const Key('investment_income_dropdown'),
                   label: tr(s, 'আয়ের ক্যাটাগরি (মুনাফা)', 'Income category (profit)'),
                   value: _incomeId,
@@ -855,7 +856,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   onChanged: (String? id) => setState(() => _incomeId = id),
                 ),
                 const SizedBox(height: 12),
-                _AccountDropdown(
+                AccountDropdown(
                   fieldKey: const Key('investment_tds_dropdown'),
                   label: tr(s, 'TDS খরচের ক্যাটাগরি', 'TDS expense category'),
                   value: _tdsId,
@@ -890,7 +891,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                 ),
                 if (_error != null) ...<Widget>[
                   const SizedBox(height: 12),
-                  _ErrorBanner(_error!),
+                  SheetErrorBanner(_error!),
                 ],
                 const SizedBox(height: 18),
                 FilledButton(
@@ -1086,7 +1087,7 @@ class _InvestmentPaymentSheetState
       InvestmentPaymentKind.maturity => tr(s, 'মেয়াদপূর্তি / আসল ফেরত', 'Maturity / principal returned'),
     };
 
-    return _SheetShell(
+    return SheetShell(
       title: '$title — ${widget.investment.name}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1144,7 +1145,7 @@ class _InvestmentPaymentSheetState
             ),
           ],
           const SizedBox(height: 12),
-          _AccountDropdown(
+          AccountDropdown(
             fieldKey: const Key('investment_payment_account_dropdown'),
             label: isInstallment
                 ? tr(s, 'যে অ্যাকাউন্ট থেকে গেল', 'Paid from account')
@@ -1170,7 +1171,7 @@ class _InvestmentPaymentSheetState
           ),
           if (_error != null) ...<Widget>[
             const SizedBox(height: 12),
-            _ErrorBanner(_error!),
+            SheetErrorBanner(_error!),
           ],
           const SizedBox(height: 18),
           FilledButton(

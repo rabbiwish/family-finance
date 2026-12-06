@@ -7,6 +7,7 @@ import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
+import 'features/credit_cards/credit_cards_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
 import 'features/onboarding/family_setup_screen.dart';
@@ -115,6 +116,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
                 const CategoryManagerScreen(),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/credit-cards',
+        builder: (BuildContext context, GoRouterState state) =>
+            const CreditCardsScreen(),
       ),
       GoRoute(
         path: '/investments',
