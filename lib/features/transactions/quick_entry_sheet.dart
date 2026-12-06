@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../core/widgets/calculator.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -43,10 +44,7 @@ Future<T?> showBlurredModalSheet<T>(
               ),
             ),
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: child,
-          ),
+          Align(alignment: Alignment.bottomCenter, child: child),
         ],
       );
     },
@@ -60,6 +58,9 @@ Future<bool?> showQuickEntrySheet(
   JournalEntrySummary? editingEntry,
   String? initialProjectId,
   String? initialProjectTaskId,
+  TxKind? initialKind,
+  String? initialLoanAccountId,
+  int? initialAmountPaisa,
 }) {
   return showBlurredModalSheet<bool>(
     context,
@@ -67,6 +68,9 @@ Future<bool?> showQuickEntrySheet(
       editingEntry: editingEntry,
       initialProjectId: initialProjectId,
       initialProjectTaskId: initialProjectTaskId,
+      initialKind: initialKind,
+      initialLoanAccountId: initialLoanAccountId,
+      initialAmountPaisa: initialAmountPaisa,
     ),
   );
 }
@@ -79,11 +83,23 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
     this.editingEntry,
     this.initialProjectId,
     this.initialProjectTaskId,
+    this.initialKind,
+    this.initialLoanAccountId,
+    this.initialAmountPaisa,
   });
 
   final JournalEntrySummary? editingEntry;
   final String? initialProjectId;
   final String? initialProjectTaskId;
+
+  /// Opens on this kind (e.g. loan repayment from the Loans screen).
+  final TxKind? initialKind;
+
+  /// Preselects this loan account for loan borrow / repayment.
+  final String? initialLoanAccountId;
+
+  /// Prefills the amount (paisa), e.g. the EMI.
+  final int? initialAmountPaisa;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -119,15 +135,22 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _clientTxId = _uuid.v4();
 
     final JournalEntrySummary? editing = widget.editingEntry;
-    _txKind = _initialTxKind(editing);
+    _txKind = editing == null && widget.initialKind != null
+        ? widget.initialKind!
+        : _initialTxKind(editing);
     _entryDate = editing?.entryDate ?? DateTime.now();
     _attributedMemberId = editing?.attributedMemberId;
     _selectedProjectId = widget.initialProjectId;
-    _selectedProjectTaskId =
-        widget.initialProjectId != null ? widget.initialProjectTaskId : null;
+    _selectedProjectTaskId = widget.initialProjectId != null
+        ? widget.initialProjectTaskId
+        : null;
 
     _amountController = TextEditingController(
-      text: editing != null ? _formatEditableAmount(editing.amountPaisa) : '',
+      text: editing != null
+          ? _formatEditableAmount(editing.amountPaisa)
+          : (widget.initialAmountPaisa != null && widget.initialAmountPaisa! > 0
+                ? _formatEditableAmount(widget.initialAmountPaisa!)
+                : ''),
     );
     _interestController = TextEditingController();
     _noteController = TextEditingController(text: editing?.description ?? '');
@@ -167,10 +190,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     return '$whole.${rem.toString().padLeft(2, '0')}';
   }
 
-  void _syncDefaultsIfNeeded(
-    FamilyLedgerMetadata metadata,
-    FamilyMember me,
-  ) {
+  void _syncDefaultsIfNeeded(FamilyLedgerMetadata metadata, FamilyMember me) {
     if (!_initializedDefaults) {
       _initializedDefaults = true;
       _attributedMemberId ??= me.id;
@@ -191,8 +211,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     JournalEntrySummary? editing,
   }) {
     final List<FamilyAccount> all = metadata.accounts;
-    final List<FamilyAccount> allowedSources =
-        filterAllowedSourceAccounts(all, me);
+    final List<FamilyAccount> allowedSources = filterAllowedSourceAccounts(
+      all,
+      me,
+    );
     final List<FamilyAccount> expenseCats = _activeCategories(
       all,
       AccountType.expense,
@@ -201,8 +223,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       all,
       AccountType.income,
     );
-    final List<FamilyAccount> liquidSources =
-        allowedSources.where((FamilyAccount a) => a.isLiquid).toList();
+    final List<FamilyAccount> liquidSources = allowedSources
+        .where((FamilyAccount a) => a.isLiquid)
+        .toList();
     final List<FamilyAccount> loanAccounts = allowedSources
         .where(
           (FamilyAccount a) =>
@@ -223,71 +246,65 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       a.subtype == AccountSubtype.creditCard),
             )
             .toList();
-        _fromAccountId = _findByName(
-              expenseSources,
-              editing?.secondaryAccountName,
-            )?.id ??
+        _fromAccountId =
+            _findByName(expenseSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(expenseSources, me)?.id;
-        _toAccountId = _findByName(
-              expenseCats,
-              editing?.primaryAccountName,
-            )?.id ??
+        _toAccountId =
+            _findByName(expenseCats, editing?.primaryAccountName)?.id ??
             expenseCats.firstOrNull?.id;
 
       case TxKind.income:
-        _fromAccountId = _findByName(
-              incomeCats,
-              editing?.primaryAccountName,
-            )?.id ??
+        _fromAccountId =
+            _findByName(incomeCats, editing?.primaryAccountName)?.id ??
             incomeCats.firstOrNull?.id;
-        _toAccountId = _findByName(
-              liquidSources,
-              editing?.secondaryAccountName,
-            )?.id ??
+        _toAccountId =
+            _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(liquidSources, me)?.id;
 
       case TxKind.transfer:
         final List<FamilyAccount> transferSources = allowedSources
             .where((FamilyAccount a) => a.accountType == AccountType.asset)
             .toList();
-        _fromAccountId = _findByName(
-              transferSources,
-              editing?.primaryAccountName,
-            )?.id ??
+        _fromAccountId =
+            _findByName(transferSources, editing?.primaryAccountName)?.id ??
             _pickDefaultLiquidAccount(transferSources, me)?.id;
         final List<FamilyAccount> dests = _transferDestinations(
           all: all,
           me: me,
           fromAccountId: _fromAccountId,
         );
-        _toAccountId = _findByName(
-              dests,
-              editing?.secondaryAccountName,
-            )?.id ??
+        _toAccountId =
+            _findByName(dests, editing?.secondaryAccountName)?.id ??
             dests.firstOrNull?.id;
 
       case TxKind.loanBorrow:
-        _fromAccountId = _findByName(
-              loanAccounts,
-              editing?.primaryAccountName,
-            )?.id ??
+        _fromAccountId =
+            loanAccounts
+                .where(
+                  (FamilyAccount a) =>
+                      editing == null && a.id == widget.initialLoanAccountId,
+                )
+                .firstOrNull
+                ?.id ??
+            _findByName(loanAccounts, editing?.primaryAccountName)?.id ??
             loanAccounts.firstOrNull?.id;
-        _toAccountId = _findByName(
-              liquidSources,
-              editing?.secondaryAccountName,
-            )?.id ??
+        _toAccountId =
+            _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(liquidSources, me)?.id;
 
       case TxKind.loanRepayment:
-        _fromAccountId = _findByName(
-              liquidSources,
-              editing?.secondaryAccountName,
-            )?.id ??
+        _fromAccountId =
+            _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(liquidSources, me)?.id;
-        _toAccountId = _findByName(
-              loanAccounts,
-              editing?.primaryAccountName,
-            )?.id ??
+        _toAccountId =
+            loanAccounts
+                .where(
+                  (FamilyAccount a) =>
+                      editing == null && a.id == widget.initialLoanAccountId,
+                )
+                .firstOrNull
+                ?.id ??
+            _findByName(loanAccounts, editing?.primaryAccountName)?.id ??
             loanAccounts.firstOrNull?.id;
         _interestExpenseAccountId ??= _pickInterestCategory(expenseCats)?.id;
 
@@ -306,7 +323,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _fromAccountId = (_txKind == TxKind.income)
           ? fromList.firstOrNull?.id
           : (_pickDefaultLiquidAccount(fromList, me)?.id ??
-              fromList.firstOrNull?.id);
+                fromList.firstOrNull?.id);
     }
 
     final List<FamilyAccount> toList = _toCandidates(
@@ -316,13 +333,18 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
     if (!toList.any((FamilyAccount a) => a.id == _toAccountId)) {
       _toAccountId = (_txKind == TxKind.income || _txKind == TxKind.loanBorrow)
-          ? (_pickDefaultLiquidAccount(toList, me)?.id ?? toList.firstOrNull?.id)
+          ? (_pickDefaultLiquidAccount(toList, me)?.id ??
+                toList.firstOrNull?.id)
           : toList.firstOrNull?.id;
     }
 
-    final List<FamilyAccount> expenseCats =
-        _activeCategories(metadata.accounts, AccountType.expense);
-    if (!expenseCats.any((FamilyAccount a) => a.id == _interestExpenseAccountId)) {
+    final List<FamilyAccount> expenseCats = _activeCategories(
+      metadata.accounts,
+      AccountType.expense,
+    );
+    if (!expenseCats.any(
+      (FamilyAccount a) => a.id == _interestExpenseAccountId,
+    )) {
       _interestExpenseAccountId = _pickInterestCategory(expenseCats)?.id;
     }
   }
@@ -494,8 +516,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   void _applyQuickAmount(int taka, AppLocale locale) {
     setState(() {
-      _amountController.text =
-          PaisaFormatter.toLocalizedDigits(taka.toString(), locale);
+      _amountController.text = PaisaFormatter.toLocalizedDigits(
+        taka.toString(),
+        locale,
+      );
       _errorMessage = null;
     });
   }
@@ -512,8 +536,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             maxLockedMonthEnd.day + 1,
           )
         : DateTime(2020, 1, 1);
-    final DateTime effectiveFirst =
-        firstDate.isAfter(now) ? now : firstDate;
+    final DateTime effectiveFirst = firstDate.isAfter(now) ? now : firstDate;
     final DateTime initial = _entryDate.isBefore(effectiveFirst)
         ? effectiveFirst
         : _entryDate;
@@ -577,11 +600,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required AppLocale locale,
     required AppStrings strings,
   }) async {
-    String fmt(int paisa) => PaisaFormatter.format(
-          paisa,
-          symbol: currencySymbol,
-          locale: locale,
-        );
+    String fmt(int paisa) =>
+        PaisaFormatter.format(paisa, symbol: currencySymbol, locale: locale);
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -621,9 +641,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 strings.isBengali
                     ? '$categoryName ক্যাটাগরির মাসিক বাজেট অতিক্রম করছে। তবুও সেভ করবেন?'
                     : 'This expense exceeds the monthly budget for $categoryName. Save anyway?',
-                style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textPrimary,
-                    ),
+                style: Theme.of(dialogContext).textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.textPrimary),
               ),
               const SizedBox(height: 12),
               Container(
@@ -674,9 +693,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 minimumSize: const Size(96, 42),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                strings.isBengali ? 'চালিয়ে যান' : 'Proceed',
-              ),
+              child: Text(strings.isBengali ? 'চালিয়ে যান' : 'Proceed'),
             ),
           ],
         );
@@ -691,8 +708,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   Future<MonthlyBudgetsOverview?> _fetchMonthlyBudgetsSafely(
     String targetYearMonth,
   ) async {
-    final AsyncValue<MonthlyBudgetsOverview> current =
-        ref.read(monthlyBudgetsProvider(targetYearMonth));
+    final AsyncValue<MonthlyBudgetsOverview> current = ref.read(
+      monthlyBudgetsProvider(targetYearMonth),
+    );
     if (current.hasValue && !current.isLoading) {
       return current.value;
     }
@@ -729,7 +747,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
-    final int? amountPaisa = PaisaFormatter.parseToPaisa(_amountController.text);
+    final int? amountPaisa = PaisaFormatter.parseToPaisa(
+      _amountController.text,
+    );
     if (amountPaisa == null || amountPaisa <= 0) {
       setState(() {
         _errorMessage = strings.isBengali
@@ -742,8 +762,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     int interestPaisa = 0;
     if (_txKind == TxKind.loanRepayment &&
         _interestController.text.trim().isNotEmpty) {
-      final int? parsedInterest =
-          PaisaFormatter.parseToPaisa(_interestController.text);
+      final int? parsedInterest = PaisaFormatter.parseToPaisa(
+        _interestController.text,
+      );
       if (parsedInterest == null || parsedInterest < 0) {
         setState(() {
           _errorMessage = strings.isBengali
@@ -785,8 +806,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
 
     if (metadata.maxLockedMonthEnd != null) {
-      final DateTime entryDay =
-          DateTime(_entryDate.year, _entryDate.month, _entryDate.day);
+      final DateTime entryDay = DateTime(
+        _entryDate.year,
+        _entryDate.month,
+        _entryDate.day,
+      );
       final DateTime lockDay = DateTime(
         metadata.maxLockedMonthEnd!.year,
         metadata.maxLockedMonthEnd!.month,
@@ -803,11 +827,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
 
     // Soft Warning 1: Negative balance check for asset outflows.
-    final bool checksNegative = _txKind == TxKind.expense ||
+    final bool checksNegative =
+        _txKind == TxKind.expense ||
         _txKind == TxKind.transfer ||
         _txKind == TxKind.loanRepayment;
-    final int totalOutflowPaisa = amountPaisa +
-        (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
+    final int totalOutflowPaisa =
+        amountPaisa + (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
     if (checksNegative &&
         willCauseNegativeBalance(fromAccount, totalOutflowPaisa)) {
       final bool proceed = await _showWarningDialog(
@@ -831,9 +856,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final String targetYearMonth = _yearMonthOf(_entryDate);
     final List<JournalEntrySummary> recentEntries =
         await _fetchRecentEntriesForDuplicateCheck(
-      familyId: membership.family.id,
-      entryDate: _entryDate,
-    );
+          familyId: membership.family.id,
+          entryDate: _entryDate,
+        );
     final MonthlyBudgetsOverview? budgets = _txKind == TxKind.expense
         ? await _fetchMonthlyBudgetsSafely(targetYearMonth)
         : null;
@@ -879,8 +904,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         );
         final int effectiveCurrentSpent =
             (catBudget.spentPaisa - alreadyCounted) < 0
-                ? 0
-                : (catBudget.spentPaisa - alreadyCounted);
+            ? 0
+            : (catBudget.spentPaisa - alreadyCounted);
         final int projectedSpentPaisa = effectiveCurrentSpent + amountPaisa;
         if (projectedSpentPaisa > catBudget.budgetPaisa) {
           final bool proceed = await _showOverBudgetDialog(
@@ -916,16 +941,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       interestPaisa: _txKind == TxKind.loanRepayment ? interestPaisa : 0,
       interestExpenseAccountId:
           (_txKind == TxKind.loanRepayment && interestPaisa > 0)
-              ? _interestExpenseAccountId
-              : null,
+          ? _interestExpenseAccountId
+          : null,
       attributedMemberId: membership.member.isHead
           ? (_attributedMemberId ?? membership.member.id)
           : membership.member.id,
     );
 
     try {
-      final TransactionsRepository repository =
-          ref.read(transactionsRepositoryProvider);
+      final TransactionsRepository repository = ref.read(
+        transactionsRepositoryProvider,
+      );
       final String entryId;
       if (widget.editingEntry != null) {
         entryId = await repository.voidOrReplaceTransaction(
@@ -938,7 +964,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       }
 
       if (_txKind == TxKind.expense && _selectedProjectId != null) {
-        await ref.read(planningRepositoryProvider).tagEntryProject(
+        await ref
+            .read(planningRepositoryProvider)
+            .tagEntryProject(
               entryId: entryId,
               projectId: _selectedProjectId,
               projectTaskId: _selectedProjectTaskId,
@@ -989,16 +1017,18 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       // Fall back to already-loaded cache/state entries if live lookup fails.
     }
 
-    final List<JournalEntrySummary>? listEntries =
-        ref.read(transactionsListProvider).value;
+    final List<JournalEntrySummary>? listEntries = ref
+        .read(transactionsListProvider)
+        .value;
     if (listEntries != null) {
       for (final JournalEntrySummary entry in listEntries) {
         byId[entry.id] = entry;
       }
     }
     final String dashYm = ref.read(selectedYearMonthProvider);
-    final DashboardFetchResult? dash =
-        ref.read(dashboardSummaryProvider(dashYm)).value;
+    final DashboardFetchResult? dash = ref
+        .read(dashboardSummaryProvider(dashYm))
+        .value;
     if (dash != null) {
       for (final JournalEntrySummary entry in dash.summary.recentEntries) {
         byId[entry.id] = entry;
@@ -1062,10 +1092,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (target == today.subtract(const Duration(days: 1))) {
       return strings.yesterday;
     }
-    final String day =
-        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
-    final String year =
-        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    final String day = PaisaFormatter.toLocalizedDigits(
+      date.day.toString(),
+      locale,
+    );
+    final String year = PaisaFormatter.toLocalizedDigits(
+      date.year.toString(),
+      locale,
+    );
     return '$day ${strings.monthName(date.month)} $year';
   }
 
@@ -1073,10 +1107,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
-        ref.watch(familyLedgerMetadataProvider);
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync = ref.watch(
+      familyLedgerMetadataProvider,
+    );
 
     final double viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     final double maxHeight = MediaQuery.sizeOf(context).height * 0.92;
@@ -1165,8 +1201,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       me,
       fromAccountId: _fromAccountId,
     );
-    final List<FamilyAccount> expenseCats =
-        _activeCategories(metadata.accounts, AccountType.expense);
+    final List<FamilyAccount> expenseCats = _activeCategories(
+      metadata.accounts,
+      AccountType.expense,
+    );
     final List<FamilyProject> allProjects = _txKind == TxKind.expense
         ? (ref.watch(projectsOverviewProvider).value ?? const <FamilyProject>[])
         : const <FamilyProject>[];
@@ -1296,7 +1334,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             child: Text(
               _errorMessage!,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.expenseRed,
               ),
@@ -1309,10 +1347,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           onPressed: (_isPreflighting || _isSubmitting)
               ? null
               : () => _submit(
-                    membership: membership,
-                    metadata: metadata,
-                    strings: strings,
-                  ),
+                  membership: membership,
+                  metadata: metadata,
+                  strings: strings,
+                ),
           child: _isSubmitting
               ? const SizedBox(
                   width: 20,
@@ -1402,7 +1440,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.canvasTop,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Column(
@@ -1433,7 +1471,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               const SizedBox(width: 6),
               IntrinsicWidth(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 90, maxWidth: 220),
+                  constraints: const BoxConstraints(
+                    minWidth: 90,
+                    maxWidth: 220,
+                  ),
                   child: TextField(
                     key: const Key('quick_entry_amount_input'),
                     controller: _amountController,
@@ -1447,7 +1488,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       color: AppColors.textPrimary,
                     ),
                     decoration: InputDecoration(
-                      suffixIcon: CalculatorButton(controller: _amountController),
+                      suffixIcon: CalculatorButton(
+                        controller: _amountController,
+                      ),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -1488,7 +1531,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           label: Text(
             label,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.indigoStart,
             ),
@@ -1554,7 +1597,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 ? 'সুদের ক্যাটাগরি (ঐচ্ছিক)'
                 : 'Interest Category (Optional)',
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1740,17 +1783,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     List<FamilyMember> members,
   ) {
     final List<FamilyMember> options = members
-        .where(
-          (FamilyMember m) => m.isActive || m.id == _attributedMemberId,
-        )
+        .where((FamilyMember m) => m.isActive || m.id == _attributedMemberId)
         .toList();
     if (options.isEmpty) {
       return const SizedBox.shrink();
     }
     final String? effectiveValue =
         options.any((FamilyMember m) => m.id == _attributedMemberId)
-            ? _attributedMemberId
-            : options.first.id;
+        ? _attributedMemberId
+        : options.first.id;
 
     return DropdownButtonFormField<String>(
       key: const Key('quick_entry_attributed_member_dropdown'),
@@ -1793,13 +1834,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final List<ProjectTaskItem> selectableTasks = selectedProject == null
         ? const <ProjectTaskItem>[]
         : selectedProject.tasks
-            .where(
-              (ProjectTaskItem t) =>
-                  !t.isCompleted || t.id == _selectedProjectTaskId,
-            )
-            .toList();
-    final String? effectiveTaskId = selectableTasks
-            .any((ProjectTaskItem t) => t.id == _selectedProjectTaskId)
+              .where(
+                (ProjectTaskItem t) =>
+                    !t.isCompleted || t.id == _selectedProjectTaskId,
+              )
+              .toList();
+    final String? effectiveTaskId =
+        selectableTasks.any(
+          (ProjectTaskItem t) => t.id == _selectedProjectTaskId,
+        )
         ? _selectedProjectTaskId
         : null;
 
@@ -1827,10 +1870,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ...projects.map(
               (FamilyProject p) => DropdownMenuItem<String?>(
                 value: p.id,
-                child: Text(
-                  p.name,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Text(p.name, overflow: TextOverflow.ellipsis),
               ),
             ),
           ],
@@ -1864,10 +1904,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               ...selectableTasks.map(
                 (ProjectTaskItem t) => DropdownMenuItem<String?>(
                   value: t.id,
-                  child: Text(
-                    t.name,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(t.name, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ],
@@ -1901,7 +1938,7 @@ class _BudgetWarningRow extends StatelessWidget {
           child: Text(
             label,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -1911,7 +1948,7 @@ class _BudgetWarningRow extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
             color: valueColor,
           ),
@@ -1971,7 +2008,7 @@ class _KindPill extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: selected ? Colors.white : AppColors.textSecondary,
             ),
@@ -2052,8 +2089,9 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
     final List<FamilyAccount> quickPicks = isIncome
         ? selectQuickPickIncomeCategories(categories, maxCount: 6)
         : selectQuickPickExpenseCategories(categories, maxCount: 6);
-    final Color accentColor =
-        isIncome ? AppColors.incomeGreen : AppColors.indigoStart;
+    final Color accentColor = isIncome
+        ? AppColors.incomeGreen
+        : AppColors.indigoStart;
     final String allGroupsLabel = isIncome
         ? (locale == AppLocale.bn ? 'সব (৭ গ্রুপ)' : 'All (7 Groups)')
         : (locale == AppLocale.bn ? 'সব (১৩ গ্রুপ)' : 'All (13 Groups)');
@@ -2064,7 +2102,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -2075,10 +2113,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
             locale == AppLocale.bn
                 ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.expenseRed,
-            ),
+            style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
           )
         else ...<Widget>[
           GroupedCategorySelectorField(
@@ -2132,8 +2167,9 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
                           ),
                           labelStyle: TextStyle(
                             fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                             color: selected
                                 ? Colors.white
                                 : AppColors.textPrimary,
@@ -2164,9 +2200,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: accentColor.withValues(alpha: 0.08),
-                side: BorderSide(
-                  color: accentColor.withValues(alpha: 0.24),
-                ),
+                side: BorderSide(color: accentColor.withValues(alpha: 0.24)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -2207,7 +2241,7 @@ class _AccountSelectorBlock extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -2218,10 +2252,7 @@ class _AccountSelectorBlock extends StatelessWidget {
             locale == AppLocale.bn
                 ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.expenseRed,
-            ),
+            style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
           )
         else
           Wrap(
@@ -2273,7 +2304,7 @@ class _ChoicePill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected ? Colors.white : AppColors.textPrimary,
           ),

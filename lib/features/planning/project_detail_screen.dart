@@ -491,7 +491,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                 Text(
                   '${PaisaFormatter.toLocalizedDigits(project.usedPercent.round().toString(), locale)}% ${strings.isBengali ? 'ব্যবহৃত' : 'used'}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: planningProgressColor(project.usedPercent),
                   ),
@@ -501,7 +501,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                       ? '${strings.isBengali ? 'বাকি' : 'Remaining'}: ${PaisaFormatter.format(remaining, symbol: symbol, locale: locale)}'
                       : '${strings.isBengali ? 'বাজেট অতিক্রম' : 'Over budget'}: ${PaisaFormatter.format(remaining.abs(), symbol: symbol, locale: locale)}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: remaining >= 0
                         ? AppColors.incomeGreen
@@ -585,7 +585,7 @@ class _ProjectMetricTile extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -594,7 +594,7 @@ class _ProjectMetricTile extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: valueColor,
             ),
@@ -702,7 +702,7 @@ class _ProjectTaskCard extends StatelessWidget {
                           ? '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentText / $budgetText'
                           : '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentText',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: task.isOverBudget
                             ? AppColors.expenseRed

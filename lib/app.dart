@@ -10,6 +10,7 @@ import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
+import 'features/loans/loans_screen.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
@@ -121,6 +122,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/reports',
         builder: (BuildContext context, GoRouterState state) =>
             const ReportsPage(),
+      ),
+      GoRoute(
+        path: '/loans',
+        builder: (BuildContext context, GoRouterState state) =>
+            const LoansScreen(),
       ),
       GoRoute(
         path: '/credit-cards',

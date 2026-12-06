@@ -825,7 +825,7 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
                         locale: locale,
                       ),
                       style: const TextStyle(
-                        fontSize: 19,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -852,7 +852,7 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
                         locale: locale,
                       ),
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: overview.isOverBudget
                             ? AppColors.expenseRed
@@ -890,7 +890,7 @@ class _OverallBudgetSummaryCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
                   ),
@@ -959,7 +959,7 @@ class _BudgetCategoryCard extends StatelessWidget {
       key: Key('budget_category_${category.accountId}'),
       decoration: AppTheme.elevatedCardDecoration(radius: 20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -992,7 +992,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                               ? '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentLabel / $budgetLabel'
                               : '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentLabel',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1017,7 +1017,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                             ? '${strings.isBengali ? 'বাকি' : 'Left'} ${PaisaFormatter.format(remaining, symbol: symbol, locale: locale)}'
                             : '${strings.isBengali ? 'বেশি' : 'Over'} ${PaisaFormatter.format(remaining.abs(), symbol: symbol, locale: locale)}',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: remaining >= 0
                               ? planningProgressColor(category.usedPercent)
@@ -1043,7 +1043,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                                   : 'Set Budget')
                             : (strings.isBengali ? 'সেট নেই' : 'Unbudgeted'),
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: isHead
                               ? AppColors.indigoStart
@@ -1118,7 +1118,7 @@ class _ProjectSummaryCard extends StatelessWidget {
                       color: project.isCompleted
                           ? AppColors.incomeSoft
                           : AppColors.transferSoft,
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       project.isCompleted
@@ -1138,7 +1138,7 @@ class _ProjectSummaryCard extends StatelessWidget {
                         Text(
                           project.name,
                           style: const TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -1150,7 +1150,7 @@ class _ProjectSummaryCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1175,7 +1175,7 @@ class _ProjectSummaryCard extends StatelessWidget {
                           ? (strings.isBengali ? 'সম্পন্ন' : 'Completed')
                           : (strings.isBengali ? 'চলমান' : 'Active'),
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: project.isCompleted
                             ? AppColors.incomeGreen
@@ -1219,7 +1219,7 @@ class _ProjectSummaryCard extends StatelessWidget {
                           ? '$completedStr/$totalStr টাস্ক'
                           : '$completedStr/$totalStr tasks',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
                       ),
@@ -1314,7 +1314,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                       color: isPosted
                           ? AppColors.incomeSoft
                           : AppColors.transferSoft,
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       isPosted
@@ -1334,7 +1334,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                         Text(
                           list.title,
                           style: const TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -1343,7 +1343,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                         Text(
                           '${formatPlanningDate(list.shoppingDate, strings, locale)}${list.createdByName.isNotEmpty ? ' · ${list.createdByName}' : ''}',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1369,7 +1369,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                                 : 'Posted ✓')
                           : (strings.isBengali ? 'চলমান' : 'Open'),
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: isPosted
                             ? AppColors.incomeGreen
@@ -1407,7 +1407,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                     child: Text(
                       linkedProjectName!,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.indigoStart,
                       ),
@@ -1424,7 +1424,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                         ? '$boughtStr/$totalStr আইটেম'
                         : '$boughtStr/$totalStr items',
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
@@ -1437,7 +1437,7 @@ class _ShoppingListSummaryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1565,7 +1565,7 @@ class _EditCategoryBudgetSheetState
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: const TextStyle(
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),

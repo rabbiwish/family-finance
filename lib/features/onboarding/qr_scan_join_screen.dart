@@ -195,7 +195,7 @@ class _QrScanJoinScreenState extends ConsumerState<QrScanJoinScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(22),
                       child: SizedBox(
                         height: 240,
                         child: Stack(

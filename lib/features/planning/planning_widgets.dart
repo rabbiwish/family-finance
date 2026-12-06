@@ -372,7 +372,7 @@ class PlanningInlineErrorBanner extends StatelessWidget {
       child: Text(
         message,
         style: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
           color: AppColors.expenseRed,
         ),

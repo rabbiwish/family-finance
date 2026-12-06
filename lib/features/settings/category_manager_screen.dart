@@ -508,7 +508,7 @@ class _SegmentButton extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),
@@ -567,7 +567,7 @@ class _CollapsibleCategoryGroupCard extends StatelessWidget {
                     height: 38,
                     decoration: BoxDecoration(
                       color: groupColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(groupIcon, color: groupColor, size: 20),
                   ),
@@ -703,7 +703,7 @@ class _CategoryItemRow extends StatelessWidget {
             child: Text(
               category.name,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: category.isArchived
                     ? AppColors.textSecondary
@@ -973,7 +973,7 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                   Text(
                     _errorMsg!,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: AppColors.expenseRed,
                       fontWeight: FontWeight.w600,
                     ),

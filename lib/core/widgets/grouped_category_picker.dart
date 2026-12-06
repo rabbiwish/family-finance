@@ -269,7 +269,7 @@ class GroupedCategorySelectorField extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
@@ -280,7 +280,7 @@ class GroupedCategorySelectorField extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: selectedCategory != null
                             ? AppColors.textPrimary
@@ -674,7 +674,7 @@ class _GroupedCategoryPickerSheetState
             child: Container(
               decoration: BoxDecoration(
                 color: AppColors.canvasTop,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isExpanded
                       ? groupColor.withValues(alpha: 0.45)
@@ -685,7 +685,7 @@ class _GroupedCategoryPickerSheetState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => _toggleGroup(section.key),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -727,7 +727,7 @@ class _GroupedCategoryPickerSheetState
                             child: Text(
                               countLabel,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: groupColor,
                               ),
@@ -778,7 +778,7 @@ class _GroupedCategoryPickerSheetState
                                   : AppColors.borderSubtle,
                             ),
                             labelStyle: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight:
                                   selected ? FontWeight.w600 : FontWeight.w500,
                               color: selected

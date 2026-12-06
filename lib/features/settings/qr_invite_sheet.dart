@@ -310,7 +310,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         color: AppColors.expenseSoft,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: <Widget>[
@@ -336,7 +336,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(22),
                           border: Border.all(color: AppColors.borderSubtle),
                           boxShadow: <BoxShadow>[
                             BoxShadow(
@@ -439,7 +439,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                                   maxLines: 1,
                                   style: const TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textPrimary,
                                   ),

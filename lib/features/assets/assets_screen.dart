@@ -616,7 +616,7 @@ class _AccountGroupCard extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: accentSoftColor,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: accentColor, size: 19),
               ),
@@ -635,7 +635,7 @@ class _AccountGroupCard extends StatelessWidget {
                   hideAmount: hideBalances,
                 ),
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: hideBalances
                       ? AppColors.textSecondary
@@ -737,7 +737,7 @@ class _AccountRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 14.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -839,7 +839,7 @@ class _AccountRow extends StatelessWidget {
                 label: Text(
                   strings.updateValueButton,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -932,10 +932,10 @@ class _AccountGroupTiles extends StatelessWidget {
     }) {
       return Material(
         color: AppColors.cardWhite,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           key: key,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(14),

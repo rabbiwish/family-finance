@@ -182,6 +182,14 @@ Added 2026-12-06. Entry points: Home feature grid "Credit cards" tile or Account
 - **Client logic (`credit_card_models.dart`):** `computeCardStatus` derives owed, limit left, utilisation, last/next statement date, statement balance (owed minus activity after the statement date), amount paid since, bill outstanding, due date and overdue flag from the card's ledger lines.
 - **UI:** `credit_cards_screen.dart` (summary, per-card tiles, Head buttons Pay bill / Edit / Remove settings, "Set up" for card accounts without settings), `credit_card_sheets.dart` (form and pay-bill sheet). Shared sheet widgets `SheetShell`, `SheetErrorBanner`, `AccountDropdown` live in `investments/investment_sheets.dart`.
 
+## 6c. Loans
+
+Added 2026-12-06. Entry points: Home feature grid "Loans" tile or Accounts tab "Loans" tile → route `/loans`.
+
+- **Table `loans`** (migration 017, settings linked 1:1 to a liability account): lender name, installment amount, installment day, optional end date. RLS: members read, Head writes via RPCs `save_loan` and `delete_loan`.
+- **Money movement** reuses quick entry: "Borrow money" (LOAN_BORROW) and loan repayment (LOAN_REPAYMENT, interest booked as expense). `showQuickEntrySheet` accepts `initialKind`, `initialLoanAccountId`, `initialAmountPaisa` to prefill.
+- **UI:** `lib/features/loans/` (`loan_models`, `loan_repository`, `loan_sheets`, `loans_screen`); upcoming installments show in the Home to-do card.
+
 ## 7. Prompt Log (newest at the bottom)
 
 Template for new entries:
@@ -281,3 +289,8 @@ Template for new entries:
 **Prompt (summary):** Option B looks good — implement it.
 **What was done:** Brand colour changed from indigo to teal (`AppColors.indigoStart` `#0B6E5F`, `indigoEnd` `#0E8A76`, `royalBlue` `#0D9488`, lighter green-grey canvas; names kept, so every screen picked it up); PDF report, web splash and PWA manifest colours updated too. Bottom navigation is now Home · Transactions · (+) · Planning · Accounts as a full-width bar (`selectedShellTabProvider`: 0 Home, 1 Transactions, 2 Planning = `PlanningHubScreen(embedded: true)`, 3 Accounts = `AssetsScreen`). Reports moved off the nav to a new route `/reports` (`ReportsPage`), opened from the Home header button and the feature grid. Home (`dashboard_screen.dart`): teal header band holding greeting, reports/settings buttons, month switcher and the net-worth/income/expense summary (`NetWorthHeroCard(flat: true)`); an overlapping white 8-tile feature grid (`widgets/home_sections.dart` → `HomeFeatureGrid`: budgets, shopping, projects, cash check, investments, credit cards, loans → Accounts tab, reports; keys `quick_action_*`); a "To do" card (`HomeTodoCard`: card bills overdue or due within 7 days, active DPS with no deposit this month; hidden when empty); then recent transactions and the spending donut. The accounts summary card left Home (lives on Accounts). Accounts tab: the two outlined buttons became a 2×2 tile grid (money, investments → `/investments`, credit cards → `/credit-cards`, loans) with counts and totals. Helper `openAppRoute` pushes a go_router path or falls back to `Navigator` in widget tests.
 **Verification / notes:** analyze clean, 137 tests pass (tests updated for the new tab labels, removed Home account rows, Accounts tile totals, scrolling to the add-account button). Checked a DEMO_MODE web build in a 375 px browser: Home, Accounts, Planning tab and Reports page render without overflow. Still to do in later passes: unify remaining hard-coded font sizes/colours screen by screen, loans screen, APK rebuild.
+
+### 2026-12-06 — Fix limitations, production readiness
+**Prompt (summary):** Fix the listed limitations and make the app production ready.
+**What was done:** Added the missing Loans page (migration 017 applied to the DB and appended to `setup_all_in_one.sql`, route `/loans`, Home and Accounts tiles, installments in the Home to-do card, quick-entry prefill). Reports header title/month row no longer truncates (Wrap layout). Font sizes and corner radii normalised to a small scale across all screens. Built APK v14.
+**Verification / notes:** analyze clean, 142 tests pass; loans RPCs tested with a rolled-back DB transaction; Loans and Reports pages checked in a 375 px browser. Hard-coded colours on older screens are only partly unified; not tested on a physical device.

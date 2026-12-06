@@ -1153,6 +1153,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byIcon(Icons.medication_rounded), findsOneWidget);
 
+        await tester.ensureVisible(find.byKey(const Key('category_tab_income')));
         await tester.tap(find.byKey(const Key('category_tab_income')));
         await tester.pumpAndSettle();
         // Both income groups are expanded initially because sections.length <= 2

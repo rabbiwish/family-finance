@@ -174,7 +174,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: AppColors.expenseSoft,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: AppColors.expenseRed.withValues(alpha: 0.35),
                           ),

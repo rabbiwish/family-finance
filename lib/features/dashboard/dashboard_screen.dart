@@ -396,7 +396,7 @@ class _OfflineCacheBanner extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: Color(0xFF92400E),
               ),
@@ -550,7 +550,7 @@ class _RecentTransactionsCard extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 14.5,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ),
@@ -574,7 +574,7 @@ class _RecentTransactionsCard extends StatelessWidget {
                             Text(
                               amountDisplay.text,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: amountDisplay.color,
                               ),

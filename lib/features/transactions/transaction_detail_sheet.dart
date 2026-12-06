@@ -431,7 +431,7 @@ class _TransactionDetailSheetState
                           Text(
                             _kindLabel(widget.entry.txKind, strings),
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textSecondary,
                             ),
@@ -454,7 +454,7 @@ class _TransactionDetailSheetState
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.canvasTop,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.borderSubtle),
                   ),
                   child: Column(
@@ -481,7 +481,7 @@ class _TransactionDetailSheetState
                           child: Text(
                             strings.voidedLabel,
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.expenseRed,
                             ),
@@ -553,7 +553,7 @@ class _TransactionDetailSheetState
                     child: Text(
                       _errorMessage!,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.expenseRed,
                       ),
@@ -650,7 +650,7 @@ class _TransactionDetailSheetState
                               strings: strings,
                             ),
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -730,7 +730,7 @@ class _DetailRow extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),

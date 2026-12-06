@@ -284,7 +284,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: 13,
                                       fontWeight: isSelected
                                           ? FontWeight.w700
                                           : FontWeight.w500,
@@ -296,7 +296,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                                 Text(
                                   _formatPercent(pct),
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: isSelected
                                         ? color
@@ -400,7 +400,7 @@ class _EmptyDonutContent extends StatelessWidget {
               Text(
                 emptySubtitle,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 12.5,
+                      fontSize: 13,
                     ),
               ),
             ],

@@ -127,7 +127,7 @@ class MainShellScaffold extends ConsumerWidget {
                             decoration: BoxDecoration(
                               color: AppColors.cardWhite,
                               borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(24),
+                                top: Radius.circular(22),
                               ),
                               boxShadow: <BoxShadow>[
                                 BoxShadow(
@@ -243,7 +243,7 @@ class _FloatingNavTab extends StatelessWidget {
         : AppColors.textSecondary;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),

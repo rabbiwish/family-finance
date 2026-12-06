@@ -13,10 +13,12 @@ import '../../investments/investment_detail_screen.dart';
 import '../../investments/investment_models.dart';
 import '../../investments/investment_repository.dart';
 import '../../investments/investments_screen.dart';
+import '../../loans/loan_models.dart';
+import '../../loans/loan_repository.dart';
+import '../../loans/loans_screen.dart';
 import '../../planning/planning_hub_screen.dart';
 import '../../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../../reports/reports_screen.dart';
-import '../../shell/main_shell_scaffold.dart';
 
 /// Pushes [path] with go_router when available, otherwise [fallback] with a
 /// plain [Navigator] (widget tests mount screens without a router).
@@ -117,7 +119,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         bg: const Color(0xFFFBEAEA),
         fg: const Color(0xFFB42318),
         label: bn ? 'লোন' : 'Loans',
-        onTap: () => ref.read(selectedShellTabProvider.notifier).setTab(3),
+        onTap: () =>
+            openAppRoute(context, '/loans', (_) => const LoansScreen()),
       ),
       _Feature(
         key: 'quick_action_reports',
@@ -248,6 +251,7 @@ class HomeTodoCard extends ConsumerWidget {
     final bool bn = strings.isBengali;
     final CreditCardsData? cards = ref.watch(creditCardsProvider).value;
     final InvestmentsData? investments = ref.watch(investmentsProvider).value;
+    final LoansData? loans = ref.watch(loansProvider).value;
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
@@ -302,6 +306,39 @@ class HomeTodoCard extends ConsumerWidget {
         ),
       );
     }
+    for (final Loan loan in loans?.loans ?? const <Loan>[]) {
+      final LoanStatus status = computeLoanStatus(
+        loan,
+        byId[loan.accountId]?.balancePaisa ?? 0,
+        loans!.repaidThisMonthByAccount[loan.accountId] ?? 0,
+        today,
+      );
+      if (status.nextDueDate == null ||
+          status.installmentPaid ||
+          (!status.isOverdue && status.daysToDue > 7)) {
+        continue;
+      }
+      final String name = byId[loan.accountId]?.name ?? loan.lenderName;
+      final String when = status.isOverdue
+          ? (bn ? 'তারিখ পেরিয়ে গেছে' : 'overdue')
+          : (status.daysToDue == 0
+                ? (bn ? 'আজই শেষ দিন' : 'due today')
+                : (bn
+                      ? '${digits(status.daysToDue)} দিন বাকি'
+                      : '${status.daysToDue} days left'));
+      items.add(
+        _TodoItem(
+          icon: Icons.request_quote_rounded,
+          urgent: status.isOverdue,
+          title: bn ? '$name — কিস্তি $when' : '$name — installment $when',
+          subtitle: bn
+              ? 'কিস্তি ${money(loan.installmentPaisa)}'
+              : 'Installment ${money(loan.installmentPaisa)}',
+          onTap: () =>
+              openAppRoute(context, '/loans', (_) => const LoansScreen()),
+        ),
+      );
+    }
     for (final Investment inv
         in investments?.investments ?? const <Investment>[]) {
       if (inv.kind != InvestmentKind.dps ||
@@ -343,7 +380,7 @@ class HomeTodoCard extends ConsumerWidget {
       key: const Key('home_todo_card'),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF7E8),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFF5D9A8)),
       ),
       padding: const EdgeInsets.symmetric(vertical: 6),

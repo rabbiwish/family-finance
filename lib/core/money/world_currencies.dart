@@ -613,7 +613,7 @@ class WorldCurrencySelectorCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -950,7 +950,7 @@ class _PopularCurrencyChip extends StatelessWidget {
               Text(
                 currency.code,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color:
                       selected ? AppColors.indigoStart : AppColors.textPrimary,
@@ -960,7 +960,7 @@ class _PopularCurrencyChip extends StatelessWidget {
               Text(
                 currency.symbol,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: selected
                       ? AppColors.indigoStart
@@ -1016,12 +1016,12 @@ class _CurrencyOptionTile extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: AppColors.cardWhite,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
                 child: Text(
                   currency.flag,
-                  style: const TextStyle(fontSize: 19),
+                  style: const TextStyle(fontSize: 20),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1032,7 +1032,7 @@ class _CurrencyOptionTile extends StatelessWidget {
                     Text(
                       currency.code,
                       style: const TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -1043,7 +1043,7 @@ class _CurrencyOptionTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1065,7 +1065,7 @@ class _CurrencyOptionTile extends StatelessWidget {
                 child: Text(
                   currency.symbol,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: selected ? Colors.white : AppColors.indigoStart,
                   ),

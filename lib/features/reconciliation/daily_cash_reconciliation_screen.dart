@@ -632,7 +632,7 @@ class _Step1SetupCard extends StatelessWidget {
                       Text(
                         formatPlanningDate(entryDate, strings, locale),
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: isDateLocked
                               ? AppColors.expenseRed
@@ -649,7 +649,7 @@ class _Step1SetupCard extends StatelessWidget {
           Text(
             strings.reconcileSelectAccount,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -706,7 +706,7 @@ class _Step1SetupCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: selected
                                   ? FontWeight.w600
                                   : FontWeight.w500,
@@ -859,7 +859,7 @@ class _BalanceInputColumn extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -1061,7 +1061,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
                 Text(
                   badge.message,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: badge.fg,
                   ),
@@ -1172,7 +1172,7 @@ class _MetricTile extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -1184,7 +1184,7 @@ class _MetricTile extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 15.5,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: valueColor,
               ),
@@ -1283,7 +1283,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                   child: Text(
                     strings.reconcileAddExpense,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1311,7 +1311,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                   child: Text(
                     strings.reconcileAddIncome,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1475,7 +1475,7 @@ class _DraftItemTile extends StatelessWidget {
                       child: Text(
                         isIncome ? strings.filterIncome : strings.filterExpense,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: amountColor,
                         ),
@@ -1494,7 +1494,7 @@ class _DraftItemTile extends StatelessWidget {
                         child: Text(
                           strings.reconcilePostedTag,
                           style: const TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF065F46),
                           ),
@@ -1817,7 +1817,7 @@ class _ReconciliationDraftItemSheetState
           Text(
             widget.strings.categoryLabel,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1835,7 +1835,7 @@ class _ReconciliationDraftItemSheetState
           Text(
             widget.strings.amountLabel,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -2134,7 +2134,7 @@ class _ReconciliationConfirmSheetState
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: AppColors.canvasTop,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppColors.borderSubtle),
                           ),
                           child: Column(
@@ -2274,7 +2274,7 @@ class _ReconciliationConfirmSheetState
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    fontSize: 13.5,
+                                                    fontSize: 14,
                                                     fontWeight: FontWeight.w600,
                                                     color: AppColors.textPrimary,
                                                   ),
@@ -2297,7 +2297,7 @@ class _ReconciliationConfirmSheetState
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      fontSize: 11.5,
+                                                      fontSize: 12,
                                                       fontWeight: alreadyPosted
                                                           ? FontWeight.w600
                                                           : FontWeight.w400,
@@ -2316,7 +2316,7 @@ class _ReconciliationConfirmSheetState
                                           Text(
                                             amountText,
                                             style: TextStyle(
-                                              fontSize: 13.5,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w700,
                                               color: isIncome
                                                   ? AppColors.incomeGreen
@@ -2415,7 +2415,7 @@ class _SummaryRow extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
               color: bold ? AppColors.textPrimary : AppColors.textSecondary,
             ),

@@ -414,7 +414,7 @@ class _ShoppingListDetailScreenState
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   decoration: BoxDecoration(
                     color: AppColors.expenseSoft,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Icon(
                     Icons.delete_outline_rounded,
@@ -503,7 +503,7 @@ class _ShoppingHeaderCard extends StatelessWidget {
                                 locale,
                               ),
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -514,7 +514,7 @@ class _ShoppingHeaderCard extends StatelessWidget {
                           Text(
                             '· ${list.createdByName}',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: AppColors.textSecondary,
                             ),
@@ -623,7 +623,7 @@ class _ShoppingHeaderCard extends StatelessWidget {
                     ? '${PaisaFormatter.toLocalizedDigits(list.boughtCount.toString(), locale)}/${PaisaFormatter.toLocalizedDigits(list.totalItems.toString(), locale)} আইটেম কেনা হয়েছে'
                     : '${list.boughtCount}/${list.totalItems} items bought',
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                 ),
@@ -670,7 +670,7 @@ class _HeaderStatBox extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -679,7 +679,7 @@ class _HeaderStatBox extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: valueColor,
             ),
@@ -721,7 +721,7 @@ class _PostedLockBanner extends StatelessWidget {
                   ? 'লেজারে পোস্ট করা হয়েছে ✓ (ডাবল এন্ট্রি লকড)'
                   : 'Posted to Ledger ✓ (Double-Entry Locked)',
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppColors.incomeGreen,
               ),
@@ -761,7 +761,7 @@ class _CategoryBreakdownStrip extends StatelessWidget {
                 ? 'ক্যাটাগরি অনুযায়ী কেনা খরচ'
                 : 'Category Breakdown',
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
             ),
@@ -802,7 +802,7 @@ class _CategoryBreakdownStrip extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: style.foreground,
                         ),
@@ -866,7 +866,7 @@ class _ShoppingItemCard extends StatelessWidget {
       key: Key('shopping_item_${item.id}'),
       decoration: AppTheme.elevatedCardDecoration(radius: 18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: isReadOnly ? null : onOpenPriceSheet,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -932,7 +932,7 @@ class _ShoppingItemCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: style.foreground,
                                   ),
@@ -945,7 +945,7 @@ class _ShoppingItemCard extends StatelessWidget {
                           Text(
                             '${strings.isBengali ? 'আনুমানিক' : 'Est.'} $estimatedText',
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -959,7 +959,7 @@ class _ShoppingItemCard extends StatelessWidget {
                 Text(
                   hasActual ? actualText : '—',
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: hasActual
                         ? AppColors.incomeGreen
@@ -990,7 +990,7 @@ class _ShoppingItemCard extends StatelessWidget {
                               ? actualText
                               : (strings.isBengali ? 'দাম দিন' : 'Add Price'),
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: hasActual
                                 ? AppColors.incomeGreen
@@ -1505,7 +1505,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 13.5,
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.textPrimary,
                                         ),
@@ -1515,7 +1515,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 12,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -1624,7 +1624,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
           Text(
             strings.isBengali ? 'একক (ইউনিট)' : 'Unit',
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1647,7 +1647,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
                       selectedColor: AppColors.indigoStart,
                       checkmarkColor: Colors.white,
                       labelStyle: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: selected ? Colors.white : AppColors.textPrimary,
                       ),
@@ -1662,7 +1662,7 @@ class _ShoppingItemSheetState extends ConsumerState<_ShoppingItemSheet> {
           Text(
             strings.categoryLabel,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1822,7 +1822,7 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: const TextStyle(
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -1838,7 +1838,7 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
             Text(
               strings.categoryLabel,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
@@ -2204,7 +2204,7 @@ class _PostShoppingListSheetState
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -2218,7 +2218,7 @@ class _PostShoppingListSheetState
                             locale: locale,
                           ),
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -2260,7 +2260,7 @@ class _PostShoppingListSheetState
           Text(
             strings.fromAccountLabel,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -2272,7 +2272,7 @@ class _PostShoppingListSheetState
                   ? 'কোনো অনুমোদিত ফান্ডিং অ্যাকাউন্ট পাওয়া যায়নি'
                   : 'No permitted funding accounts available',
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: AppColors.expenseRed,
               ),
             )
@@ -2294,7 +2294,7 @@ class _PostShoppingListSheetState
                   selected: selected,
                   selectedColor: AppColors.indigoStart,
                   labelStyle: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: selected ? Colors.white : AppColors.textPrimary,
                   ),

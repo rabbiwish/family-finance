@@ -263,7 +263,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 child: Text(
                   _formatDateHeader(group.date, strings, locale),
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
                   ),
@@ -436,7 +436,7 @@ class _TransactionsHeader extends StatelessWidget {
                       Text(
                         reconcileLabel,
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppColors.indigoStart,
                         ),
@@ -475,7 +475,7 @@ class _TransactionsHeader extends StatelessWidget {
                   child: Text(
                     monthLabel,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -752,7 +752,7 @@ class _TransactionLedgerRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -773,7 +773,7 @@ class _TransactionLedgerRow extends StatelessWidget {
                           child: Text(
                             entry.attributedMemberName.trim(),
                             style: const TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: AppColors.indigoStart,
                             ),
@@ -802,7 +802,7 @@ class _TransactionLedgerRow extends StatelessWidget {
             Text(
               amountDisplay.text,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: amountDisplay.color,
               ),

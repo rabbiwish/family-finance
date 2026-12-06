@@ -363,7 +363,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                             child: Text(
                               _formatAxisTaka(value, strings),
                               style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -433,7 +433,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                           return LineTooltipItem(
                             '$monthPrefix$seriesLabel$formatted',
                             TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: _mode == _TrendMode.cashflow
                                   ? (spot.barIndex == 0
@@ -485,7 +485,7 @@ class _ModeTabButton extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),

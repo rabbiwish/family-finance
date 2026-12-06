@@ -65,7 +65,7 @@ class NetWorthHeroCard extends StatelessWidget {
         : (deltaPaisa >= 0 ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
         decoration: flat ? null : AppTheme.heroGradientDecoration(radius: 24),
         child: Stack(

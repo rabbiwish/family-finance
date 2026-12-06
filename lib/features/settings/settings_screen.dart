@@ -328,7 +328,7 @@ class SettingsScreen extends ConsumerWidget {
                                 height: 38,
                                 decoration: BoxDecoration(
                                   color: AppColors.transferSoft,
-                                  borderRadius: BorderRadius.circular(11),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Icon(
                                   Icons.language_rounded,
@@ -383,7 +383,7 @@ class SettingsScreen extends ConsumerWidget {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: AppColors.incomeSoft,
-                                    borderRadius: BorderRadius.circular(11),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: matchedCurrency != null
                                       ? Text(
@@ -441,7 +441,7 @@ class SettingsScreen extends ConsumerWidget {
                                 height: 38,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFEDE9FE),
-                                  borderRadius: BorderRadius.circular(11),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Icon(
                                   Icons.visibility_off_outlined,
@@ -849,7 +849,7 @@ class _NavyFamilyProfileCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.navyHeader,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: AppColors.navyHeader.withValues(alpha: 0.22),
@@ -904,7 +904,7 @@ class _NavyFamilyProfileCard extends StatelessWidget {
                           Text(
                             memberName,
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
@@ -923,7 +923,7 @@ class _NavyFamilyProfileCard extends StatelessWidget {
                           child: Text(
                             roleLabel,
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
@@ -1042,7 +1042,7 @@ class _SettingsActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1065,7 +1065,7 @@ class _SettingsActionTile extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -1310,7 +1310,7 @@ class _MembersManagementSheetState
                           Text(
                             m.displayName,
                             style: const TextStyle(
-                              fontSize: 14.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -1356,7 +1356,7 @@ class _MembersManagementSheetState
                           '${m.displayName} ${strings.formerMemberTag}',
                           style: const TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 13.5,
+                            fontSize: 14,
                           ),
                         ),
                       ),
