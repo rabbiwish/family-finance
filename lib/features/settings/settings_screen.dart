@@ -259,7 +259,7 @@ class SettingsScreen extends ConsumerWidget {
                               iconFg: AppColors.royalBlue,
                               title: strings.familyCurrencyTitle,
                               subtitle:
-                                  '${membership.family.name ?? ''} · $currencyBadgeText',
+                                  '${membership.family.name} · $currencyBadgeText',
                               onTap: () => showBlurredModalSheet<void>(
                                 context,
                                 child: const _FamilyCurrencySheet(),
