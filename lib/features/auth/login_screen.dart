@@ -89,17 +89,15 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  bool _isSignUp = false;
+  bool _showEmailSignIn = false;
   bool _obscurePassword = true;
   bool _isBusy = false;
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -184,28 +182,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final AppStrings strings = AppStrings.of(ref.read(appLocaleProvider));
     setState(() => _isBusy = true);
     try {
-      final AuthRepository authRepo = ref.read(authRepositoryProvider);
-      if (_isSignUp) {
-        await authRepo.signUpWithEmail(
-          _emailController.text,
-          _passwordController.text,
-          displayName: _nameController.text,
-        );
-        if (mounted && authRepo.currentUser == null) {
-          setState(() => _isSignUp = false);
-          _showSnackBar(
-            strings.isBengali
-                ? 'অ্যাকাউন্ট তৈরি হয়েছে! ইমেইল ভেরিফাই করে লগইন করুন।'
-                : 'Account created! Please check your email to verify and sign in.',
-            isError: false,
-          );
-        }
-      } else {
-        await authRepo.signInWithEmail(
-          _emailController.text,
-          _passwordController.text,
-        );
-      }
+      await ref.read(authRepositoryProvider).signInWithEmail(
+        _emailController.text,
+        _passwordController.text,
+      );
     } catch (error) {
       _showSnackBar(_friendlyAuthError(error, strings));
     } finally {
@@ -285,11 +265,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              strings.loginWelcomeSubtitle,
+                              strings.isBengali
+                                  ? 'নতুন ও পুরোনো সব ইউজার ১ ট্যাপেই গুগল অ্যাকাউন্ট দিয়ে নিরাপদ লগইন করতে পারবেন।'
+                                  : 'Sign in with Google in one tap — works for both new and existing users.',
                               style: textTheme.bodyMedium,
                             ),
                             const SizedBox(height: 22),
                             FilledButton.icon(
+                              key: const Key('login_google_button'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 54),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               onPressed:
                                   controlsDisabled ? null : _handleGoogleSignIn,
                               icon: controlsDisabled
@@ -302,10 +291,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       ),
                                     )
                                   : const Icon(Icons.g_mobiledata_rounded,
-                                      size: 26),
-                              label: Text(strings.continueWithGoogle),
+                                      size: 28),
+                              label: Text(
+                                strings.continueWithGoogle,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
                             Row(
                               children: <Widget>[
                                 const Expanded(child: Divider()),
@@ -321,140 +316,137 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 const Expanded(child: Divider()),
                               ],
                             ),
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: AppColors.canvasTop,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: AppColors.borderSubtle,
+                            const SizedBox(height: 10),
+                            InkWell(
+                              key: const Key('login_existing_email_toggle'),
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: controlsDisabled
+                                  ? null
+                                  : () => setState(
+                                        () => _showEmailSignIn =
+                                            !_showEmailSignIn,
+                                      ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                  horizontal: 4,
                                 ),
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: _ModeTabButton(
-                                      label: strings.signIn,
-                                      selected: !_isSignUp,
-                                      onTap: controlsDisabled
-                                          ? null
-                                          : () => setState(
-                                                () => _isSignUp = false,
-                                              ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.mail_outline_rounded,
+                                      size: 18,
+                                      color: AppColors.indigoStart,
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: _ModeTabButton(
-                                      label: strings.signUp,
-                                      selected: _isSignUp,
-                                      onTap: controlsDisabled
-                                          ? null
-                                          : () => setState(
-                                                () => _isSignUp = true,
-                                              ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        strings.isBengali
+                                            ? 'আগের ইউজার? ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন'
+                                            : 'Existing user? Sign in with Email & Password',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.indigoStart,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      _showEmailSignIn
+                                          ? Icons.keyboard_arrow_up_rounded
+                                          : Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: AppColors.indigoStart,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            if (_isSignUp) ...<Widget>[
+                            if (_showEmailSignIn) ...<Widget>[
+                              const SizedBox(height: 12),
                               TextFormField(
-                                controller: _nameController,
+                                key: const Key('login_email_field'),
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  labelText: strings.yourDisplayNameLabel,
+                                  labelText: strings.emailLabel,
                                   prefixIcon:
-                                      const Icon(Icons.person_outline_rounded),
+                                      const Icon(Icons.mail_outline_rounded),
                                 ),
                                 validator: (String? value) {
-                                  if (!_isSignUp) {
-                                    return null;
-                                  }
-                                  if (value == null || value.trim().isEmpty) {
+                                  final String v = value?.trim() ?? '';
+                                  if (v.isEmpty || !v.contains('@')) {
                                     return strings.isBengali
-                                        ? 'আপনার নাম লিখুন'
-                                        : 'Enter your display name';
+                                        ? 'সঠিক ইমেইল লিখুন'
+                                        : 'Enter a valid email address';
                                   }
                                   return null;
                                 },
                               ),
                               const SizedBox(height: 12),
+                              TextFormField(
+                                key: const Key('login_password_field'),
+                                controller: _passwordController,
+                                obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => controlsDisabled
+                                    ? null
+                                    : _handleEmailSubmit(),
+                                decoration: InputDecoration(
+                                  labelText: strings.passwordLabel,
+                                  prefixIcon:
+                                      const Icon(Icons.lock_outline_rounded),
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(
+                                      () => _obscurePassword =
+                                          !_obscurePassword,
+                                    ),
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
+                                validator: (String? value) {
+                                  if (value == null || value.length < 6) {
+                                    return strings.isBengali
+                                        ? 'কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন'
+                                        : 'Password must be at least 6 characters';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              OutlinedButton(
+                                key: const Key('login_email_submit_button'),
+                                onPressed: controlsDisabled
+                                    ? null
+                                    : _handleEmailSubmit,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 50),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  side: const BorderSide(
+                                    color: AppColors.indigoStart,
+                                    width: 1.25,
+                                  ),
+                                  foregroundColor: AppColors.indigoStart,
+                                ),
+                                child: Text(
+                                  strings.signIn,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ],
-                            TextFormField(
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              decoration: InputDecoration(
-                                labelText: strings.emailLabel,
-                                prefixIcon:
-                                    const Icon(Icons.mail_outline_rounded),
-                              ),
-                              validator: (String? value) {
-                                final String v = value?.trim() ?? '';
-                                if (v.isEmpty || !v.contains('@')) {
-                                  return strings.isBengali
-                                      ? 'সঠিক ইমেইল লিখুন'
-                                      : 'Enter a valid email address';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) =>
-                                  controlsDisabled ? null : _handleEmailSubmit(),
-                              decoration: InputDecoration(
-                                labelText: strings.passwordLabel,
-                                prefixIcon:
-                                    const Icon(Icons.lock_outline_rounded),
-                                suffixIcon: IconButton(
-                                  onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword,
-                                  ),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                ),
-                              ),
-                              validator: (String? value) {
-                                if (value == null || value.length < 6) {
-                                  return strings.isBengali
-                                      ? 'কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন'
-                                      : 'Password must be at least 6 characters';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 18),
-                            OutlinedButton(
-                              onPressed:
-                                  controlsDisabled ? null : _handleEmailSubmit,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 50),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                side: const BorderSide(
-                                  color: AppColors.indigoStart,
-                                  width: 1.25,
-                                ),
-                                foregroundColor: AppColors.indigoStart,
-                              ),
-                              child: Text(
-                                _isSignUp ? strings.signUp : strings.signIn,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -463,51 +455,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeTabButton extends StatelessWidget {
-  const _ModeTabButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.cardWhite : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: selected
-              ? <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.navyHeader.withValues(alpha: 0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : const <BoxShadow>[],
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.indigoStart : AppColors.textSecondary,
           ),
         ),
       ),

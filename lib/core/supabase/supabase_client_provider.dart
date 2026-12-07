@@ -4,19 +4,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../cache/local_cache_service.dart';
 import '../l10n/app_strings.dart';
 
+const String kDefaultGoogleWebClientId =
+    '1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com';
+
 /// Compile-time Supabase & Google Sign-In configuration via `--dart-define`.
 class SupabaseConfig {
   const SupabaseConfig({
     required this.url,
     required this.anonKey,
-    this.googleWebClientId = '',
+    this.googleWebClientId = kDefaultGoogleWebClientId,
   });
 
-  factory SupabaseConfig.fromEnvironment() => const SupabaseConfig(
-        url: String.fromEnvironment('SUPABASE_URL'),
-        anonKey: String.fromEnvironment('SUPABASE_ANON_KEY'),
-        googleWebClientId: String.fromEnvironment('GOOGLE_WEB_CLIENT_ID'),
-      );
+  factory SupabaseConfig.fromEnvironment() {
+    const String envWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+    return SupabaseConfig(
+      url: const String.fromEnvironment('SUPABASE_URL'),
+      anonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
+      googleWebClientId: envWebClientId.trim().isNotEmpty
+          ? envWebClientId
+          : kDefaultGoogleWebClientId,
+    );
+  }
 
   final String url;
   final String anonKey;

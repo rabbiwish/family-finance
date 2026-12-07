@@ -12,7 +12,20 @@
           "package_name": "com.familyfinance.family_finance"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1041244450810-pdh166pn35nio7qfj8tghro1i0k4rlrs.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.familyfinance.family_finance",
+            "certificate_hash": "ae072bdf8f14fe48f411203ddc968cd6430b23b7"
+          }
+        },
+        {
+          "client_id": "1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDq1aRe51aA9jE_lMBY60_tHsvkh111coQ"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

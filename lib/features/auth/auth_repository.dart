@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client_provider.dart';
+import '../notifications/push_notification_service.dart';
 
 /// Minimal authenticated user snapshot decoupled from Supabase's [User] type.
 @immutable
@@ -137,26 +140,77 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signInWithGoogle() async {
     final SupabaseClient client = _requireClient();
-    await _ensureGoogleInitialized();
 
-    if (!GoogleSignIn.instance.supportsAuthenticate()) {
-      throw const AuthActionException(
-        'Google Sign-In is not supported on this device.',
-      );
+    if (kIsWeb) {
+      await _signInWithGoogleWeb(client);
+      return;
     }
 
-    try {
-      final GoogleSignInAccount account =
-          await GoogleSignIn.instance.authenticate();
-      final String? idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
-        throw const AuthActionException('Missing Google ID token.');
-      }
+    await _signInWithGoogleNativeOrOAuth(client);
+  }
 
-      await client.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: idToken,
-      );
+  Future<void> _signInWithGoogleWeb(SupabaseClient client) async {
+    await initializeFirebaseSafely();
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        final fb.GoogleAuthProvider provider = fb.GoogleAuthProvider()
+          ..addScope('email')
+          ..addScope('profile')
+          ..setCustomParameters(<String, String>{'prompt': 'select_account'});
+        final fb.UserCredential result = await fb.FirebaseAuth.instance
+            .signInWithPopup(provider);
+        final fb.OAuthCredential? cred =
+            result.credential as fb.OAuthCredential?;
+        final String? idToken = cred?.idToken;
+        if (idToken != null && idToken.isNotEmpty) {
+          await client.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
+            accessToken: cred?.accessToken,
+          );
+          unawaited(fb.FirebaseAuth.instance.signOut());
+          return;
+        }
+      } on fb.FirebaseAuthException catch (error) {
+        if (error.code == 'popup-closed-by-user' ||
+            error.code == 'cancelled-popup-request' ||
+            error.code == 'user-cancelled') {
+          throw const AuthActionException(
+            'Google Sign-In canceled',
+            isCancellation: true,
+          );
+        }
+        // Popup blocked or unsupported in standalone webview: fall back to OAuth redirect.
+      } catch (error) {
+        if (error is AuthActionException || error is AuthException) {
+          rethrow;
+        }
+      }
+    }
+
+    final String baseHref = Uri.base.toString().split('#').first;
+    await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: baseHref.isNotEmpty ? baseHref : null,
+      authScreenLaunchMode: LaunchMode.platformDefault,
+    );
+  }
+
+  Future<void> _signInWithGoogleNativeOrOAuth(SupabaseClient client) async {
+    try {
+      await _ensureGoogleInitialized();
+      if (GoogleSignIn.instance.supportsAuthenticate()) {
+        final GoogleSignInAccount account =
+            await GoogleSignIn.instance.authenticate();
+        final String? idToken = account.authentication.idToken;
+        if (idToken != null && idToken.isNotEmpty) {
+          await client.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
+          );
+          return;
+        }
+      }
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthActionException(
@@ -164,10 +218,18 @@ class SupabaseAuthRepository implements AuthRepository {
           isCancellation: true,
         );
       }
-      throw AuthActionException(
-        error.description ?? 'Google Sign-In failed (${error.code.name}).',
-      );
+      // Fall through to Supabase browser OAuth when native picker fails on device.
+    } catch (error) {
+      if (error is AuthActionException || error is AuthException) {
+        rethrow;
+      }
     }
+
+    await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'io.supabase.familyfinance://login-callback/',
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
   }
 
   @override
@@ -207,6 +269,13 @@ class SupabaseAuthRepository implements AuthRepository {
         await GoogleSignIn.instance.signOut();
       } catch (_) {
         // Ignore Google SDK sign-out errors after clearing Supabase session.
+      }
+    }
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        await fb.FirebaseAuth.instance.signOut();
+      } catch (_) {
+        // Ignore Firebase auth sign-out errors.
       }
     }
   }
