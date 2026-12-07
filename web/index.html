@@ -93,6 +93,15 @@
       setInterval(check, 60000);
     })();
   </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker
+          .register('./firebase-messaging-sw.js', { scope: './' })
+          .catch(function () {});
+      });
+    }
+  </script>
   <script src="flutter_bootstrap.js?v=__BUILD_ID__" async></script>
 </body>
 </html>

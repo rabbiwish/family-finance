@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'features/admin_control/app_control_models.dart';
+import 'features/admin_control/app_control_repository.dart';
+import 'features/admin_control/remote_control_gate.dart';
+import 'features/admin_control/super_admin_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
 import 'features/loans/loans_screen.dart';
+import 'features/notifications/notifications_screen.dart';
+import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
@@ -176,11 +184,22 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         builder: (BuildContext context, GoRouterState state) =>
             const DailyCashReconciliationScreen(),
       ),
+      GoRoute(
+        path: '/notifications',
+        builder: (BuildContext context, GoRouterState state) =>
+            const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (BuildContext context, GoRouterState state) =>
+            const SuperAdminScreen(),
+      ),
     ],
   );
 });
 
-/// Root application widget configured with [AppTheme.lightTheme] and [routerProvider].
+/// Root application widget configured with [AppTheme.lightTheme], [routerProvider],
+/// [RemoteControlGate], and background push-token sync.
 class FamilyFinanceApp extends ConsumerWidget {
   const FamilyFinanceApp({super.key});
 
@@ -190,11 +209,52 @@ class FamilyFinanceApp extends ConsumerWidget {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
 
+    ref.listen<AsyncValue<AuthUserSnapshot?>>(authStateProvider, (
+      AsyncValue<AuthUserSnapshot?>? prev,
+      AsyncValue<AuthUserSnapshot?> next,
+    ) {
+      if (next.value != null) {
+        final String vapidKey =
+            ref.read(appControlStateProvider).value?.config.webPushVapidKey ??
+                '';
+        unawaited(
+          ref.read(pushNotificationServiceProvider).syncPushTokenIfPermitted(
+                ref.read(appControlRepositoryProvider),
+                vapidKey: vapidKey,
+                onNotificationReceived: () {
+                  ref.invalidate(myNotificationsProvider);
+                  ref.invalidate(appControlStateProvider);
+                },
+              ),
+        );
+      }
+    });
+
+    ref.listen<AsyncValue<AppControlState>>(appControlStateProvider, (
+      AsyncValue<AppControlState>? prev,
+      AsyncValue<AppControlState> next,
+    ) {
+      if (ref.read(authStateProvider).value != null && next.value != null) {
+        unawaited(
+          ref.read(pushNotificationServiceProvider).syncPushTokenIfPermitted(
+                ref.read(appControlRepositoryProvider),
+                vapidKey: next.value!.config.webPushVapidKey,
+                onNotificationReceived: () {
+                  ref.invalidate(myNotificationsProvider);
+                  ref.invalidate(appControlStateProvider);
+                },
+              ),
+        );
+      }
+    });
+
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: strings.appTitle,
       theme: AppTheme.lightTheme(),
       routerConfig: router,
+      builder: (BuildContext context, Widget? child) =>
+          RemoteControlGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

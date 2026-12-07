@@ -72,7 +72,9 @@ old files. Users therefore do not need to delete/re-add the PWA (which would for
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
 `curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK: **1.0.1** (build 2), https://gofile.io/d/rfrrvRpS.
+Latest built APK: **1.0.2** (build 3), https://gofile.io/d/idg2IFuX.
+
+**Firebase & Push Notifications:** Firebase project `family-finance-app-bd` (project number `1041244450810`) powers FCM on Android (`android/app/google-services.json`, `com.familyfinance.family_finance`) and Web/iOS PWA (`lib/core/firebase/firebase_options.dart`, `web/firebase-messaging-sw.js`). Server push dispatch uses Supabase Edge Function `send-push-notification` (`verify_jwt: false` in gateway with strict in-function JWT + `is_app_admin()` enforcement and `FIREBASE_SERVICE_ACCOUNT_JSON` Supabase secret). Optional Web Push VAPID public key (from Firebase Console → Project Settings → Cloud Messaging) can be pasted anytime in the Super Admin Control Panel without rebuilding the app.
 
 **Official app logo (permanent branding):** Option 2 (**Family Roof & Wallet** — Teal gradient with white folded wallet, house roof, and 3 family members). Canonical 1024×1024 master file lives at `assets/branding/app_icon.png` and must always be used across all future Android (`mipmap-*/ic_launcher.png`, `ic_launcher_foreground.png`, `mipmap-anydpi-v26/ic_launcher.xml`), Web / iPhone / iPad PWA (`web/favicon.png`, `web/icons/apple-touch-icon.png`, `Icon-192.png`, `Icon-512.png`, `Icon-maskable-*.png`), Play Store listings, and in-app branding (`LoginScreen`, web loading splash).
 
@@ -112,7 +114,9 @@ lib/
     planning/        monthly budgets, projects & tasks, shopping lists, market item catalog
     reconciliation/  daily cash reconciliation (batch posting)
     reports/         monthly cumulative report, trend chart, PDF
-    settings/        language/currency, categories, month lock, QR invite, members & management, reset
+    notifications/   push notification service (`PushNotificationService`) + inbox (`NotificationsScreen`)
+    admin_control/   Super Admin Control Center (`/admin`), `RemoteControlGate`, live banners, feature flags
+    settings/        language/currency, categories, month lock, QR invite, members & management, reset, push toggles
     shell/           bottom-nav shell (Home, Transactions, Assets, Reports) + center "+" quick entry
 supabase/
   migrations/*.sql, setup_all_in_one.sql, tests/*.sql
@@ -377,3 +381,11 @@ Template for new entries:
 **Prompt (summary):** Generate 4–5 logo options for Family Finance, show them, and finalize the selected Option 2 (**Family Roof & Wallet**) everywhere — Android launcher icons, iPhone/iPad Web PWA icons, in-app branding, and push to GitHub.
 **What was done:** Saved the 1024×1024 master logo at `assets/branding/app_icon.png` (registered in `pubspec.yaml`); generated all Android legacy mipmap icons (`mdpi`–`xxxhdpi`), Android Adaptive Icon (`mipmap-anydpi-v26/ic_launcher.xml`, `values/colors.xml`, `ic_launcher_foreground.png`), and updated `AndroidManifest.xml` label to `Family Finance`; generated all Web & iPhone/iPad PWA icons (`web/favicon.png`, `web/icons/apple-touch-icon.png` 180×180, `Icon-192/512.png`, `Icon-maskable-192/512.png`) and updated `web/index.html` (`apple-touch-icon` + splash logo); wired `assets/branding/app_icon.png` into `LoginScreen`. Bumped `pubspec.yaml` to `1.0.1+2`, built `family-finance-1.0.1.apk` (76.5 MB), and uploaded to Gofile: https://gofile.io/d/rfrrvRpS. Recorded permanent branding rule in §3.
 **Verification / notes:** `flutter analyze` clean (0 issues), `flutter test` 146/146 passing, APK built and uploaded cleanly; pushed to `origin/main` to trigger GitHub Pages PWA deploy.
+
+### 2026-12-07 — Push Notifications (FCM + Web PWA + Local Reminder) & Super Admin Remote Control Center + APK 1.0.2
+**Prompt (summary):** Ask how to control the app and send push notifications, then implement **both**: real Push Notifications and a Super Admin Remote Control Panel.
+**What was done:**
+- **Firebase & Supabase Backend:** Created Firebase project `family-finance-app-bd` (Android + Web apps), added `android/app/google-services.json`, `lib/core/firebase/firebase_options.dart`, and `web/firebase-messaging-sw.js`. Provisioned `fcm-push-sender` service account and stored `FIREBASE_SERVICE_ACCOUNT_JSON` as a Supabase secret. Applied migration `202612030019_admin_control_and_push.sql` (6 tables: `app_admins`, `app_remote_config`, `user_access_controls`, `device_push_tokens`, `app_notifications`, `user_notification_reads`; RLS + Realtime + 11 RPCs, seeded `rokibul.raj@gmail.com` as `SUPER_ADMIN`). Deployed Supabase Edge Function `send-push-notification` (`version: 1`, `ACTIVE`) to send FCM HTTP v1 pushes to `ALL`, `FAMILY`, or `USER` targets.
+- **Flutter App:** Added `firebase_core`, `firebase_messaging`, `flutter_local_notifications`, `url_launcher`. Implemented `RemoteControlGate` (Maintenance Mode with Admin bypass strip, Account Suspension gate, Force/Soft Update gates, `RemoteAnnouncementBanner`), `SuperAdminScreen` (`/admin` with Push / Control / Users tabs), `NotificationsScreen` (`/notifications` inbox + Dashboard bell badge), `PushNotificationService` (FCM registration + Android daily reminder toggle in Settings), and feature-flag filtering in `HomeFeatureGrid`. Also fixed a pre-existing date-dependent 1.3px overflow in `ShoppingListDetailScreen` (`Flexible` around `formatPlanningDate`).
+- **Build & Deploy:** Configured Android `compileSdk = 37`, core library desugaring, and `POST_NOTIFICATIONS`; bumped to `1.0.2+3`, built Web PWA (`build/web`) and `family-finance-1.0.2.apk` (78.0 MB), uploaded APK to Gofile (https://gofile.io/d/idg2IFuX), and updated live `app_remote_config.update_url`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 153/153 passing (including 7 new admin_control & gate tests); `flutter build web --release` and `flutter build apk --release` both exited 0; live Supabase Edge Function ping verified; pushed to `origin/main`. Note: for native iOS Safari Home-Screen lock-screen Web Push, paste the Firebase Cloud Messaging Web Push VAPID public key once into Super Admin Control → `Web Push VAPID Public Key`.

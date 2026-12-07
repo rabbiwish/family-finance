@@ -12,6 +12,7 @@ class LocalCacheService {
 
   static const String _localeKey = 'app_locale';
   static const String _hideBalancesKey = 'hide_balances';
+  static const String _dailyReminderKey = 'daily_reminder_enabled';
 
   static Future<LocalCacheService> create() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -28,6 +29,11 @@ class LocalCacheService {
 
   Future<bool> setHideBalances(bool hide) =>
       _prefs.setBool(_hideBalancesKey, hide);
+
+  bool getDailyReminderEnabled() => _prefs.getBool(_dailyReminderKey) ?? false;
+
+  Future<bool> setDailyReminderEnabled(bool enabled) =>
+      _prefs.setBool(_dailyReminderKey, enabled);
 
   Future<bool> saveJson(String key, Map<String, dynamic> data) =>
       _prefs.setString(key, jsonEncode(data));

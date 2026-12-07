@@ -7,9 +7,11 @@ import 'app.dart';
 import 'core/cache/local_cache_service.dart';
 import 'core/demo/demo_ledger_store.dart';
 import 'core/supabase/supabase_client_provider.dart';
+import 'features/admin_control/app_control_repository.dart';
 import 'features/assets/assets_repository.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/dashboard/dashboard_provider.dart';
+import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/planning/planning_repository.dart';
 import 'features/reports/reports_repository.dart';
@@ -19,6 +21,10 @@ const bool _isDemoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (!_isDemoMode) {
+    await initializeFirebaseSafely();
+  }
 
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final LocalCacheService cacheService = LocalCacheService(prefs);
@@ -55,6 +61,9 @@ Future<void> main() async {
           assetsAndSettingsRepositoryProvider.overrideWithValue(demoStore),
           reportsRepositoryProvider.overrideWithValue(demoStore),
           planningRepositoryProvider.overrideWithValue(demoStore),
+          appControlRepositoryProvider.overrideWithValue(
+            InMemoryAppControlRepository(isAdmin: true),
+          ),
         ],
       ],
       child: const FamilyFinanceApp(),

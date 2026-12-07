@@ -1,3 +1,5 @@
+import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,11 +10,17 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/money/world_currencies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../admin_control/app_control_models.dart';
+import '../admin_control/app_control_repository.dart';
+import '../admin_control/super_admin_screen.dart';
 import '../assets/assets_repository.dart';
 import '../assets/head_account_sheets.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/dashboard_provider.dart';
+import '../dashboard/widgets/home_sections.dart';
+import '../notifications/notifications_screen.dart';
+import '../notifications/push_notification_service.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
@@ -61,6 +69,11 @@ class SettingsScreen extends ConsumerWidget {
     final int? monthEntriesCount = ref
         .watch(_currentMonthEntriesCountProvider)
         .value;
+    final AppControlState? controlState = ref
+        .watch(appControlStateProvider)
+        .value;
+    final bool isSuperAdmin = controlState?.isAdmin ?? false;
+    final bool dailyReminderEnabled = ref.watch(dailyReminderEnabledProvider);
 
     final bool isHead = membership?.member.role == MemberRole.head;
     final int activeMembersCount = metadata != null
@@ -156,6 +169,68 @@ class SettingsScreen extends ConsumerWidget {
                     locale: locale,
                     strings: strings,
                   ),
+                  if (isSuperAdmin) ...<Widget>[
+                    const SizedBox(height: 16),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: <Color>[
+                            AppColors.indigoStart,
+                            AppColors.indigoEnd,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          key: const Key('settings_super_admin_tile'),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.admin_panel_settings_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                          title: Text(
+                            strings.isBengali
+                                ? 'সুপার অ্যাডমিন কন্ট্রোল প্যানেল'
+                                : 'Super Admin Control Panel',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            strings.isBengali
+                                ? 'পুশ নোটিফিকেশন, ব্যানার, আপডেট ও ইউজার নিয়ন্ত্রণ'
+                                : 'Push broadcast, remote banners, updates & users',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Colors.white,
+                          ),
+                          onTap: () => openAppRoute(
+                            context,
+                            '/admin',
+                            (_) => const SuperAdminScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (membership != null) ...<Widget>[
                     const SizedBox(height: 18),
                     Padding(
@@ -471,6 +546,144 @@ class SettingsScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
+                        const Divider(height: 1),
+                        _SettingsActionTile(
+                          key: const Key('settings_notifications_inbox_tile'),
+                          icon: Icons.notifications_none_rounded,
+                          iconBg: const Color(0xFFE3F2EF),
+                          iconFg: AppColors.indigoStart,
+                          title: strings.isBengali
+                              ? 'নোটিফিকেশন ইনবক্স'
+                              : 'Notifications Inbox',
+                          subtitle: strings.isBengali
+                              ? 'অ্যাডমিন ঘোষণা ও আপডেট দেখুন'
+                              : 'View announcements and alerts',
+                          onTap: () => openAppRoute(
+                            context,
+                            '/notifications',
+                            (_) => const NotificationsScreen(),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        _SettingsActionTile(
+                          key: const Key('settings_push_notifications_tile'),
+                          icon: Icons.notifications_active_outlined,
+                          iconBg: AppColors.transferSoft,
+                          iconFg: AppColors.indigoStart,
+                          title: strings.isBengali
+                              ? 'পুশ নোটিফিকেশন চালু করুন'
+                              : 'Enable Push Notifications',
+                          subtitle: strings.isBengali
+                              ? (kIsWeb
+                                  ? 'iPhone-এ হোম স্ক্রিন অ্যাপ থেকে অনুমতি দিন'
+                                  : 'অ্যান্ড্রয়েডে তাৎক্ষণিক পুশ অ্যালার্ট পান')
+                              : (kIsWeb
+                                  ? 'Allow push on iPhone/iPad Home Screen PWA'
+                                  : 'Receive instant FCM alerts on this device'),
+                          onTap: () async {
+                            final String vapid =
+                                controlState?.config.webPushVapidKey ?? '';
+                            final AuthorizationStatus status = await ref
+                                .read(pushNotificationServiceProvider)
+                                .requestPermissionAndRegister(
+                                  ref.read(appControlRepositoryProvider),
+                                  vapidKey: vapid,
+                                  onNotificationReceived: () {
+                                    ref.invalidate(myNotificationsProvider);
+                                    ref.invalidate(appControlStateProvider);
+                                  },
+                                );
+                            if (!context.mounted) {
+                              return;
+                            }
+                            final bool ok =
+                                status == AuthorizationStatus.authorized ||
+                                    status == AuthorizationStatus.provisional;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? (strings.isBengali
+                                            ? 'পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!'
+                                            : 'Push notifications enabled for this device!')
+                                        : (strings.isBengali
+                                            ? 'অনুমতি মেলেনি। iPhone-এ ব্রাউজার থেকে "Add to Home Screen" করে অ্যাপ খুলে চেষ্টা করুন।'
+                                            : 'Permission denied or unavailable. On iPhone, open from Home Screen PWA and allow notifications.'),
+                                  ),
+                                  backgroundColor: ok
+                                      ? AppColors.indigoStart
+                                      : AppColors.expenseRed,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                          },
+                        ),
+                        if (!kIsWeb &&
+                            defaultTargetPlatform == TargetPlatform.android)
+                          ...<Widget>[
+                            const Divider(height: 1),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                children: <Widget>[
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEDEBFB),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.alarm_rounded,
+                                      color: Color(0xFF5B4BC4),
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          strings.isBengali
+                                              ? 'দৈনিক হিসাব রিমাইন্ডার'
+                                              : 'Daily Expense Reminder',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                        Text(
+                                          strings.isBengali
+                                              ? 'প্রতিদিন লোকাল রিমাইন্ডার পান'
+                                              : 'Daily local reminder on this phone',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Switch(
+                                    key: const Key(
+                                      'settings_daily_reminder_switch',
+                                    ),
+                                    value: dailyReminderEnabled,
+                                    onChanged: (bool val) => ref
+                                        .read(
+                                          dailyReminderEnabledProvider.notifier,
+                                        )
+                                        .setEnabled(
+                                          val,
+                                          isBengali: strings.isBengali,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                       ],
                     ),
                   ),

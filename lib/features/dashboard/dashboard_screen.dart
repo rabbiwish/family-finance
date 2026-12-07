@@ -7,6 +7,10 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../admin_control/app_control_models.dart';
+import '../admin_control/app_control_repository.dart';
+import '../admin_control/remote_control_gate.dart';
+import '../notifications/notifications_screen.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
@@ -33,6 +37,10 @@ class DashboardScreen extends ConsumerWidget {
     final AsyncValue<DashboardFetchResult> summaryAsync = ref.watch(
       dashboardSummaryProvider(selectedYearMonth),
     );
+    final AppControlState? controlState = ref
+        .watch(appControlStateProvider)
+        .value;
+    final int unreadCount = controlState?.unreadNotificationsCount ?? 0;
 
     final String memberName = membership?.member.displayName ?? '';
     final String familyName = membership?.family.name ?? strings.appTitle;
@@ -86,6 +94,12 @@ class DashboardScreen extends ConsumerWidget {
                       '/reports',
                       (_) => const ReportsPage(),
                     ),
+                    onOpenNotifications: () => openAppRoute(
+                      context,
+                      '/notifications',
+                      (_) => const NotificationsScreen(),
+                    ),
+                    unreadNotificationsCount: unreadCount,
                     isBengali: strings.isBengali,
                   ),
                   if (summary != null) ...<Widget>[
@@ -111,6 +125,22 @@ class DashboardScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (controlState != null &&
+                        controlState.config.announcementEnabled) ...<Widget>[
+                      RemoteAnnouncementBanner(
+                        config: controlState.config,
+                        isBengali: strings.isBengali,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (controlState != null &&
+                        controlState.config.hasSoftUpdate) ...<Widget>[
+                      SoftUpdateBanner(
+                        config: controlState.config,
+                        isBengali: strings.isBengali,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     HomeFeatureGrid(strings: strings),
                     const SizedBox(height: 16),
                     ..._buildBodySections(
@@ -207,6 +237,8 @@ class _DashboardHeader extends StatelessWidget {
     required this.onNextMonth,
     required this.onOpenSettings,
     required this.onOpenReports,
+    required this.onOpenNotifications,
+    required this.unreadNotificationsCount,
     required this.isBengali,
   });
 
@@ -217,6 +249,8 @@ class _DashboardHeader extends StatelessWidget {
   final VoidCallback onNextMonth;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenReports;
+  final VoidCallback onOpenNotifications;
+  final int unreadNotificationsCount;
   final bool isBengali;
 
   Widget _roundButton({
@@ -274,6 +308,45 @@ class _DashboardHeader extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(width: 8),
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                _roundButton(
+                  key: const Key('dashboard_notifications_button'),
+                  icon: Icons.notifications_none_rounded,
+                  tooltip: isBengali ? 'নোটিফিকেশন' : 'Notifications',
+                  onPressed: onOpenNotifications,
+                ),
+                if (unreadNotificationsCount > 0)
+                  Positioned(
+                    right: 2,
+                    top: 2,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.expenseRed,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          unreadNotificationsCount > 9
+                              ? '9+'
+                              : unreadNotificationsCount.toString(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 8),
             _roundButton(

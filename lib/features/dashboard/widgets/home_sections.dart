@@ -6,6 +6,8 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/accounting_models.dart';
 import '../../../core/money/paisa_formatter.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../admin_control/app_control_models.dart';
+import '../../admin_control/app_control_repository.dart';
 import '../../credit_cards/credit_card_models.dart';
 import '../../credit_cards/credit_card_repository.dart';
 import '../../credit_cards/credit_cards_screen.dart';
@@ -40,8 +42,13 @@ class HomeFeatureGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool bn = strings.isBengali;
-    final List<_Feature> features = <_Feature>[
+    final AppRemoteConfig config =
+        ref.watch(appControlStateProvider).value?.config ??
+            AppRemoteConfig.defaults();
+
+    final List<_Feature> allFeatures = <_Feature>[
       _Feature(
+        flagKey: 'planning',
         key: 'quick_action_budgets',
         icon: Icons.pie_chart_rounded,
         bg: const Color(0xFFE3F2EF),
@@ -54,6 +61,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'planning',
         key: 'quick_action_shopping',
         icon: Icons.shopping_basket_rounded,
         bg: const Color(0xFFFDF0E3),
@@ -66,6 +74,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'planning',
         key: 'quick_action_projects',
         icon: Icons.flag_rounded,
         bg: const Color(0xFFEDEBFB),
@@ -78,6 +87,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'reconciliation',
         key: 'quick_action_reconcile',
         icon: Icons.fact_check_rounded,
         bg: const Color(0xFFE3F2EF),
@@ -90,6 +100,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'investments',
         key: 'quick_action_investments',
         icon: Icons.trending_up_rounded,
         bg: const Color(0xFFEDEBFB),
@@ -102,6 +113,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'credit_cards',
         key: 'quick_action_credit_cards',
         icon: Icons.credit_card_rounded,
         bg: const Color(0xFFFDF0E3),
@@ -114,6 +126,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         ),
       ),
       _Feature(
+        flagKey: 'loans',
         key: 'quick_action_loans',
         icon: Icons.request_quote_rounded,
         bg: const Color(0xFFFBEAEA),
@@ -123,6 +136,7 @@ class HomeFeatureGrid extends ConsumerWidget {
             openAppRoute(context, '/loans', (_) => const LoansScreen()),
       ),
       _Feature(
+        flagKey: 'reports_pdf',
         key: 'quick_action_reports',
         icon: Icons.bar_chart_rounded,
         bg: const Color(0xFFEDEBFB),
@@ -133,12 +147,26 @@ class HomeFeatureGrid extends ConsumerWidget {
       ),
     ];
 
+    final List<_Feature> features = allFeatures
+        .where((_Feature f) => config.isFeatureEnabled(f.flagKey))
+        .toList(growable: false);
+    if (features.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     Widget row(List<_Feature> items) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         for (final _Feature f in items) Expanded(child: _FeatureTile(f)),
+        for (int i = items.length; i < 4; i++)
+          const Expanded(child: SizedBox.shrink()),
       ],
     );
+
+    final List<List<_Feature>> rows = <List<_Feature>>[];
+    for (int i = 0; i < features.length; i += 4) {
+      rows.add(features.sublist(i, (i + 4).clamp(0, features.length)));
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 14, 6, 10),
@@ -155,9 +183,10 @@ class HomeFeatureGrid extends ConsumerWidget {
       ),
       child: Column(
         children: <Widget>[
-          row(features.sublist(0, 4)),
-          const SizedBox(height: 8),
-          row(features.sublist(4, 8)),
+          for (int i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: 8),
+            row(rows[i]),
+          ],
         ],
       ),
     );
@@ -166,6 +195,7 @@ class HomeFeatureGrid extends ConsumerWidget {
 
 class _Feature {
   const _Feature({
+    required this.flagKey,
     required this.key,
     required this.icon,
     required this.bg,
@@ -174,6 +204,7 @@ class _Feature {
     required this.onTap,
   });
 
+  final String flagKey;
   final String key;
   final IconData icon;
   final Color bg;

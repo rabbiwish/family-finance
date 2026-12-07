@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1041244450810",
+    "project_id": "family-finance-app-bd",
+    "storage_bucket": "family-finance-app-bd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1041244450810:android:97943ab4dbbb5712ae3e43",
+        "android_client_info": {
+          "package_name": "com.familyfinance.family_finance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDq1aRe51aA9jE_lMBY60_tHsvkh111coQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

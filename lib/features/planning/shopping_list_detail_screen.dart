@@ -496,16 +496,18 @@ class _ShoppingHeaderCard extends StatelessWidget {
                               color: AppColors.textSecondary,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              formatPlanningDate(
-                                list.shoppingDate,
-                                strings,
-                                locale,
-                              ),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
+                            Flexible(
+                              child: Text(
+                                formatPlanningDate(
+                                  list.shoppingDate,
+                                  strings,
+                                  locale,
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
                           ],
