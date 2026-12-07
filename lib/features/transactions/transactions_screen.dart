@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../reconciliation/daily_cash_reconciliation_screen.dart';
+import '../reports/reports_repository.dart';
 import 'transaction_detail_sheet.dart';
 import 'transactions_repository.dart';
 
@@ -111,10 +112,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       bottom: false,
       child: RefreshIndicator(
         color: AppColors.indigoStart,
-        onRefresh: () => Future.wait<void>(<Future<void>>[
-          ref.refresh(familyLedgerMetadataProvider.future),
-          ref.refresh(transactionsListProvider.future),
-        ]),
+        onRefresh: () {
+          ref.invalidate(dashboardSummaryProvider);
+          ref.invalidate(monthlyReportProvider);
+          ref.invalidate(periodReportProvider);
+          return Future.wait<void>(<Future<void>>[
+            ref.refresh(familyLedgerMetadataProvider.future),
+            ref.refresh(transactionsListProvider.future),
+          ]);
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),

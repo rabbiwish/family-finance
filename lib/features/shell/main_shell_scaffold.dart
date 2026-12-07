@@ -5,10 +5,13 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../assets/assets_screen.dart';
+import '../dashboard/dashboard_provider.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../planning/planning_hub_screen.dart';
 import '../transactions/quick_entry_sheet.dart';
+import '../transactions/transactions_repository.dart';
 import '../transactions/transactions_screen.dart';
+import 'ledger_live_sync.dart';
 
 /// Callback type wired in Task 8 to launch `showQuickEntrySheet`.
 typedef QuickEntryLauncher = void Function(BuildContext context);
@@ -84,6 +87,21 @@ class MainShellScaffold extends ConsumerWidget {
       );
   }
 
+  void _selectTab(WidgetRef ref, int index) {
+    final int prev = ref.read(selectedShellTabProvider);
+    ref.read(selectedShellTabProvider.notifier).setTab(index);
+    if (prev != index && ref.read(supabaseClientProvider) != null) {
+      if (index == 0) {
+        ref.invalidate(dashboardSummaryProvider);
+      } else if (index == 1) {
+        ref.invalidate(transactionsListProvider);
+        ref.invalidate(familyLedgerMetadataProvider);
+      } else if (index == 3) {
+        ref.invalidate(familyLedgerMetadataProvider);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocale locale = ref.watch(appLocaleProvider);
@@ -96,9 +114,10 @@ class MainShellScaffold extends ConsumerWidget {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: Container(
-        decoration: AppTheme.canvasBackgroundDecoration,
-        child: Stack(
+      body: LedgerLiveSyncHost(
+        child: Container(
+          decoration: AppTheme.canvasBackgroundDecoration,
+          child: Stack(
           children: <Widget>[
             Positioned.fill(
               child: builders.isEmpty
@@ -147,9 +166,7 @@ class MainShellScaffold extends ConsumerWidget {
                                     icon: Icons.home_outlined,
                                     activeIcon: Icons.home_rounded,
                                     selected: activeIndex == 0,
-                                    onTap: () => ref
-                                        .read(selectedShellTabProvider.notifier)
-                                        .setTab(0),
+                                    onTap: () => _selectTab(ref, 0),
                                   ),
                                 ),
                                 Expanded(
@@ -158,9 +175,7 @@ class MainShellScaffold extends ConsumerWidget {
                                     icon: Icons.receipt_long_outlined,
                                     activeIcon: Icons.receipt_long_rounded,
                                     selected: activeIndex == 1,
-                                    onTap: () => ref
-                                        .read(selectedShellTabProvider.notifier)
-                                        .setTab(1),
+                                    onTap: () => _selectTab(ref, 1),
                                   ),
                                 ),
                                 const SizedBox(width: 72),
@@ -172,9 +187,7 @@ class MainShellScaffold extends ConsumerWidget {
                                     icon: Icons.event_note_outlined,
                                     activeIcon: Icons.event_note_rounded,
                                     selected: activeIndex == 2,
-                                    onTap: () => ref
-                                        .read(selectedShellTabProvider.notifier)
-                                        .setTab(2),
+                                    onTap: () => _selectTab(ref, 2),
                                   ),
                                 ),
                                 Expanded(
@@ -186,9 +199,7 @@ class MainShellScaffold extends ConsumerWidget {
                                     activeIcon:
                                         Icons.account_balance_wallet_rounded,
                                     selected: activeIndex == 3,
-                                    onTap: () => ref
-                                        .read(selectedShellTabProvider.notifier)
-                                        .setTab(3),
+                                    onTap: () => _selectTab(ref, 3),
                                   ),
                                 ),
                               ],
@@ -216,6 +227,7 @@ class MainShellScaffold extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -12,8 +12,10 @@ import '../admin_control/app_control_repository.dart';
 import '../admin_control/remote_control_gate.dart';
 import '../notifications/notifications_screen.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
 import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
+import '../transactions/transactions_repository.dart';
 import 'dashboard_provider.dart';
 import '../reports/reports_screen.dart';
 import 'widgets/home_sections.dart';
@@ -54,8 +56,13 @@ class DashboardScreen extends ConsumerWidget {
 
     return RefreshIndicator(
       color: AppColors.indigoStart,
-      onRefresh: () =>
-          ref.refresh(dashboardSummaryProvider(selectedYearMonth).future),
+      onRefresh: () {
+        ref.invalidate(familyLedgerMetadataProvider);
+        ref.invalidate(transactionsListProvider);
+        ref.invalidate(monthlyReportProvider);
+        ref.invalidate(periodReportProvider);
+        return ref.refresh(dashboardSummaryProvider(selectedYearMonth).future);
+      },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 112),

@@ -11,6 +11,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
 import '../transactions/transactions_repository.dart';
 import 'head_account_sheets.dart';
 
@@ -45,7 +46,13 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       bottom: false,
       child: RefreshIndicator(
         color: AppColors.indigoStart,
-        onRefresh: () => ref.refresh(familyLedgerMetadataProvider.future),
+        onRefresh: () {
+          ref.invalidate(dashboardSummaryProvider);
+          ref.invalidate(transactionsListProvider);
+          ref.invalidate(monthlyReportProvider);
+          ref.invalidate(periodReportProvider);
+          return ref.refresh(familyLedgerMetadataProvider.future);
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),

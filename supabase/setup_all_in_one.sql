@@ -8671,3 +8671,24 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_list_notifications(INT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_list_notifications(INT) TO authenticated;
+
+
+-- === 202612030020_realtime_ledger_sync.sql ===
+
+-- Enable Supabase Realtime replication for ledger entries and accounts so
+-- transactions posted by one family member automatically refresh balances on
+-- every other family member's device.
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.journal_entries;
+EXCEPTION
+  WHEN duplicate_object OR undefined_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.accounts;
+EXCEPTION
+  WHEN duplicate_object OR undefined_object THEN NULL;
+END $$;

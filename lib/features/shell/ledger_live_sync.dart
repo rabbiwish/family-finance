@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/supabase/supabase_client_provider.dart';
+import '../dashboard/dashboard_provider.dart';
+import '../onboarding/onboarding_repository.dart';
+import '../reports/reports_repository.dart';
+import '../transactions/transactions_repository.dart';
+
+/// Invalidates every ledger-derived provider so Dashboard, Transactions,
+/// Accounts, and Reports stay synchronized across pull-to-refresh, tab changes,
+/// app resume, and Supabase Realtime updates.
+void invalidateAllLedgerViews(WidgetRef ref) {
+  ref.invalidate(dashboardSummaryProvider);
+  ref.invalidate(familyLedgerMetadataProvider);
+  ref.invalidate(transactionsListProvider);
+  ref.invalidate(monthlyReportProvider);
+  ref.invalidate(periodReportProvider);
+}
+
+/// Observes Supabase Realtime (`journal_entries` & `accounts`) and app
+/// lifecycle foreground resume inside [MainShellScaffold] so transactions made
+/// on another family member's device update all local screens automatically.
+class LedgerLiveSyncHost extends ConsumerStatefulWidget {
+  const LedgerLiveSyncHost({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<LedgerLiveSyncHost> createState() => _LedgerLiveSyncHostState();
+}
+
+class _LedgerLiveSyncHostState extends ConsumerState<LedgerLiveSyncHost>
+    with WidgetsBindingObserver {
+  SupabaseClient? _boundClient;
+  String? _boundFamilyId;
+  RealtimeChannel? _channel;
+  Timer? _debounceTimer;
+  DateTime _lastResumeRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _teardownChannel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) {
+      return;
+    }
+    if (ref.read(supabaseClientProvider) == null) {
+      return;
+    }
+    final DateTime now = DateTime.now();
+    if (now.difference(_lastResumeRefresh) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastResumeRefresh = now;
+    invalidateAllLedgerViews(ref);
+  }
+
+  void _syncSubscription(SupabaseClient? client, String? familyId) {
+    if (_boundClient == client && _boundFamilyId == familyId) {
+      return;
+    }
+    _teardownChannel();
+    _boundClient = client;
+    _boundFamilyId = familyId;
+
+    if (client == null || familyId == null || familyId.isEmpty) {
+      return;
+    }
+
+    final RealtimeChannel channel = client.channel('family_ledger_sync_$familyId');
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'journal_entries',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'family_id',
+            value: familyId,
+          ),
+          callback: (PostgresChangePayload _) => _scheduleInvalidation(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'accounts',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'family_id',
+            value: familyId,
+          ),
+          callback: (PostgresChangePayload _) => _scheduleInvalidation(),
+        )
+        .subscribe();
+
+    _channel = channel;
+  }
+
+  void _scheduleInvalidation() {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        invalidateAllLedgerViews(ref);
+      }
+    });
+  }
+
+  void _teardownChannel() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    final SupabaseClient? client = _boundClient;
+    final RealtimeChannel? channel = _channel;
+    _channel = null;
+    if (client != null && channel != null) {
+      unawaited(client.removeChannel(channel));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SupabaseClient? client = ref.watch(supabaseClientProvider);
+    final String? familyId = ref.watch(currentMembershipProvider).value?.family.id;
+    _syncSubscription(client, familyId);
+    return widget.child;
+  }
+}
