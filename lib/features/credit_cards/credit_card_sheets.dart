@@ -8,6 +8,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/widgets/split_payment_selector.dart';
 import '../investments/investment_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
@@ -37,6 +38,14 @@ String mapCardError(Object error, AppStrings s) {
   }
   if (msg.contains('CREDIT_CARD_ALREADY_LINKED')) {
     return tr(s, 'এই কার্ডে আগেই সেটিংস আছে', 'This card already has settings');
+  }
+  if (msg.contains('SPLIT_SUM_MISMATCH')) {
+    return tr(s, 'সব অ্যাকাউন্টের যোগফল মোট টাকার সমান হতে হবে',
+        'Split payment amounts must add up to bill plus interest');
+  }
+  if (msg.contains('DUPLICATE_SPLIT_ACCOUNT')) {
+    return tr(s, 'একই অ্যাকাউন্ট একাধিকবার দেওয়া যাবে না',
+        'Each account can only appear once in a split payment');
   }
   if (msg.contains('INVALID_INPUT')) {
     return tr(s, 'সব প্রয়োজনীয় তথ্য সঠিকভাবে পূরণ করুন',
@@ -384,6 +393,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
   late final String _clientTxId = _uuid.v4();
   late final TextEditingController _amount;
   late final TextEditingController _interest = TextEditingController();
+  final SplitPaymentController _splitController = SplitPaymentController();
   late DateTime _date;
   String? _fromAccountId;
   String? _interestAccountId;
@@ -394,6 +404,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
   @override
   void initState() {
     super.initState();
+    _splitController.addListener(_onSplitChanged);
     final DateTime now = DateTime.now();
     _date = DateTime(now.year, now.month, now.day);
     final int suggested = widget.status.billOutstandingPaisa > 0
@@ -406,9 +417,17 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
 
   @override
   void dispose() {
+    _splitController.removeListener(_onSplitChanged);
+    _splitController.dispose();
     _amount.dispose();
     _interest.dispose();
     super.dispose();
+  }
+
+  void _onSplitChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   int _money(TextEditingController c) =>
@@ -445,8 +464,23 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
           ));
       return;
     }
-    final String? from = _fromAccountId;
-    if (from == null) {
+    final int total = amount + interest;
+    final bool useSplit = _splitController.isEnabled;
+    List<FundingSplitInput>? splitInputs;
+    String? from = _fromAccountId;
+    if (useSplit) {
+      final ({List<FundingSplitInput>? splits, String? error}) splitResult =
+          _splitController.validate(
+        totalPaisa: total,
+        strings: s,
+      );
+      if (splitResult.error != null || splitResult.splits == null) {
+        setState(() => _error = splitResult.error);
+        return;
+      }
+      splitInputs = splitResult.splits;
+      from = splitInputs!.first.accountId;
+    } else if (from == null) {
       setState(() => _error = tr(s, 'কোন অ্যাকাউন্ট থেকে দেবেন বেছে নিন', 'Choose the paying account'));
       return;
     }
@@ -468,6 +502,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
             entryDate: _date,
             clientTxId: _clientTxId,
             description: tr(s, '${widget.cardName} বিল পরিশোধ', '${widget.cardName} bill payment'),
+            fundingSplits: splitInputs,
           );
       invalidateAfterCardMutation(ref);
       if (mounted) {
@@ -579,14 +614,59 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
             ),
           ],
           const SizedBox(height: 12),
-          AccountDropdown(
-            fieldKey: const Key('card_payment_from_account'),
-            label: tr(s, 'যে অ্যাকাউন্ট থেকে দিচ্ছেন', 'Pay from account'),
-            value: _fromAccountId,
-            accounts: liquid,
-            allowNone: false,
-            onChanged: (String? id) => setState(() => _fromAccountId = id),
-          ),
+          if (liquid.length >= 2) ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    tr(s, 'যে অ্যাকাউন্ট থেকে দিচ্ছেন', 'Pay from account'),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+                SplitPaymentToggleButton(
+                  isSplitEnabled: _splitController.isEnabled,
+                  strings: s,
+                  onToggle: () {
+                    setState(() {
+                      _error = null;
+                      if (_splitController.isEnabled) {
+                        _fromAccountId =
+                            _splitController.disable() ?? _fromAccountId;
+                      } else {
+                        _splitController.enable(
+                          accounts: liquid,
+                          primaryAccountId: _fromAccountId,
+                          totalPaisa: total,
+                        );
+                      }
+                    });
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_splitController.isEnabled)
+            SplitPaymentEditor(
+              controller: _splitController,
+              accounts: liquid,
+              totalPaisa: total,
+              strings: s,
+              locale: locale,
+              symbol: symbol,
+              enabled: !_submitting,
+            )
+          else
+            AccountDropdown(
+              fieldKey: const Key('card_payment_from_account'),
+              label: tr(s, 'যে অ্যাকাউন্ট থেকে দিচ্ছেন', 'Pay from account'),
+              value: _fromAccountId,
+              accounts: liquid,
+              allowNone: false,
+              onChanged: (String? id) => setState(() => _fromAccountId = id),
+            ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
@@ -595,7 +675,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '${tr(s, 'অ্যাকাউন্ট থেকে মোট যাবে', 'Total leaving the account')}: ${money(total)}',
+              '${_splitController.isEnabled ? tr(s, 'অ্যাকাউন্টগুলো থেকে মোট যাবে', 'Total leaving accounts') : tr(s, 'অ্যাকাউন্ট থেকে মোট যাবে', 'Total leaving the account')}: ${money(total)}',
               key: const Key('card_payment_total_text'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),

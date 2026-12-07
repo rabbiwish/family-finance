@@ -353,6 +353,7 @@ class _SpyPlanningRepository implements PlanningRepository {
     required String fromAccountId,
     required DateTime entryDate,
     String? attributedMemberId,
+    List<FundingSplitInput>? fundingSplits,
   }) async =>
       'je-1';
 

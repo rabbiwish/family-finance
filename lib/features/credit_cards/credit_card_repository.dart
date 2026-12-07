@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/models/accounting_models.dart';
+
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -30,6 +32,7 @@ abstract class CreditCardRepository {
     required DateTime entryDate,
     required String clientTxId,
     String description = '',
+    List<FundingSplitInput>? fundingSplits,
   });
 
   /// Removes only the card settings; the account and ledger stay.
@@ -122,6 +125,7 @@ class SupabaseCreditCardRepository implements CreditCardRepository {
     required DateTime entryDate,
     required String clientTxId,
     String description = '',
+    List<FundingSplitInput>? fundingSplits,
   }) async {
     final SupabaseClient client = _requireClient();
     final dynamic result = await client.rpc(
@@ -135,6 +139,8 @@ class SupabaseCreditCardRepository implements CreditCardRepository {
         'p_entry_date': formatSqlDate(entryDate),
         'p_client_tx_id': clientTxId,
         'p_description': description,
+        'p_funding_splits':
+            fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
       },
     );
     return result as String;

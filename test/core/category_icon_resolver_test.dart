@@ -554,6 +554,7 @@ class _FakePlanningRepository implements PlanningRepository {
     required String fromAccountId,
     required DateTime entryDate,
     String? attributedMemberId,
+    List<FundingSplitInput>? fundingSplits,
   }) async =>
       'je-sl-1';
 

@@ -15,6 +15,7 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
+import '../../core/widgets/split_payment_selector.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
@@ -115,6 +116,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late final TextEditingController _amountController;
   late final TextEditingController _interestController;
   late final TextEditingController _noteController;
+  final SplitPaymentController _splitController = SplitPaymentController();
 
   late TxKind _txKind;
   late DateTime _entryDate;
@@ -163,14 +165,46 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
     _interestController = TextEditingController();
     _noteController = TextEditingController(text: editing?.description ?? '');
+    _splitController.addListener(_onSplitChanged);
+    _amountController.addListener(_onAmountOrInterestChanged);
+    _interestController.addListener(_onAmountOrInterestChanged);
   }
 
   @override
   void dispose() {
+    _amountController.removeListener(_onAmountOrInterestChanged);
+    _interestController.removeListener(_onAmountOrInterestChanged);
+    _splitController.removeListener(_onSplitChanged);
+    _splitController.dispose();
     _amountController.dispose();
     _interestController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _onSplitChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onAmountOrInterestChanged() {
+    if (mounted && _splitController.isEnabled) {
+      setState(() {});
+    }
+  }
+
+  bool get _supportsSplitPayment =>
+      _txKind == TxKind.expense ||
+      _txKind == TxKind.transfer ||
+      _txKind == TxKind.loanRepayment;
+
+  int get _currentTotalOutflowPaisa {
+    final int amt = PaisaFormatter.parseToPaisa(_amountController.text) ?? 0;
+    final int intr = _txKind == TxKind.loanRepayment
+        ? (PaisaFormatter.parseToPaisa(_interestController.text) ?? 0)
+        : 0;
+    return (amt > 0 ? amt : 0) + (intr > 0 ? intr : 0);
   }
 
   TxKind _initialTxKind(JournalEntrySummary? editing) {
@@ -321,6 +355,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       case TxKind.revaluation:
         break;
     }
+
+    if (editing != null &&
+        editing.fundingSplits.length > 1 &&
+        _supportsSplitPayment) {
+      _splitController.prefill(editing.fundingSplits);
+      _fromAccountId = editing.fundingSplits.first.accountId;
+    }
   }
 
   void _ensureSelectionsValid({
@@ -328,6 +369,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required FamilyMember me,
   }) {
     final List<FamilyAccount> fromList = _fromCandidates(metadata.accounts, me);
+    if (_splitController.isEnabled && _supportsSplitPayment) {
+      _splitController.syncAvailableAccounts(fromList);
+    }
     if (!fromList.any((FamilyAccount a) => a.id == _fromAccountId)) {
       _fromAccountId = (_txKind == TxKind.income)
           ? fromList.firstOrNull?.id
@@ -339,6 +383,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       metadata.accounts,
       me,
       fromAccountId: _fromAccountId,
+      excludedSourceIds: _splitController.isEnabled && _txKind == TxKind.transfer
+          ? _splitController.selectedAccountIds
+          : null,
     );
     if (!toList.any((FamilyAccount a) => a.id == _toAccountId)) {
       _toAccountId = (_txKind == TxKind.income || _txKind == TxKind.loanBorrow)
@@ -481,12 +528,31 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required List<FamilyAccount> all,
     required FamilyMember me,
     required String? fromAccountId,
+    Set<String>? excludedSourceIds,
   }) {
     final List<FamilyAccount> base = filterAllowedTransferDestinations(
       all,
       me,
-      excludeAccountId: fromAccountId,
-    );
+      excludeAccountId: excludedSourceIds == null ? fromAccountId : null,
+    ).where((FamilyAccount a) {
+      if (excludedSourceIds != null && excludedSourceIds.contains(a.id)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    if (excludedSourceIds != null && excludedSourceIds.isNotEmpty) {
+      final bool anyNonLiquid = excludedSourceIds.any((String id) {
+        final FamilyAccount? acc =
+            all.where((FamilyAccount a) => a.id == id).firstOrNull;
+        return acc != null && !acc.isLiquid;
+      });
+      if (anyNonLiquid) {
+        return base.where((FamilyAccount a) => a.isLiquid).toList();
+      }
+      return base;
+    }
+
     final FamilyAccount? fromAccount = all
         .where((FamilyAccount a) => a.id == fromAccountId)
         .firstOrNull;
@@ -537,6 +603,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     List<FamilyAccount> all,
     FamilyMember me, {
     required String? fromAccountId,
+    Set<String>? excludedSourceIds,
   }) {
     final List<FamilyAccount> allowed = filterAllowedSourceAccounts(all, me);
     switch (_txKind) {
@@ -550,6 +617,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           all: all,
           me: me,
           fromAccountId: fromAccountId,
+          excludedSourceIds: excludedSourceIds,
         );
       case TxKind.loanRepayment:
         return allowed
@@ -578,6 +646,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _errorMessage = null;
       _fromAccountId = null;
       _toAccountId = null;
+      _splitController.disable();
       _applySelectionDefaults(metadata: metadata, me: me);
     });
   }
@@ -844,16 +913,40 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       interestPaisa = parsedInterest;
     }
 
-    final FamilyAccount? fromAccount = metadata.accounts
-        .where((FamilyAccount a) => a.id == _fromAccountId)
-        .firstOrNull;
+    final int totalOutflowPaisa =
+        amountPaisa + (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
+    final bool useSplit = _supportsSplitPayment && _splitController.isEnabled;
+
+    List<FundingSplitInput>? splitInputs;
+    FamilyAccount? fromAccount;
     final FamilyAccount? toAccount = metadata.accounts
         .where((FamilyAccount a) => a.id == _toAccountId)
         .firstOrNull;
 
+    if (useSplit) {
+      final ({List<FundingSplitInput>? splits, String? error}) splitResult =
+          _splitController.validate(
+        totalPaisa: totalOutflowPaisa,
+        strings: strings,
+        forbiddenAccountId: _txKind == TxKind.transfer ? _toAccountId : null,
+      );
+      if (splitResult.error != null || splitResult.splits == null) {
+        setState(() => _errorMessage = splitResult.error);
+        return;
+      }
+      splitInputs = splitResult.splits;
+      fromAccount = metadata.accounts
+          .where((FamilyAccount a) => a.id == splitInputs!.first.accountId)
+          .firstOrNull;
+    } else {
+      fromAccount = metadata.accounts
+          .where((FamilyAccount a) => a.id == _fromAccountId)
+          .firstOrNull;
+    }
+
     if (fromAccount == null ||
         toAccount == null ||
-        fromAccount.id == toAccount.id) {
+        (!useSplit && fromAccount.id == toAccount.id)) {
       setState(() {
         _errorMessage = strings.isBengali
             ? 'অনুগ্রহ করে সঠিক অ্যাকাউন্ট ও ক্যাটাগরি নির্বাচন করুন'
@@ -899,10 +992,25 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _txKind == TxKind.expense ||
         _txKind == TxKind.transfer ||
         _txKind == TxKind.loanRepayment;
-    final int totalOutflowPaisa =
-        amountPaisa + (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
-    if (checksNegative &&
-        willCauseNegativeBalance(fromAccount, totalOutflowPaisa)) {
+    bool hasNegativeWarning = false;
+    if (checksNegative) {
+      if (useSplit && splitInputs != null) {
+        for (final FundingSplitInput split in splitInputs) {
+          final FamilyAccount? splitAcc = metadata.accounts
+              .where((FamilyAccount a) => a.id == split.accountId)
+              .firstOrNull;
+          if (splitAcc != null &&
+              willCauseNegativeBalance(splitAcc, split.amountPaisa)) {
+            hasNegativeWarning = true;
+            break;
+          }
+        }
+      } else {
+        hasNegativeWarning =
+            willCauseNegativeBalance(fromAccount, totalOutflowPaisa);
+      }
+    }
+    if (hasNegativeWarning) {
       final bool proceed = await _showWarningDialog(
         title: strings.negativeBalanceWarningTitle,
         body: strings.negativeBalanceWarningBody,
@@ -1014,6 +1122,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       attributedMemberId: membership.member.isHead
           ? (_attributedMemberId ?? membership.member.id)
           : membership.member.id,
+      fundingSplits: splitInputs,
     );
 
     try {
@@ -1145,6 +1254,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ? 'এই অ্যাকাউন্ট বা এন্ট্রিতে আপনার অনুমতি নেই'
           : 'You do not have permission for this account or entry';
     }
+    if (msg.contains('SPLIT_SUM_MISMATCH')) {
+      return strings.isBengali
+          ? 'সব অ্যাকাউন্টের যোগফল মোট টাকার সমান হতে হবে'
+          : 'Split payment amounts must equal the total amount';
+    }
+    if (msg.contains('DUPLICATE_SPLIT_ACCOUNT')) {
+      return strings.isBengali
+          ? 'একই অ্যাকাউন্ট একাধিকবার দেওয়া যাবে না'
+          : 'Each account can only appear once in a split payment';
+    }
     if (msg.contains('ACCOUNT_ARCHIVED')) {
       return strings.isBengali
           ? 'নির্বাচিত অ্যাকাউন্টটি আর্কাইভ করা হয়েছে'
@@ -1271,6 +1390,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       metadata.accounts,
       me,
       fromAccountId: _fromAccountId,
+      excludedSourceIds: _splitController.isEnabled && _txKind == TxKind.transfer
+          ? _splitController.selectedAccountIds
+          : null,
     );
     final List<FamilyAccount> expenseCats = _activeCategories(
       metadata.accounts,
@@ -1691,6 +1813,82 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
+  Widget _buildFundingAccountSection({
+    required String title,
+    required AppStrings strings,
+    required AppLocale locale,
+    required String symbol,
+    required List<FamilyAccount> fromList,
+    ValueChanged<String>? onSingleSelect,
+  }) {
+    final Widget? toggleButton = fromList.length >= 2
+        ? SplitPaymentToggleButton(
+            isSplitEnabled: _splitController.isEnabled,
+            strings: strings,
+            onToggle: () {
+              setState(() {
+                _errorMessage = null;
+                if (_splitController.isEnabled) {
+                  _fromAccountId = _splitController.disable() ?? _fromAccountId;
+                } else {
+                  _splitController.enable(
+                    accounts: fromList,
+                    primaryAccountId: _fromAccountId,
+                    totalPaisa: _currentTotalOutflowPaisa,
+                  );
+                }
+              });
+            },
+          )
+        : null;
+
+    if (_splitController.isEnabled) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              ?toggleButton,
+            ],
+          ),
+          const SizedBox(height: 8),
+          SplitPaymentEditor(
+            controller: _splitController,
+            accounts: fromList,
+            totalPaisa: _currentTotalOutflowPaisa,
+            strings: strings,
+            locale: locale,
+            symbol: symbol,
+            enabled: !_isSubmitting,
+          ),
+        ],
+      );
+    }
+
+    return _AccountSelectorBlock(
+      title: title,
+      accounts: fromList,
+      selectedId: _fromAccountId,
+      locale: locale,
+      symbol: symbol,
+      showBalance: true,
+      defaultId: _defaultAccountId,
+      onSetDefault: _setDefaultAccount,
+      headerTrailing: toggleButton,
+      onSelect: onSingleSelect ?? (String id) => setState(() => _fromAccountId = id),
+    );
+  }
+
   List<Widget> _buildAccountSelectors({
     required AppStrings strings,
     required AppLocale locale,
@@ -1704,16 +1902,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             .where((FamilyAccount a) => a.id == _toAccountId)
             .firstOrNull;
         return <Widget>[
-          _AccountSelectorBlock(
+          _buildFundingAccountSection(
             title: strings.fromAccountLabel,
-            accounts: fromList,
-            selectedId: _fromAccountId,
+            strings: strings,
             locale: locale,
             symbol: symbol,
-            showBalance: true,
-            defaultId: _defaultAccountId,
-            onSetDefault: _setDefaultAccount,
-            onSelect: (String id) => setState(() => _fromAccountId = id),
+            fromList: fromList,
           ),
           const SizedBox(height: 10),
           _GroupedCategorySelectorSection(
@@ -1775,16 +1969,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
       case TxKind.transfer:
         return <Widget>[
-          _AccountSelectorBlock(
+          _buildFundingAccountSection(
             title: strings.fromAccountLabel,
-            accounts: fromList,
-            selectedId: _fromAccountId,
+            strings: strings,
             locale: locale,
             symbol: symbol,
-            showBalance: true,
-            defaultId: _defaultAccountId,
-            onSetDefault: _setDefaultAccount,
-            onSelect: (String id) {
+            fromList: fromList,
+            onSingleSelect: (String id) {
               setState(() {
                 _fromAccountId = id;
                 if (_toAccountId == id) {
@@ -1830,16 +2021,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
       case TxKind.loanRepayment:
         return <Widget>[
-          _AccountSelectorBlock(
+          _buildFundingAccountSection(
             title: strings.fromAccountLabel,
-            accounts: fromList,
-            selectedId: _fromAccountId,
+            strings: strings,
             locale: locale,
             symbol: symbol,
-            showBalance: true,
-            defaultId: _defaultAccountId,
-            onSetDefault: _setDefaultAccount,
-            onSelect: (String id) => setState(() => _fromAccountId = id),
+            fromList: fromList,
           ),
           const SizedBox(height: 14),
           _AccountSelectorBlock(
@@ -2406,6 +2593,7 @@ class _AccountSelectorBlock extends StatelessWidget {
     required this.onSelect,
     this.defaultId,
     this.onSetDefault,
+    this.headerTrailing,
   });
 
   final String title;
@@ -2422,6 +2610,9 @@ class _AccountSelectorBlock extends StatelessWidget {
   /// When set, a "make default" action is offered for the selected account.
   final ValueChanged<String>? onSetDefault;
 
+  /// Optional widget placed at the right end of the section header row.
+  final Widget? headerTrailing;
+
   @override
   Widget build(BuildContext context) {
     final bool bn = locale == AppLocale.bn;
@@ -2432,13 +2623,20 @@ class _AccountSelectorBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            ?headerTrailing,
+          ],
         ),
         const SizedBox(height: 6),
         if (accounts.isEmpty)

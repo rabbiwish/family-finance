@@ -477,6 +477,7 @@ class _FakePlanningRepository implements PlanningRepository {
     required String fromAccountId,
     required DateTime entryDate,
     String? attributedMemberId,
+    List<FundingSplitInput>? fundingSplits,
   }) async {
     postShoppingListCalls++;
     lastPostedListId = shoppingListId;

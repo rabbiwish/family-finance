@@ -464,6 +464,86 @@ class UnspentCategory {
 }
 
 @immutable
+class FundingSplitInput {
+  const FundingSplitInput({
+    required this.accountId,
+    required this.amountPaisa,
+  });
+
+  final String accountId;
+  final int amountPaisa;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'account_id': accountId,
+        'amount_paisa': amountPaisa,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FundingSplitInput &&
+          runtimeType == other.runtimeType &&
+          accountId == other.accountId &&
+          amountPaisa == other.amountPaisa;
+
+  @override
+  int get hashCode => Object.hash(accountId, amountPaisa);
+}
+
+@immutable
+class FundingSplitDetail {
+  const FundingSplitDetail({
+    required this.accountId,
+    required this.accountName,
+    required this.amountPaisa,
+  });
+
+  final String accountId;
+  final String accountName;
+  final int amountPaisa;
+
+  factory FundingSplitDetail.fromJson(Map<String, dynamic> json) {
+    return FundingSplitDetail(
+      accountId: (json['account_id'] as String?) ?? '',
+      accountName: (json['account_name'] as String?) ?? '',
+      amountPaisa: _asInt(json['amount_paisa']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'account_id': accountId,
+        'account_name': accountName,
+        'amount_paisa': amountPaisa,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FundingSplitDetail &&
+          runtimeType == other.runtimeType &&
+          accountId == other.accountId &&
+          accountName == other.accountName &&
+          amountPaisa == other.amountPaisa;
+
+  @override
+  int get hashCode => Object.hash(accountId, accountName, amountPaisa);
+}
+
+/// Formats split payment funding accounts into a compact display string.
+String formatFundingSplitNames(List<FundingSplitDetail> splits) {
+  if (splits.isEmpty) {
+    return '';
+  }
+  if (splits.length == 1) {
+    return splits.first.accountName;
+  }
+  if (splits.length == 2) {
+    return '${splits[0].accountName} + ${splits[1].accountName}';
+  }
+  return '${splits[0].accountName} +${splits.length - 1}';
+}
+
+@immutable
 class JournalEntrySummary {
   const JournalEntrySummary({
     required this.id,
@@ -479,6 +559,7 @@ class JournalEntrySummary {
     required this.createdByMemberId,
     required this.createdAt,
     this.status = EntryStatus.posted,
+    this.fundingSplits = const <FundingSplitDetail>[],
   });
 
   final String id;
@@ -494,10 +575,13 @@ class JournalEntrySummary {
   final String createdByMemberId;
   final DateTime createdAt;
   final EntryStatus status;
+  final List<FundingSplitDetail> fundingSplits;
 
   factory JournalEntrySummary.fromJson(Map<String, dynamic> json) {
     final String? transferSubtypeRaw = json['transfer_subtype'] as String?;
     final String? statusRaw = json['status'] as String?;
+    final List<dynamic> splitsRaw =
+        (json['funding_splits'] as List<dynamic>?) ?? const <dynamic>[];
     return JournalEntrySummary(
       id: json['id'] as String,
       entryDate: _parseDateOnly(json['entry_date'] as String),
@@ -514,6 +598,13 @@ class JournalEntrySummary {
       createdByMemberId: json['created_by_member_id'] as String,
       createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
       status: statusRaw != null ? EntryStatus.fromDb(statusRaw) : EntryStatus.posted,
+      fundingSplits: splitsRaw
+          .map(
+            (dynamic e) => FundingSplitDetail.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -531,6 +622,7 @@ class JournalEntrySummary {
         'created_by_member_id': createdByMemberId,
         'created_at': createdAt.toUtc().toIso8601String(),
         'status': status.dbValue,
+        'funding_splits': fundingSplits.map((e) => e.toJson()).toList(),
       };
 
   @override
@@ -550,7 +642,8 @@ class JournalEntrySummary {
           attributedMemberName == other.attributedMemberName &&
           createdByMemberId == other.createdByMemberId &&
           createdAt == other.createdAt &&
-          status == other.status;
+          status == other.status &&
+          listEquals(fundingSplits, other.fundingSplits);
 
   @override
   int get hashCode => Object.hash(
@@ -567,6 +660,7 @@ class JournalEntrySummary {
         createdByMemberId,
         createdAt,
         status,
+        Object.hashAll(fundingSplits),
       );
 }
 

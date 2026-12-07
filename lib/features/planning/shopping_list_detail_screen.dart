@@ -10,6 +10,7 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
+import '../../core/widgets/split_payment_selector.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
@@ -1930,6 +1931,7 @@ class _PostShoppingListSheetState
     extends ConsumerState<_PostShoppingListSheet> {
   static const Uuid _uuid = Uuid();
 
+  final SplitPaymentController _splitController = SplitPaymentController();
   late final String _clientTxId;
   late DateTime _entryDate;
   String? _fromAccountId;
@@ -1940,6 +1942,7 @@ class _PostShoppingListSheetState
   @override
   void initState() {
     super.initState();
+    _splitController.addListener(_onSplitChanged);
     _clientTxId = _uuid.v4();
     _entryDate = _initialUnlockedDate(
       preferred: widget.list.shoppingDate,
@@ -1953,6 +1956,19 @@ class _PostShoppingListSheetState
     );
     _fromAccountId =
         _pickDefaultAccount(fundingAccounts, widget.membership.member)?.id;
+  }
+
+  @override
+  void dispose() {
+    _splitController.removeListener(_onSplitChanged);
+    _splitController.dispose();
+    super.dispose();
+  }
+
+  void _onSplitChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   DateTime _initialUnlockedDate({
@@ -2061,17 +2077,37 @@ class _PostShoppingListSheetState
       return;
     }
 
-    final FamilyAccount? selectedAccount = fundingAccounts
-        .where((FamilyAccount a) => a.id == _fromAccountId)
-        .firstOrNull;
+    final int totalPaisa = widget.list.postableActualTotalPaisa;
+    final bool useSplit = _splitController.isEnabled;
+    List<FundingSplitInput>? splitInputs;
+    String effectiveFromAccountId;
 
-    if (selectedAccount == null) {
-      setState(() {
-        _error = strings.isBengali
-            ? 'অনুগ্রহ করে খরচের অ্যাকাউন্ট নির্বাচন করুন'
-            : 'Please select a funding account';
-      });
-      return;
+    if (useSplit) {
+      final ({List<FundingSplitInput>? splits, String? error}) splitResult =
+          _splitController.validate(
+        totalPaisa: totalPaisa,
+        strings: strings,
+      );
+      if (splitResult.error != null || splitResult.splits == null) {
+        setState(() => _error = splitResult.error);
+        return;
+      }
+      splitInputs = splitResult.splits;
+      effectiveFromAccountId = splitInputs!.first.accountId;
+    } else {
+      final FamilyAccount? selectedAccount = fundingAccounts
+          .where((FamilyAccount a) => a.id == _fromAccountId)
+          .firstOrNull;
+
+      if (selectedAccount == null) {
+        setState(() {
+          _error = strings.isBengali
+              ? 'অনুগ্রহ করে খরচের অ্যাকাউন্ট নির্বাচন করুন'
+              : 'Please select a funding account';
+        });
+        return;
+      }
+      effectiveFromAccountId = selectedAccount.id;
     }
 
     if (widget.metadata.maxLockedMonthEnd != null) {
@@ -2092,8 +2128,26 @@ class _PostShoppingListSheetState
       }
     }
 
-    final int totalPaisa = widget.list.postableActualTotalPaisa;
-    if (willCauseNegativeBalance(selectedAccount, totalPaisa)) {
+    bool hasNegativeWarning = false;
+    if (useSplit && splitInputs != null) {
+      for (final FundingSplitInput split in splitInputs) {
+        final FamilyAccount? acc = fundingAccounts
+            .where((FamilyAccount a) => a.id == split.accountId)
+            .firstOrNull;
+        if (acc != null && willCauseNegativeBalance(acc, split.amountPaisa)) {
+          hasNegativeWarning = true;
+          break;
+        }
+      }
+    } else {
+      final FamilyAccount? selectedAccount = fundingAccounts
+          .where((FamilyAccount a) => a.id == effectiveFromAccountId)
+          .firstOrNull;
+      hasNegativeWarning = selectedAccount != null &&
+          willCauseNegativeBalance(selectedAccount, totalPaisa);
+    }
+
+    if (hasNegativeWarning) {
       final bool proceed = await _confirmNegativeBalance(strings);
       if (!proceed || !mounted) {
         return;
@@ -2109,11 +2163,12 @@ class _PostShoppingListSheetState
       await ref.read(planningRepositoryProvider).postShoppingListToLedger(
             shoppingListId: widget.list.id,
             clientTxId: _clientTxId,
-            fromAccountId: selectedAccount.id,
+            fromAccountId: effectiveFromAccountId,
             entryDate: _entryDate,
             attributedMemberId: widget.membership.member.isHead
                 ? (_attributedMemberId ?? widget.membership.member.id)
                 : null,
+            fundingSplits: splitInputs,
           );
       invalidateAfterPlanningMutation(ref, includeLedger: true);
       if (mounted) {
@@ -2259,13 +2314,39 @@ class _PostShoppingListSheetState
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            strings.fromAccountLabel,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  strings.fromAccountLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (fundingAccounts.length >= 2)
+                SplitPaymentToggleButton(
+                  isSplitEnabled: _splitController.isEnabled,
+                  strings: strings,
+                  onToggle: () {
+                    setState(() {
+                      _error = null;
+                      if (_splitController.isEnabled) {
+                        _fromAccountId =
+                            _splitController.disable() ?? _fromAccountId;
+                      } else {
+                        _splitController.enable(
+                          accounts: fundingAccounts,
+                          primaryAccountId: _fromAccountId,
+                          totalPaisa: totalPaisa,
+                        );
+                      }
+                    });
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           if (fundingAccounts.isEmpty)
@@ -2277,6 +2358,16 @@ class _PostShoppingListSheetState
                 fontSize: 13,
                 color: AppColors.expenseRed,
               ),
+            )
+          else if (_splitController.isEnabled)
+            SplitPaymentEditor(
+              controller: _splitController,
+              accounts: fundingAccounts,
+              totalPaisa: totalPaisa,
+              strings: strings,
+              locale: locale,
+              symbol: symbol,
+              enabled: !_isSubmitting,
             )
           else
             Wrap(

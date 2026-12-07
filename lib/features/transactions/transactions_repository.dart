@@ -248,6 +248,7 @@ class PostTransactionRequest {
     this.interestPaisa = 0,
     this.interestExpenseAccountId,
     this.attributedMemberId,
+    this.fundingSplits,
   });
 
   final String familyId;
@@ -261,6 +262,7 @@ class PostTransactionRequest {
   final int interestPaisa;
   final String? interestExpenseAccountId;
   final String? attributedMemberId;
+  final List<FundingSplitInput>? fundingSplits;
 
   Map<String, dynamic> toRpcParams() => <String, dynamic>{
         'p_family_id': familyId,
@@ -274,6 +276,8 @@ class PostTransactionRequest {
         'p_interest_paisa': interestPaisa,
         'p_interest_expense_account_id': interestExpenseAccountId,
         'p_attributed_member_id': attributedMemberId,
+        'p_funding_splits':
+            fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
       };
 
   Map<String, dynamic> toReplacementJson() => <String, dynamic>{
@@ -287,6 +291,8 @@ class PostTransactionRequest {
         'interest_paisa': interestPaisa,
         'interest_expense_account_id': interestExpenseAccountId,
         'attributed_member_id': attributedMemberId,
+        'funding_splits':
+            fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
       };
 
   @override
@@ -304,7 +310,8 @@ class PostTransactionRequest {
           description == other.description &&
           interestPaisa == other.interestPaisa &&
           interestExpenseAccountId == other.interestExpenseAccountId &&
-          attributedMemberId == other.attributedMemberId;
+          attributedMemberId == other.attributedMemberId &&
+          listEquals(fundingSplits, other.fundingSplits);
 
   @override
   int get hashCode => Object.hash(
@@ -319,6 +326,7 @@ class PostTransactionRequest {
         interestPaisa,
         interestExpenseAccountId,
         attributedMemberId,
+        fundingSplits == null ? null : Object.hashAll(fundingSplits!),
       );
 }
 
@@ -509,7 +517,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         .select(
           'id, entry_date, tx_kind, transfer_subtype, description, '
           'attributed_member_id, created_by_member_id, created_at, status, '
-          'journal_lines(debit_paisa, credit_paisa, accounts(name, account_type))',
+          'journal_lines(account_id, debit_paisa, credit_paisa, accounts(id, name, account_type))',
         )
         .eq('family_id', familyId)
         .eq('status', 'POSTED')
@@ -543,6 +551,9 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
             ? Map<String, dynamic>.from(lineMap['accounts'] as Map)
             : null;
         return _LineView(
+          accountId: (accMap?['id'] as String?) ??
+              (lineMap['account_id'] as String?) ??
+              '',
           debitPaisa: _toInt(lineMap['debit_paisa']),
           creditPaisa: _toInt(lineMap['credit_paisa']),
           accountName: (accMap?['name'] as String?) ?? '',
@@ -556,8 +567,12 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         0,
         (int sum, _LineView l) => sum + l.debitPaisa,
       );
+      final List<FundingSplitDetail> fundingSplits = _extractFundingSplits(
+        txKind,
+        lines,
+      );
       final ({String primary, String secondary}) names =
-          _resolveAccountPairNames(txKind, lines);
+          _resolveAccountPairNames(txKind, lines, fundingSplits: fundingSplits);
 
       final String attributedMemberId = row['attributed_member_id'] as String;
       final String attributedMemberName = memberNames[attributedMemberId] ?? '';
@@ -579,13 +594,18 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         createdByMemberId: row['created_by_member_id'] as String,
         createdAt: DateTime.parse(row['created_at'] as String).toUtc(),
         status: EntryStatus.fromDb((row['status'] as String?) ?? 'POSTED'),
+        fundingSplits: fundingSplits,
       );
 
       if (search.isNotEmpty) {
         final bool matches = summary.description.toLowerCase().contains(search) ||
             summary.primaryAccountName.toLowerCase().contains(search) ||
             summary.secondaryAccountName.toLowerCase().contains(search) ||
-            summary.attributedMemberName.toLowerCase().contains(search);
+            summary.attributedMemberName.toLowerCase().contains(search) ||
+            summary.fundingSplits.any(
+              (FundingSplitDetail s) =>
+                  s.accountName.toLowerCase().contains(search),
+            );
         if (!matches) {
           continue;
         }
@@ -664,10 +684,38 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
     return DateTime.parse(value);
   }
 
-  static ({String primary, String secondary}) _resolveAccountPairNames(
+  static List<FundingSplitDetail> _extractFundingSplits(
     TxKind txKind,
     List<_LineView> lines,
   ) {
+    if (txKind != TxKind.expense &&
+        txKind != TxKind.transfer &&
+        txKind != TxKind.loanRepayment) {
+      return const <FundingSplitDetail>[];
+    }
+    final List<_LineView> creditLines = lines
+        .where((_LineView l) => l.creditPaisa > 0)
+        .toList()
+      ..sort((_LineView a, _LineView b) {
+        final int amtCmp = b.creditPaisa.compareTo(a.creditPaisa);
+        return amtCmp != 0 ? amtCmp : a.accountName.compareTo(b.accountName);
+      });
+    return creditLines
+        .map(
+          (_LineView l) => FundingSplitDetail(
+            accountId: l.accountId,
+            accountName: l.accountName,
+            amountPaisa: l.creditPaisa,
+          ),
+        )
+        .toList();
+  }
+
+  static ({String primary, String secondary}) _resolveAccountPairNames(
+    TxKind txKind,
+    List<_LineView> lines, {
+    List<FundingSplitDetail> fundingSplits = const <FundingSplitDetail>[],
+  }) {
     if (lines.isEmpty) {
       return (primary: '', secondary: '');
     }
@@ -742,25 +790,29 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
               preferType: AccountType.expense,
             ),
           ),
-          secondary: pickTop(
-            lines.where((_LineView l) => l.creditPaisa > 0),
-            (_LineView a, _LineView b) => descByAmountAndName(
-              a,
-              b,
-              preferCredit: true,
-            ),
-          ),
+          secondary: fundingSplits.length > 1
+              ? formatFundingSplitNames(fundingSplits)
+              : pickTop(
+                  lines.where((_LineView l) => l.creditPaisa > 0),
+                  (_LineView a, _LineView b) => descByAmountAndName(
+                    a,
+                    b,
+                    preferCredit: true,
+                  ),
+                ),
         );
       case TxKind.transfer:
         return (
-          primary: pickTop(
-            lines.where((_LineView l) => l.creditPaisa > 0),
-            (_LineView a, _LineView b) => descByAmountAndName(
-              a,
-              b,
-              preferCredit: true,
-            ),
-          ),
+          primary: fundingSplits.length > 1
+              ? formatFundingSplitNames(fundingSplits)
+              : pickTop(
+                  lines.where((_LineView l) => l.creditPaisa > 0),
+                  (_LineView a, _LineView b) => descByAmountAndName(
+                    a,
+                    b,
+                    preferCredit: true,
+                  ),
+                ),
           secondary: pickTop(
             lines.where((_LineView l) => l.debitPaisa > 0),
             (_LineView a, _LineView b) => descByAmountAndName(
@@ -802,15 +854,17 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
               preferType: AccountType.liability,
             ),
           ),
-          secondary: pickTop(
-            lines.where((_LineView l) => l.creditPaisa > 0),
-            (_LineView a, _LineView b) => descByAmountAndName(
-              a,
-              b,
-              preferCredit: true,
-              preferType: AccountType.asset,
-            ),
-          ),
+          secondary: fundingSplits.length > 1
+              ? formatFundingSplitNames(fundingSplits)
+              : pickTop(
+                  lines.where((_LineView l) => l.creditPaisa > 0),
+                  (_LineView a, _LineView b) => descByAmountAndName(
+                    a,
+                    b,
+                    preferCredit: true,
+                    preferType: AccountType.asset,
+                  ),
+                ),
         );
       case TxKind.openingBalance:
       case TxKind.revaluation:
@@ -840,12 +894,14 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
 
 class _LineView {
   const _LineView({
+    required this.accountId,
     required this.debitPaisa,
     required this.creditPaisa,
     required this.accountName,
     required this.accountType,
   });
 
+  final String accountId;
   final int debitPaisa;
   final int creditPaisa;
   final String accountName;

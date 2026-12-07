@@ -543,6 +543,44 @@ class _TransactionDetailSheetState
                     ],
                   ),
                 ),
+                if (widget.entry.fundingSplits.length > 1) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const Key('detail_payment_breakdown'),
+                    padding: const EdgeInsets.all(16),
+                    decoration: AppTheme.elevatedCardDecoration(radius: 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          strings.isBengali
+                              ? 'পেমেন্ট বিবরণ (একাধিক অ্যাকাউন্ট)'
+                              : 'Payment Breakdown',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.indigoStart,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        for (int i = 0;
+                            i < widget.entry.fundingSplits.length;
+                            i++) ...<Widget>[
+                          _DetailRow(
+                            label: widget.entry.fundingSplits[i].accountName,
+                            value: PaisaFormatter.format(
+                              widget.entry.fundingSplits[i].amountPaisa,
+                              symbol: symbol,
+                              locale: locale,
+                            ),
+                          ),
+                          if (i < widget.entry.fundingSplits.length - 1)
+                            const Divider(height: 14),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
                 if (_errorMessage != null) ...<Widget>[
                   const SizedBox(height: 12),
                   Container(

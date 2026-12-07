@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -98,6 +99,7 @@ abstract class PlanningRepository {
     required String fromAccountId,
     required DateTime entryDate,
     String? attributedMemberId,
+    List<FundingSplitInput>? fundingSplits,
   });
 }
 
@@ -405,6 +407,7 @@ class SupabasePlanningRepository implements PlanningRepository {
     required String fromAccountId,
     required DateTime entryDate,
     String? attributedMemberId,
+    List<FundingSplitInput>? fundingSplits,
   }) async {
     final SupabaseClient client = _requireClient();
     final dynamic raw = await client.rpc(
@@ -415,6 +418,8 @@ class SupabasePlanningRepository implements PlanningRepository {
         'p_from_account_id': fromAccountId,
         'p_entry_date': formatSqlDate(entryDate),
         'p_attributed_member_id': attributedMemberId,
+        'p_funding_splits':
+            fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
       },
     );
     return raw as String;
