@@ -70,6 +70,7 @@ class PushNotificationService {
   bool _localInitDone = false;
   bool _foregroundListening = false;
   StreamSubscription<String>? _tokenRefreshSub;
+  String? _lastSavedToken;
 
   String get currentPlatformCode {
     if (kIsWeb) {
@@ -188,36 +189,58 @@ class PushNotificationService {
         }
       }
 
-      _attachTokenListener(repo);
-
-      await messaging.register(
-        vapidKey: kIsWeb && vapidKey.trim().isNotEmpty ? vapidKey.trim() : null,
-        serviceWorkerScriptPath: kIsWeb ? './firebase-messaging-sw.js' : null,
-      );
-      return true;
-    } catch (_) {
+      return await _registerCurrentToken(repo, vapidKey);
+    } catch (e) {
+      debugPrint('Push token sync failed: $e');
       return false;
     }
   }
 
-  void _attachTokenListener(AppControlRepository repo) {
-    if (_tokenRefreshSub != null || Firebase.apps.isEmpty) {
+  /// Gets this device's FCM registration token and stores it in Supabase
+  /// (`register_push_token`), then keeps it updated when Firebase rotates it.
+  ///
+  /// Uses `getToken()`/`onTokenRefresh` on purpose: the newer
+  /// `register()`/`onRegistered` API hands out a Firebase Installation ID for
+  /// "direct send", which the `send-push-notification` Edge Function (FCM HTTP
+  /// v1 `message.token`) cannot deliver to.
+  Future<bool> _registerCurrentToken(
+    AppControlRepository repo,
+    String vapidKey,
+  ) async {
+    final FirebaseMessaging messaging = FirebaseMessaging.instance;
+    if (kIsWeb && vapidKey.trim().isEmpty) {
+      // Web push needs the VAPID key from Firebase Console (Super Admin →
+      // Control → Web Push VAPID Public Key).
+      return false;
+    }
+    // ignore: deprecated_member_use
+    final String? token = await messaging.getToken(
+      vapidKey: kIsWeb ? vapidKey.trim() : null,
+      serviceWorkerScriptPath: kIsWeb ? 'firebase-messaging-sw.js' : null,
+    );
+    if (token == null || token.trim().isEmpty) {
+      return false;
+    }
+    await _saveToken(repo, token);
+    // ignore: deprecated_member_use
+    _tokenRefreshSub ??= messaging.onTokenRefresh.listen(
+      (String fresh) => unawaited(_saveToken(repo, fresh)),
+    );
+    return true;
+  }
+
+  Future<void> _saveToken(AppControlRepository repo, String token) async {
+    if (token.trim().isEmpty || token == _lastSavedToken) {
       return;
     }
-    _tokenRefreshSub = FirebaseMessaging.instance.onRegistered.listen((
-      String token,
-    ) {
-      if (token.trim().isNotEmpty) {
-        unawaited(
-          repo.registerPushToken(
-            token: token,
-            platform: currentPlatformCode,
-            deviceLabel: kIsWeb ? 'Web / Safari PWA' : 'Android App',
-          ),
-        );
-      }
-    });
+    await repo.registerPushToken(
+      token: token,
+      platform: currentPlatformCode,
+      deviceLabel: kIsWeb ? 'Web / Safari PWA' : 'Android App',
+    );
+    _lastSavedToken = token;
   }
+
 
   /// Explicit user-initiated push permission & token registration (ideal for
   /// iPhone/iPad Safari PWA or Android notification toggle in Settings).
@@ -232,8 +255,6 @@ class PushNotificationService {
     try {
       await _ensureLocalNotificationsReady();
       _listenForegroundMessages(onNotificationReceived);
-      _attachTokenListener(repo);
-
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
       final NotificationSettings settings = await messaging.requestPermission(
         alert: true,
@@ -242,12 +263,7 @@ class PushNotificationService {
       );
       if (settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional) {
-        await messaging.register(
-          vapidKey:
-              kIsWeb && vapidKey.trim().isNotEmpty ? vapidKey.trim() : null,
-          serviceWorkerScriptPath:
-              kIsWeb ? './firebase-messaging-sw.js' : null,
-        );
+        await _registerCurrentToken(repo, vapidKey);
       }
       return settings.authorizationStatus;
     } catch (_) {
