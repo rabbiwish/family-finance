@@ -72,7 +72,7 @@ old files. Users therefore do not need to delete/re-add the PWA (which would for
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
 `curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK: **1.0.6** (build 7), https://gofile.io/d/n9MZzYy6.
+Latest built APK: **1.0.7** (build 8), https://gofile.io/d/cVc0Uo4A.
 
 **Google Login (Android + iPhone/Web):** Enabled end-to-end via Firebase project `family-finance-app-bd` (`external_google_enabled = true`, `external_google_skip_nonce_check = true`, `site_url = https://rabbiwish.github.io/family-finance/`). Web Client ID `1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com` is the built-in default in `lib/core/supabase/supabase_client_provider.dart` (`kDefaultGoogleWebClientId`), and Android SHA-1/SHA-256 certificates are synced in `android/app/google-services.json`. New users authenticate directly via Google (email sign-up removed); existing email users retain an optional collapsible email/password sign-in section.
 
@@ -428,3 +428,8 @@ Template for new entries:
 **Prompt (summary):** The Transactions list shows each expense but not how much was spent in total that day; highlight the day's total figure.
 **What was done:** `transactions_screen.dart`: each date heading (Today / Yesterday / date) is now `_DayTotalsHeader`, with a red pill "মোট খরচ ৳…" (sum of that day's posted expenses) right-aligned with the amount column, plus a green "আয় ৳…" pill when the day has income. Transfers / loans are not counted. Totals follow the active filters (member chips, type, search), so picking a member shows that member's daily spend. Pills shrink (`FittedBox`) on narrow screens.
 **Verification / notes:** analyze clean, 167 tests pass (one 360 px overflow found by an existing test was fixed); checked in the demo web build at 360 px and 390 px. Not in an APK yet (latest APK is still 1.0.6).
+
+### 2026-12-11 — APK 1.0.7
+**Prompt (summary):** "হ্যাঁ, বানাও" — build the APK with the daily-total change.
+**What was done:** Bumped to **1.0.7+8** (`pubspec.yaml`, `kAppVersionName` / `kAppBuildNumber`), built the release APK (78.8 MB) and uploaded it: https://gofile.io/d/cVc0Uo4A. Includes the daily total pills and the push-token fix from 1.0.6.
+**Verification / notes:** analyze clean, 167 tests pass. Live `app_remote_config` (latest version / update URL) not changed from here; set 1.0.7 / build 8 / the link in Super Admin → Control if the in-app update prompt should point to it.
