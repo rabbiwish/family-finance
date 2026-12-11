@@ -433,3 +433,8 @@ Template for new entries:
 **Prompt (summary):** "হ্যাঁ, বানাও" — build the APK with the daily-total change.
 **What was done:** Bumped to **1.0.7+8** (`pubspec.yaml`, `kAppVersionName` / `kAppBuildNumber`), built the release APK (78.8 MB) and uploaded it: https://gofile.io/d/cVc0Uo4A. Includes the daily total pills and the push-token fix from 1.0.6.
 **Verification / notes:** analyze clean, 167 tests pass. Live `app_remote_config` (latest version / update URL) not changed from here; set 1.0.7 / build 8 / the link in Super Admin → Control if the in-app update prompt should point to it.
+
+### 2026-12-11 — New working rule: plan first, code on request
+**Prompt (summary):** From now on, put whatever I say into the plan; write code only when I tell you to; and whenever code is written, also (1) push to GitHub, (2) update the server, (3) build the APK.
+**What was done:** Added `PLAN.md` (running request list with status; seeded with the three open items: faster deploy workflow, Web Push VAPID key, Play Store signing key). Rule stored in the assistant's memory. No code change.
+**Verification / notes:** "Server update" = Supabase migrations/Edge Functions the change needs + live `app_remote_config` latest version/build/update URL.
