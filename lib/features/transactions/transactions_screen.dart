@@ -56,10 +56,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     if (target == yesterday) {
       return strings.yesterday;
     }
-    final String day =
-        PaisaFormatter.toLocalizedDigits(date.day.toString(), locale);
-    final String year =
-        PaisaFormatter.toLocalizedDigits(date.year.toString(), locale);
+    final String day = PaisaFormatter.toLocalizedDigits(
+      date.day.toString(),
+      locale,
+    );
+    final String year = PaisaFormatter.toLocalizedDigits(
+      date.year.toString(),
+      locale,
+    );
     return '$day ${strings.monthName(date.month)} $year';
   }
 
@@ -95,12 +99,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final AppStrings strings = AppStrings.of(locale);
     final TransactionFilter filter = ref.watch(transactionFilterProvider);
     final bool hideBalances = ref.watch(privacyHideBalancesProvider);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final AsyncValue<FamilyLedgerMetadata> metadataAsync =
-        ref.watch(familyLedgerMetadataProvider);
-    final AsyncValue<List<JournalEntrySummary>> entriesAsync =
-        ref.watch(transactionsListProvider);
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final AsyncValue<FamilyLedgerMetadata> metadataAsync = ref.watch(
+      familyLedgerMetadataProvider,
+    );
+    final AsyncValue<List<JournalEntrySummary>> entriesAsync = ref.watch(
+      transactionsListProvider,
+    );
 
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
     final List<FamilyMember> members =
@@ -131,8 +138,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 title: strings.navTransactions,
                 reconcileLabel: strings.reconcileQuickAction,
                 monthLabel: strings.formatMonthYear(filter.yearMonth),
-                onPreviousMonth: () =>
-                    ref.read(transactionFilterProvider.notifier).previousMonth(),
+                onPreviousMonth: () => ref
+                    .read(transactionFilterProvider.notifier)
+                    .previousMonth(),
                 onNextMonth: () =>
                     ref.read(transactionFilterProvider.notifier).nextMonth(),
                 onOpenReconcile: () {
@@ -153,8 +161,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               _SegmentedTypeFilterBar(
                 selectedKind: filter.txKind,
                 strings: strings,
-                onChanged: (TxKind? kind) =>
-                    ref.read(transactionFilterProvider.notifier).setTxKind(kind),
+                onChanged: (TxKind? kind) => ref
+                    .read(transactionFilterProvider.notifier)
+                    .setTxKind(kind),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -264,16 +273,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(
-                  _formatDateHeader(group.date, strings, locale),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
+              _DayTotalsHeader(
+                key: Key('day_totals_${group.date.toIso8601String()}'),
+                label: _formatDateHeader(group.date, strings, locale),
+                entries: group.entries,
+                currencySymbol: currencySymbol,
+                locale: locale,
+                strings: strings,
+                hideAmount: hideAmount,
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -282,30 +289,29 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
                 decoration: AppTheme.elevatedCardDecoration(radius: 22),
                 child: Column(
-                  children: List<Widget>.generate(
-                    group.entries.length,
-                    (int index) {
-                      final JournalEntrySummary entry = group.entries[index];
-                      return Column(
-                        children: <Widget>[
-                          _TransactionLedgerRow(
-                            entry: entry,
-                            categoryGroup:
-                                findCategoryGroupForEntry(entry, accounts),
-                            currencySymbol: currencySymbol,
-                            locale: locale,
-                            hideAmount: hideAmount,
-                            onTap: () => showTransactionDetailSheet(
-                              context,
-                              entry: entry,
-                            ),
+                  children: List<Widget>.generate(group.entries.length, (
+                    int index,
+                  ) {
+                    final JournalEntrySummary entry = group.entries[index];
+                    return Column(
+                      children: <Widget>[
+                        _TransactionLedgerRow(
+                          entry: entry,
+                          categoryGroup: findCategoryGroupForEntry(
+                            entry,
+                            accounts,
                           ),
-                          if (index < group.entries.length - 1)
-                            const Divider(height: 1),
-                        ],
-                      );
-                    },
-                  ),
+                          currencySymbol: currencySymbol,
+                          locale: locale,
+                          hideAmount: hideAmount,
+                          onTap: () =>
+                              showTransactionDetailSheet(context, entry: entry),
+                        ),
+                        if (index < group.entries.length - 1)
+                          const Divider(height: 1),
+                      ],
+                    );
+                  }),
                 ),
               ),
             ],
@@ -330,9 +336,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               Text(
                 strings.genericError,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textPrimary,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.textPrimary),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
@@ -367,6 +372,146 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ),
       ),
     ];
+  }
+}
+
+/// Date heading for one day of transactions with that day's total expense
+/// (and income, when there is any) highlighted on the right. Totals follow the
+/// active member/type/search filters because they sum the visible entries.
+class _DayTotalsHeader extends StatelessWidget {
+  const _DayTotalsHeader({
+    super.key,
+    required this.label,
+    required this.entries,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideAmount,
+  });
+
+  final String label;
+  final List<JournalEntrySummary> entries;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    int expense = 0;
+    int income = 0;
+    for (final JournalEntrySummary e in entries) {
+      if (e.status != EntryStatus.posted) continue;
+      if (e.txKind == TxKind.expense) {
+        expense += e.amountPaisa;
+      } else if (e.txKind == TxKind.income) {
+        income += e.amountPaisa;
+      }
+    }
+    String money(int paisa) => PaisaFormatter.format(
+      paisa,
+      symbol: currencySymbol,
+      locale: locale,
+      hideAmount: hideAmount,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 0, 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Flexible(
+            flex: 4,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (income > 0) ...<Widget>[
+                    _DayTotalPill(
+                      key: const Key('day_total_income'),
+                      label: strings.isBengali ? 'আয়' : 'Income',
+                      value: money(income),
+                      color: AppColors.incomeGreen,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (expense > 0 || income == 0)
+                    _DayTotalPill(
+                      key: const Key('day_total_expense'),
+                      label: strings.isBengali ? 'মোট খরচ' : 'Total spent',
+                      value: money(expense),
+                      color: AppColors.expenseRed,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayTotalPill extends StatelessWidget {
+  const _DayTotalPill({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: <InlineSpan>[
+            TextSpan(
+              text: '$label ',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+            TextSpan(
+              text: value,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -473,7 +618,10 @@ class _TransactionsHeader extends StatelessWidget {
                   tooltip: isBengali ? 'আগের মাস' : 'Previous month',
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   icon: const Icon(Icons.chevron_left_rounded, size: 20),
                 ),
                 Padding(
@@ -493,7 +641,10 @@ class _TransactionsHeader extends StatelessWidget {
                   tooltip: isBengali ? 'পরের মাস' : 'Next month',
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   icon: const Icon(Icons.chevron_right_rounded, size: 20),
                 ),
               ],
@@ -722,8 +873,8 @@ class _TransactionLedgerRow extends StatelessWidget {
       hideAmount: hideAmount,
     );
     final String desc = entry.description.trim();
-    final String accountHint = (entry.txKind == TxKind.expense ||
-                entry.txKind == TxKind.income) &&
+    final String accountHint =
+        (entry.txKind == TxKind.expense || entry.txKind == TxKind.income) &&
             entry.secondaryAccountName.isNotEmpty
         ? entry.secondaryAccountName
         : '';
@@ -766,14 +917,18 @@ class _TransactionLedgerRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: <Widget>[
-                      if (entry.attributedMemberName.trim().isNotEmpty) ...<Widget>[
+                      if (entry.attributedMemberName
+                          .trim()
+                          .isNotEmpty) ...<Widget>[
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.indigoStart.withValues(alpha: 0.09),
+                            color: AppColors.indigoStart.withValues(
+                              alpha: 0.09,
+                            ),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
