@@ -11,7 +11,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 1 | 2026-12-06 | Faster, reliable web deploy (checks in parallel, explicit GitHub Pages build); needs a GitHub sign-in with `workflow` scope or an edit on github.com | planned (blocked on owner) |
 | 2 | 2026-12-08 | iPhone/web push: paste the Firebase Web Push VAPID key in Super Admin → Control | planned (owner action) |
 | 3 | 2026-12-06 | Release signing keystore before the first Play Store upload | planned |
-| 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | planned — decisions made, waiting for "কোড করো" |
+| 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | done (1.0.8) |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 

@@ -207,6 +207,14 @@ Added 2026-12-06. Entry points: Home feature grid "Loans" tile or Accounts tab "
 - **Money movement** reuses quick entry: "Borrow money" (LOAN_BORROW) and loan repayment (LOAN_REPAYMENT, interest booked as expense). `showQuickEntrySheet` accepts `initialKind`, `initialLoanAccountId`, `initialAmountPaisa` to prefill.
 - **UI:** `lib/features/loans/` (`loan_models`, `loan_repository`, `loan_sheets`, `loans_screen`); upcoming installments show in the Home to-do card.
 
+## 6d. ধার-দেনা ও আমানত (personal dues)
+
+Added 2026-12-13 (1.0.8). Entry points: Home tile "Dues" ('quick_action_dues', flag `personal_dues`), Accounts tab tile ('open_dues_button'), the + sheet pill "ধার-দেনা", Home to-do card. Route `/dues`.
+
+- **DB** (migrations 022 + 023): enum values `RECEIVABLE` (ASSET), `PAYABLE` and `DEPOSIT_HELD` (LIABILITY), transfer subtype `PERSONAL_DUE`; table `personal_contacts` (name, phone, relation, note, due_date, is_archived, links to the three per-person accounts, created on first use and named "পাওনা: / দেনা: / আমানত: <name>"). RPCs: `save_personal_contact`, `record_personal_due` (actions LEND, COLLECT, DEPOSIT_GIVE, DEPOSIT_RECEIVE, BORROW, REPAY, HOLD_IN, HOLD_OUT, WRITE_OFF, FORGIVEN; reducing actions cannot exceed the open balance; month-lock and member own/joint-account rules apply), `list_personal_dues`, `get_personal_due_history`. Lending/borrowing/deposits are TRANSFER entries; WRITE_OFF is an EXPENSE to category "অনাদায়ী ধার", FORGIVEN an INCOME to "মওকুফ হওয়া ধার" (both auto-created). Due date is set on lend/borrow and cleared once nothing is owed.
+- **App** `lib/features/dues/`: `dues_models` (`DueAction`, `DueContact`, `DueHistoryItem`, `DuesSummary`), `dues_repository` (Supabase + `InMemoryDuesRepository` used by the demo build and tests, `duesProvider`, `dueHistoryProvider`, `invalidateAfterDueMutation`), `dues_sheets` (person form, entry form, + sheet quick flow), `dues_screen` (list with totals/search/settled fold, person page with actions, history and a share-reminder text). Dues entries can be voided but not edited from the transaction detail sheet. Receivables show as their own group in the report balance sheet and PDF; payable/held appear with liabilities. Dues accounts are hidden from the normal account lists but count in net worth.
+- **Reminders:** Home to-do shows dues due within 3 days or overdue; Android schedules a 9:00 local notification on each due date (`PushNotificationService.scheduleDueReminders`, refreshed whenever `duesProvider` changes). The manifest now declares the flutter_local_notifications scheduled/boot receivers (also needed by the daily reminder, which could not fire before).
+
 ## 7. Prompt Log (newest at the bottom)
 
 Template for new entries:
@@ -448,3 +456,8 @@ Template for new entries:
 **Prompt (summary):** Answers to the three open choices: (1) yes, all members see all dues; (2) no, আমানত stays counted as হাতের টাকা; (3) both reminders.
 **What was done:** Recorded the decisions in `PLAN.md` item #4 (removed the "exclude আমানত from cash" idea). Still plan only, waiting for "কোড করো".
 **Verification / notes:** —
+
+### 2026-12-13 — Build ধার-দেনা ও আমানত, push, server, APK 1.0.8
+**Prompt (summary):** "কোড শুরু করো" — implement the approved plan, push to GitHub, then build the APK, upload to Gofile and make it ready to update.
+**What was done:** Implemented PLAN #4 as described in §6d: Supabase migrations 022/023 applied to the live project; new `lib/features/dues/` feature (list, person page, entry/person sheets, + sheet quick flow), Home tile + to-do items, Accounts tile, report/PDF receivables group, due-date phone reminders (and the missing Android scheduled-notification receivers), feature flag `personal_dues` in Super Admin. Version **1.0.8+9**.
+**Verification / notes:** analyze clean, 171 tests pass (new `test/features/dues/dues_test.dart`); on the live DB a rolled-back run of lend 500 → collect 200 → borrow 100 → hold 70 → write-off 50 gave balances 250/100/70 and a balanced report; demo web build checked at 375 px (Home tile, to-do, list, person page, entry sheet). Older app builds cannot read the new account types, so the server is set to require build 9.

@@ -1,0 +1,597 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
+import '../../core/money/paisa_formatter.dart';
+import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/calculator.dart';
+import '../investments/investment_sheets.dart';
+import '../onboarding/onboarding_repository.dart';
+import '../transactions/quick_entry_sheet.dart';
+import '../transactions/transactions_repository.dart';
+import 'dues_models.dart';
+import 'dues_repository.dart';
+
+String formatDueDate(DateTime d, AppStrings s) {
+  final String day = PaisaFormatter.toLocalizedDigits('${d.day}', s.locale);
+  final String year = PaisaFormatter.toLocalizedDigits('${d.year}', s.locale);
+  return '$day ${s.monthName(d.month)} $year';
+}
+
+/// Add or edit a person. Returns the person's id when saved.
+Future<String?> showDueContactSheet(BuildContext context, {DueContact? contact}) {
+  return showBlurredModalSheet<String>(
+    context,
+    child: DueContactSheet(contact: contact),
+  );
+}
+
+class DueContactSheet extends ConsumerStatefulWidget {
+  const DueContactSheet({super.key, this.contact});
+
+  final DueContact? contact;
+
+  @override
+  ConsumerState<DueContactSheet> createState() => _DueContactSheetState();
+}
+
+class _DueContactSheetState extends ConsumerState<DueContactSheet> {
+  late final TextEditingController _name =
+      TextEditingController(text: widget.contact?.name ?? '');
+  late final TextEditingController _phone =
+      TextEditingController(text: widget.contact?.phone ?? '');
+  late final TextEditingController _relation =
+      TextEditingController(text: widget.contact?.relation ?? '');
+  late final TextEditingController _note =
+      TextEditingController(text: widget.contact?.note ?? '');
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _relation.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(ActiveFamilyContext membership, AppStrings s) async {
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = tr(s, 'নাম লিখুন', 'Enter a name'));
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final String id = await ref.read(duesRepositoryProvider).saveContact(
+            familyId: membership.family.id,
+            contactId: widget.contact?.id,
+            data: <String, dynamic>{
+              'name': _name.text.trim(),
+              'phone': _phone.text.trim(),
+              'relation': _relation.text.trim(),
+              'note': _note.text,
+            },
+          );
+      ref.invalidate(duesProvider);
+      if (mounted) {
+        Navigator.of(context).pop(id);
+      }
+    } catch (e) {
+      setState(() {
+        _saving = false;
+        _error = mapDueError(e, s);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings s = AppStrings.of(ref.watch(appLocaleProvider));
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    return SheetShell(
+      title: widget.contact == null
+          ? tr(s, 'নতুন মানুষ যোগ করুন', 'Add a person')
+          : tr(s, 'তথ্য সংশোধন', 'Edit person'),
+      child: membership == null
+          ? Text(s.genericError)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TextField(
+                  key: const Key('due_contact_name_input'),
+                  controller: _name,
+                  autofocus: widget.contact == null,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: tr(s, 'নাম', 'Name'),
+                    hintText: tr(s, 'যেমন: করিম ভাই', 'e.g. Karim'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('due_contact_phone_input'),
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: tr(s, 'মোবাইল (ঐচ্ছিক)', 'Phone (optional)'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _relation,
+                  decoration: InputDecoration(
+                    labelText: tr(s, 'সম্পর্ক (ঐচ্ছিক)', 'Relation (optional)'),
+                    hintText: tr(s, 'বন্ধু, মামা, সহকর্মী…', 'Friend, uncle, colleague…'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _note,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: tr(s, 'নোট (ঐচ্ছিক)', 'Note (optional)'),
+                  ),
+                ),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  SheetErrorBanner(_error!),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  key: const Key('save_due_contact_button'),
+                  onPressed: _saving ? null : () => _save(membership, s),
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(s.save),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Record one event for [contact]. Returns `true` when saved.
+Future<bool?> showDueEntrySheet(
+  BuildContext context, {
+  required DueContact contact,
+  required DueAction action,
+}) {
+  return showBlurredModalSheet<bool>(
+    context,
+    child: DueEntrySheet(contact: contact, action: action),
+  );
+}
+
+class DueEntrySheet extends ConsumerStatefulWidget {
+  const DueEntrySheet({super.key, required this.contact, required this.action});
+
+  final DueContact contact;
+  final DueAction action;
+
+  @override
+  ConsumerState<DueEntrySheet> createState() => _DueEntrySheetState();
+}
+
+class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
+  static const Uuid _uuid = Uuid();
+  late final String _clientTxId = _uuid.v4();
+  final TextEditingController _amount = TextEditingController();
+  final TextEditingController _note = TextEditingController();
+  String? _cashAccountId;
+  DateTime _date = DateTime.now();
+  DateTime? _dueDate;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int get _openBalance => switch (widget.action) {
+        DueAction.collect ||
+        DueAction.depositReceive ||
+        DueAction.writeOff =>
+          widget.contact.receivablePaisa,
+        DueAction.repay || DueAction.forgiven => widget.contact.payablePaisa,
+        DueAction.holdOut => widget.contact.heldPaisa,
+        _ => 0,
+      };
+
+  List<FamilyAccount> _cashAccounts(
+    FamilyLedgerMetadata? meta,
+    ActiveFamilyContext membership,
+  ) {
+    final bool isHead = membership.member.role == MemberRole.head;
+    return (meta?.accounts ?? const <FamilyAccount>[])
+        .where(
+          (FamilyAccount a) =>
+              a.accountType == AccountType.asset &&
+              (a.subtype == AccountSubtype.cash ||
+                  a.subtype == AccountSubtype.bank ||
+                  a.subtype == AccountSubtype.mfs) &&
+              !a.isArchived &&
+              (isHead ||
+                  a.ownerMemberId == null ||
+                  a.ownerMemberId == membership.member.id),
+        )
+        .toList();
+  }
+
+  Future<void> _pickDate({required bool due}) async {
+    final DateTime now = DateTime.now();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: due ? (_dueDate ?? now.add(const Duration(days: 7))) : _date,
+      firstDate: due ? DateTime(now.year, now.month, now.day) : DateTime(2015),
+      lastDate: DateTime(now.year + 10),
+    );
+    if (picked != null) {
+      setState(() => due ? _dueDate = picked : _date = picked);
+    }
+  }
+
+  Future<void> _save(
+    ActiveFamilyContext membership,
+    AppStrings s,
+    List<FamilyAccount> cash,
+  ) async {
+    final int? paisa = PaisaFormatter.parseToPaisa(_amount.text);
+    if (paisa == null || paisa <= 0) {
+      setState(() => _error = tr(s, 'সঠিক টাকার পরিমাণ লিখুন', 'Enter a valid amount'));
+      return;
+    }
+    if (widget.action.reducesBalance && paisa > _openBalance) {
+      setState(() => _error = mapDueError(StateError('EXCEEDS_BALANCE'), s));
+      return;
+    }
+    final String? cashId = widget.action.needsCashAccount
+        ? (_cashAccountId ?? cash.firstOrNull?.id)
+        : null;
+    if (widget.action.needsCashAccount && cashId == null) {
+      setState(() => _error = mapDueError(StateError('INVALID_ACCOUNT_PAIRING'), s));
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(duesRepositoryProvider).record(
+            familyId: membership.family.id,
+            clientTxId: _clientTxId,
+            contactId: widget.contact.id,
+            action: widget.action,
+            amountPaisa: paisa,
+            cashAccountId: cashId,
+            date: _date,
+            description: _note.text.trim(),
+            dueDate: widget.action.takesDueDate ? _dueDate : null,
+          );
+      invalidateAfterDueMutation(ref);
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      setState(() {
+        _saving = false;
+        _error = mapDueError(e, s);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings s = AppStrings.of(locale);
+    final ActiveFamilyContext? membership =
+        ref.watch(currentMembershipProvider).value;
+    final FamilyLedgerMetadata? meta =
+        ref.watch(familyLedgerMetadataProvider).value;
+    final String symbol = membership?.family.currencySymbol ?? r'$';
+    final DueAction action = widget.action;
+    final List<FamilyAccount> cash = membership == null
+        ? const <FamilyAccount>[]
+        : _cashAccounts(meta, membership);
+    final String? cashValue = _cashAccountId ?? cash.firstOrNull?.id;
+
+    return SheetShell(
+      title: '${widget.contact.name} · ${action.label(s)}',
+      child: membership == null
+          ? Text(s.genericError)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (action.reducesBalance) ...<Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          '${tr(s, 'বাকি আছে', 'Open')}: ${PaisaFormatter.format(_openBalance, symbol: symbol, locale: locale)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (_openBalance > 0)
+                        ActionChip(
+                          key: const Key('due_full_amount_chip'),
+                          label: Text(tr(s, 'পুরোটা', 'Full amount')),
+                          onPressed: () => setState(
+                            () => _amount.text = plainAmount(_openBalance),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  key: const Key('due_amount_input'),
+                  controller: _amount,
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: '${tr(s, 'টাকার পরিমাণ', 'Amount')} ($symbol)',
+                    suffixIcon: CalculatorButton(controller: _amount),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (action.needsCashAccount) ...<Widget>[
+                  AccountDropdown(
+                    fieldKey: const Key('due_cash_account_dropdown'),
+                    label: action.isCashIn
+                        ? tr(s, 'কোথায় টাকা এলো', 'Money goes into')
+                        : tr(s, 'কোথা থেকে টাকা গেল', 'Money comes from'),
+                    value: cashValue,
+                    accounts: cash,
+                    allowNone: false,
+                    onChanged: (String? v) => setState(() => _cashAccountId = v),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('due_date_button'),
+                        onPressed: () => _pickDate(due: false),
+                        icon: const Icon(Icons.event_rounded, size: 18),
+                        label: Text(formatDueDate(_date, s)),
+                      ),
+                    ),
+                    if (action.takesDueDate) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('due_return_date_button'),
+                          onPressed: () => _pickDate(due: true),
+                          icon: const Icon(Icons.alarm_rounded, size: 18),
+                          label: Text(
+                            _dueDate == null
+                                ? tr(s, 'ফেরতের তারিখ', 'Return by')
+                                : formatDueDate(_dueDate!, s),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _note,
+                  decoration: InputDecoration(
+                    labelText: tr(s, 'নোট (ঐচ্ছিক)', 'Note (optional)'),
+                  ),
+                ),
+                if (action == DueAction.writeOff || action == DueAction.forgiven)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      action == DueAction.writeOff
+                          ? tr(s, 'এটি "অনাদায়ী ধার" খরচ হিসেবে লেখা হবে।',
+                              'This is recorded as an expense "Unrecovered loan".')
+                          : tr(s, 'এটি "মওকুফ হওয়া ধার" আয় হিসেবে লেখা হবে।',
+                              'This is recorded as income "Debt forgiven".'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  SheetErrorBanner(_error!),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  key: const Key('save_due_entry_button'),
+                  onPressed: _saving ? null : () => _save(membership, s, cash),
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(s.save),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Quick flow from the + sheet: pick (or add) a person, pick what happened,
+/// then record it.
+Future<void> showDueQuickFlow(BuildContext context) async {
+  final DueContact? contact = await showBlurredModalSheet<DueContact>(
+    context,
+    child: const _DuePersonPickerSheet(),
+  );
+  if (contact == null || !context.mounted) {
+    return;
+  }
+  final DueAction? action = await showBlurredModalSheet<DueAction>(
+    context,
+    child: _DueActionPickerSheet(contact: contact),
+  );
+  if (action == null || !context.mounted) {
+    return;
+  }
+  await showDueEntrySheet(context, contact: contact, action: action);
+}
+
+class _DuePersonPickerSheet extends ConsumerStatefulWidget {
+  const _DuePersonPickerSheet();
+
+  @override
+  ConsumerState<_DuePersonPickerSheet> createState() =>
+      _DuePersonPickerSheetState();
+}
+
+class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
+  String _query = '';
+
+  Future<void> _addNew() async {
+    final String? id = await showDueContactSheet(context);
+    if (id == null || !mounted) {
+      return;
+    }
+    final DuesSummary data = await ref.read(duesProvider.future);
+    final DueContact? c =
+        data.contacts.where((DueContact x) => x.id == id).firstOrNull;
+    if (c != null && mounted) {
+      Navigator.of(context).pop(c);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final AppStrings s = AppStrings.of(locale);
+    final String symbol =
+        ref.watch(currentMembershipProvider).value?.family.currencySymbol ?? r'$';
+    final List<DueContact> all =
+        ref.watch(duesProvider).value?.contacts ?? const <DueContact>[];
+    final String q = _query.trim().toLowerCase();
+    final List<DueContact> list = all
+        .where((DueContact c) =>
+            q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
+        .toList();
+    String money(int p) =>
+        PaisaFormatter.format(p, symbol: symbol, locale: locale);
+
+    return SheetShell(
+      title: tr(s, 'কার সাথে ধার-দেনা?', 'Who is it with?'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TextField(
+            key: const Key('due_picker_search'),
+            onChanged: (String v) => setState(() => _query = v),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search_rounded),
+              hintText: tr(s, 'নাম খুঁজুন', 'Search name'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('due_picker_add_new'),
+            onPressed: _addNew,
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            label: Text(tr(s, 'নতুন মানুষ যোগ করুন', 'Add a new person')),
+          ),
+          const SizedBox(height: 4),
+          for (final DueContact c in list.take(30))
+            ListTile(
+              key: Key('due_picker_${c.id}'),
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: AppColors.indigoStart.withValues(alpha: 0.12),
+                child: Text(
+                  c.name.isEmpty ? '?' : c.name.characters.first,
+                  style: const TextStyle(color: AppColors.indigoStart),
+                ),
+              ),
+              title: Text(c.name, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                <String>[
+                  if (c.receivablePaisa > 0)
+                    '${tr(s, 'পাবো', 'Get')} ${money(c.receivablePaisa)}',
+                  if (c.payablePaisa > 0)
+                    '${tr(s, 'দেবো', 'Give')} ${money(c.payablePaisa)}',
+                  if (c.heldPaisa > 0)
+                    '${tr(s, 'আমানত', 'Held')} ${money(c.heldPaisa)}',
+                  if (c.isSettled) tr(s, 'কোনো বাকি নেই', 'Nothing open'),
+                ].join(' · '),
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => Navigator.of(context).pop(c),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DueActionPickerSheet extends ConsumerWidget {
+  const _DueActionPickerSheet({required this.contact});
+
+  final DueContact contact;
+
+  bool _enabled(DueAction a) => switch (a) {
+        DueAction.collect ||
+        DueAction.depositReceive ||
+        DueAction.writeOff =>
+          contact.receivablePaisa > 0,
+        DueAction.repay || DueAction.forgiven => contact.payablePaisa > 0,
+        DueAction.holdOut => contact.heldPaisa > 0,
+        _ => true,
+      };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppStrings s = AppStrings.of(ref.watch(appLocaleProvider));
+    final List<DueAction> actions =
+        DueAction.values.where(_enabled).toList();
+    return SheetShell(
+      title: '${contact.name} — ${tr(s, 'কী হলো?', 'What happened?')}',
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          for (final DueAction a in actions)
+            ActionChip(
+              key: Key('due_pick_action_${a.code}'),
+              avatar: Icon(
+                !a.needsCashAccount
+                    ? Icons.do_not_disturb_on_outlined
+                    : (a.isCashIn
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded),
+                size: 18,
+              ),
+              label: Text(a.label(s)),
+              onPressed: () => Navigator.of(context).pop(a),
+            ),
+        ],
+      ),
+    );
+  }
+}

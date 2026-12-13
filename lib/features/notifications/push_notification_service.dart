@@ -5,6 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/firebase/firebase_options.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -12,6 +14,10 @@ import '../admin_control/app_control_repository.dart';
 
 const String kAndroidPushChannelId = 'family_finance_alerts';
 const int kDailyReminderNotificationId = 9001;
+
+/// Due-date reminders for ধার-দেনা use ids kDueReminderBaseId .. +kMaxDueReminders-1.
+const int kDueReminderBaseId = 9100;
+const int kMaxDueReminders = 60;
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -308,6 +314,60 @@ class PushNotificationService {
       );
     } catch (_) {
       // Ignore if notification permission has not been granted yet.
+    }
+  }
+
+  bool _tzReady = false;
+
+  /// Replaces every scheduled ধার-দেনা reminder with [reminders] (Android).
+  /// Each fires at 9:00 on its date; past dates are skipped because the Home
+  /// to-do card already shows overdue dues.
+  Future<void> scheduleDueReminders(
+    List<({DateTime date, String title, String body})> reminders,
+  ) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await _ensureLocalNotificationsReady();
+    try {
+      if (!_tzReady) {
+        tz_data.initializeTimeZones();
+        _tzReady = true;
+      }
+      for (int i = 0; i < kMaxDueReminders; i++) {
+        await _localNotifications.cancel(id: kDueReminderBaseId + i);
+      }
+      final DateTime now = DateTime.now();
+      int slot = 0;
+      for (final ({DateTime date, String title, String body}) r in reminders) {
+        if (slot >= kMaxDueReminders) {
+          break;
+        }
+        final DateTime at = DateTime(r.date.year, r.date.month, r.date.day, 9);
+        if (!at.isAfter(now)) {
+          continue;
+        }
+        await _localNotifications.zonedSchedule(
+          id: kDueReminderBaseId + slot,
+          title: r.title,
+          body: r.body,
+          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              kAndroidPushChannelId,
+              'Family Finance Alerts',
+              channelDescription:
+                  'Push announcements, updates, and daily expense reminders.',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+        slot++;
+      }
+    } catch (e) {
+      debugPrint('Due reminder scheduling failed: $e');
     }
   }
 

@@ -567,6 +567,9 @@ class _Step1SetupCard extends StatelessWidget {
       case AccountSubtype.fixedAsset:
       case AccountSubtype.loan:
       case AccountSubtype.creditCard:
+      case AccountSubtype.receivable:
+      case AccountSubtype.payable:
+      case AccountSubtype.depositHeld:
       case AccountSubtype.systemEquity:
       case AccountSubtype.category:
         return Icons.account_balance_wallet_outlined;

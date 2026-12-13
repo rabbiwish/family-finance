@@ -8,6 +8,7 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/category_icon_resolver.dart';
+import '../dues/dues_repository.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
@@ -207,6 +208,8 @@ class _TransactionDetailSheetState
         return strings.isBengali ? 'সম্পদ ক্রয়' : 'Asset Purchase';
       case TransferSubtype.creditCardPayment:
         return strings.isBengali ? 'কার্ড বিল পরিশোধ' : 'Credit Card Payment';
+      case TransferSubtype.personalDue:
+        return strings.isBengali ? 'ধার-দেনা' : 'Personal dues';
     }
   }
 
@@ -316,6 +319,8 @@ class _TransactionDetailSheetState
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
       ref.invalidate(periodReportProvider);
+      ref.invalidate(duesProvider);
+      ref.invalidate(dueHistoryProvider);
       ref.invalidate(monthlyBudgetsProvider);
       ref.invalidate(projectsOverviewProvider);
       if (mounted) {
@@ -380,7 +385,8 @@ class _TransactionDetailSheetState
         );
     final bool supportsQuickEdit =
         widget.entry.txKind != TxKind.openingBalance &&
-            widget.entry.txKind != TxKind.revaluation;
+            widget.entry.txKind != TxKind.revaluation &&
+            widget.entry.transferSubtype != TransferSubtype.personalDue;
 
     return Material(
       color: Colors.transparent,

@@ -133,6 +133,10 @@ class MonthlyReportPdfBuilder {
         )
         .toList();
 
+    final List<FamilyAccount> receivables = report.balanceSheetAccounts
+        .where((FamilyAccount a) => a.subtype == AccountSubtype.receivable)
+        .toList();
+
     final List<FamilyAccount> liabilities = report.balanceSheetAccounts
         .where((FamilyAccount a) => a.accountType == AccountType.liability)
         .toList();
@@ -323,6 +327,13 @@ class MonthlyReportPdfBuilder {
       buffer,
       title: strings.savingsAndFixedGroup,
       accounts: savingsAndFixed,
+      strings: strings,
+      money: money,
+    );
+    _writeBalanceSheetGroup(
+      buffer,
+      title: strings.isBengali ? 'ধার দেওয়া (পাওনা)' : 'Lent out (receivable)',
+      accounts: receivables,
       strings: strings,
       money: money,
     );

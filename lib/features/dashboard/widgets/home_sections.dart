@@ -15,6 +15,9 @@ import '../../investments/investment_detail_screen.dart';
 import '../../investments/investment_models.dart';
 import '../../investments/investment_repository.dart';
 import '../../investments/investments_screen.dart';
+import '../../dues/dues_models.dart';
+import '../../dues/dues_repository.dart';
+import '../../dues/dues_screen.dart';
 import '../../loans/loan_models.dart';
 import '../../loans/loan_repository.dart';
 import '../../loans/loans_screen.dart';
@@ -144,6 +147,16 @@ class HomeFeatureGrid extends ConsumerWidget {
         label: bn ? 'রিপোর্ট' : 'Reports',
         onTap: () =>
             openAppRoute(context, '/reports', (_) => const ReportsPage()),
+      ),
+      _Feature(
+        flagKey: 'personal_dues',
+        key: 'quick_action_dues',
+        icon: Icons.handshake_rounded,
+        bg: const Color(0xFFE8F5E9),
+        fg: AppColors.incomeGreen,
+        label: bn ? 'ধার-দেনা' : 'Dues',
+        onTap: () =>
+            openAppRoute(context, '/dues', (_) => const DuesScreen()),
       ),
     ];
 
@@ -283,6 +296,7 @@ class HomeTodoCard extends ConsumerWidget {
     final CreditCardsData? cards = ref.watch(creditCardsProvider).value;
     final InvestmentsData? investments = ref.watch(investmentsProvider).value;
     final LoansData? loans = ref.watch(loansProvider).value;
+    final DuesSummary? dues = ref.watch(duesProvider).value;
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
@@ -367,6 +381,35 @@ class HomeTodoCard extends ConsumerWidget {
               : 'Installment ${money(loan.installmentPaisa)}',
           onTap: () =>
               openAppRoute(context, '/loans', (_) => const LoansScreen()),
+        ),
+      );
+    }
+    for (final DueContact c in dues?.contacts ?? const <DueContact>[]) {
+      if (c.dueDate == null || (c.receivablePaisa <= 0 && c.payablePaisa <= 0)) {
+        continue;
+      }
+      final int days = c.dueDate!.difference(today).inDays;
+      if (days > 3) {
+        continue;
+      }
+      final bool overdue = days < 0;
+      final String when = overdue
+          ? (bn ? 'তারিখ পেরিয়ে গেছে' : 'overdue')
+          : (days == 0
+                ? (bn ? 'আজ ফেরতের দিন' : 'due today')
+                : (bn ? '${digits(days)} দিন বাকি' : '$days days left'));
+      final bool weGet = c.receivablePaisa > 0;
+      items.add(
+        _TodoItem(
+          icon: Icons.handshake_rounded,
+          urgent: overdue,
+          title: bn
+              ? '${c.name} — ${weGet ? 'পাওনা' : 'দেনা'} $when'
+              : '${c.name} — ${weGet ? 'to collect' : 'to repay'} $when',
+          subtitle: weGet
+              ? (bn ? 'পাবো ${money(c.receivablePaisa)}' : 'To get ${money(c.receivablePaisa)}')
+              : (bn ? 'দেবো ${money(c.payablePaisa)}' : 'To give ${money(c.payablePaisa)}'),
+          onTap: () => openDuePerson(context, c.id),
         ),
       );
     }

@@ -16,6 +16,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
 import '../../core/widgets/split_payment_selector.dart';
+import '../dues/dues_sheets.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
@@ -1430,10 +1431,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ),
         const SizedBox(height: 6),
         _buildPrimaryKindSwitch(strings, metadata, me),
-        if (me.isHead) ...<Widget>[
-          const SizedBox(height: 6),
-          _buildHeadLoanSwitch(strings, metadata, me),
-        ],
+        const SizedBox(height: 6),
+        _buildHeadLoanSwitch(strings, metadata, me),
         const SizedBox(height: 10),
         _buildAmountHeroInput(strings, locale, symbol),
         const SizedBox(height: 8),
@@ -1599,14 +1598,24 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
+  /// Hands over to the ধার-দেনা flow (person → what happened → amount).
+  void _openPersonalDues() {
+    final BuildContext rootContext =
+        Navigator.of(context, rootNavigator: true).context;
+    Navigator.of(context).pop();
+    showDueQuickFlow(rootContext);
+  }
+
   Widget _buildHeadLoanSwitch(
     AppStrings strings,
     FamilyLedgerMetadata metadata,
     FamilyMember me,
   ) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      runSpacing: 6,
       children: <Widget>[
+        if (me.isHead) ...<Widget>[
         _SubtlePill(
           key: const Key('tx_kind_loan_borrow'),
           label: strings.loanBorrow,
@@ -1619,6 +1628,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           label: strings.loanRepay,
           selected: _txKind == TxKind.loanRepayment,
           onTap: () => _selectTxKind(TxKind.loanRepayment, metadata, me),
+        ),
+          const SizedBox(width: 8),
+        ],
+        _SubtlePill(
+          key: const Key('tx_kind_personal_due'),
+          label: strings.isBengali ? 'ধার-দেনা' : 'Personal dues',
+          selected: false,
+          onTap: _openPersonalDues,
         ),
       ],
     );

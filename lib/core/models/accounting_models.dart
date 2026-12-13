@@ -82,6 +82,9 @@ enum AccountSubtype {
   fixedAsset('FIXED_ASSET'),
   loan('LOAN'),
   creditCard('CREDIT_CARD'),
+  receivable('RECEIVABLE'),
+  payable('PAYABLE'),
+  depositHeld('DEPOSIT_HELD'),
   systemEquity('SYSTEM_EQUITY'),
   category('CATEGORY');
 
@@ -125,7 +128,8 @@ enum TransferSubtype {
   selfTransfer('SELF_TRANSFER'),
   savingsContribution('SAVINGS_CONTRIBUTION'),
   assetPurchase('ASSET_PURCHASE'),
-  creditCardPayment('CREDIT_CARD_PAYMENT');
+  creditCardPayment('CREDIT_CARD_PAYMENT'),
+  personalDue('PERSONAL_DUE');
 
   const TransferSubtype(this.dbValue);
   final String dbValue;

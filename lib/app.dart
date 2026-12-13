@@ -17,6 +17,10 @@ import 'features/credit_cards/credit_cards_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
 import 'features/loans/loans_screen.dart';
+import 'core/money/paisa_formatter.dart';
+import 'features/dues/dues_models.dart';
+import 'features/dues/dues_repository.dart';
+import 'features/dues/dues_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/family_setup_screen.dart';
@@ -137,6 +141,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             const LoansScreen(),
       ),
       GoRoute(
+        path: '/dues',
+        builder: (BuildContext context, GoRouterState state) =>
+            const DuesScreen(),
+      ),
+      GoRoute(
         path: '/credit-cards',
         builder: (BuildContext context, GoRouterState state) =>
             const CreditCardsScreen(),
@@ -228,6 +237,44 @@ class FamilyFinanceApp extends ConsumerWidget {
               ),
         );
       }
+    });
+
+    // ধার-দেনা due dates → phone reminders (Android), refreshed on every change.
+    ref.listen<AsyncValue<DuesSummary>>(duesProvider, (
+      AsyncValue<DuesSummary>? prev,
+      AsyncValue<DuesSummary> next,
+    ) {
+      final DuesSummary? data = next.value;
+      if (data == null) {
+        return;
+      }
+      final String symbol =
+          ref.read(currentMembershipProvider).value?.family.currencySymbol ??
+              '৳';
+      final bool bn = strings.isBengali;
+      String money(int p) =>
+          PaisaFormatter.format(p, symbol: symbol, locale: locale);
+      final List<({DateTime date, String title, String body})> reminders =
+          <({DateTime date, String title, String body})>[
+        for (final DueContact c in data.contacts)
+          if (c.dueDate != null && (c.receivablePaisa > 0 || c.payablePaisa > 0))
+            (
+              date: c.dueDate!,
+              title: bn
+                  ? 'আজ ${c.name}-এর সাথে ধার-দেনার তারিখ'
+                  : 'Due today with ${c.name}',
+              body: c.receivablePaisa > 0
+                  ? (bn
+                      ? '${money(c.receivablePaisa)} ফেরত পাওয়ার কথা'
+                      : '${money(c.receivablePaisa)} should come back today')
+                  : (bn
+                      ? '${money(c.payablePaisa)} ফেরত দেওয়ার কথা'
+                      : '${money(c.payablePaisa)} should be repaid today'),
+            ),
+      ];
+      unawaited(
+        ref.read(pushNotificationServiceProvider).scheduleDueReminders(reminders),
+      );
     });
 
     ref.listen<AsyncValue<AppControlState>>(appControlStateProvider, (

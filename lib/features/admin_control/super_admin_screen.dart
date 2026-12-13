@@ -691,6 +691,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
       ('investments', 'Investments', 'বিনিয়োগ'),
       ('credit_cards', 'Credit Cards', 'ক্রেডিট কার্ড'),
       ('loans', 'Loans', 'ঋণ ও কিস্তি'),
+      ('personal_dues', 'Personal dues & deposits', 'ধার-দেনা ও আমানত'),
       ('reconciliation', 'Daily Cash Reconciliation', 'দৈনিক নগদ মিলানো'),
       ('planning', 'Budgets, Projects & Shopping', 'বাজেট, প্রোজেক্ট ও বাজার'),
       ('reports_pdf', 'Reports & PDF', 'রিপোর্ট ও PDF'),

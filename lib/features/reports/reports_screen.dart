@@ -1752,6 +1752,9 @@ class _BalanceSheetCard extends StatelessWidget {
                   a.subtype == AccountSubtype.fixedAsset),
         )
         .toList();
+    final List<FamilyAccount> receivables = report.balanceSheetAccounts
+        .where((FamilyAccount a) => a.subtype == AccountSubtype.receivable)
+        .toList();
     final List<FamilyAccount> liabilities = report.balanceSheetAccounts
         .where((FamilyAccount a) => a.accountType == AccountType.liability)
         .toList();
@@ -1780,6 +1783,17 @@ class _BalanceSheetCard extends StatelessWidget {
             _BalanceGroup(
               title: strings.savingsAndFixedGroup,
               accounts: savingsAndFixed,
+              currencySymbol: currencySymbol,
+              locale: locale,
+              strings: strings,
+              hideAmount: hideAmount,
+            ),
+          if (receivables.isNotEmpty)
+            _BalanceGroup(
+              title: strings.isBengali
+                  ? 'ধার দেওয়া (পাওনা)'
+                  : 'Lent out (receivable)',
+              accounts: receivables,
               currencySymbol: currencySymbol,
               locale: locale,
               strings: strings,

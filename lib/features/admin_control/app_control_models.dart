@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Current compiled app binary version. Must match `pubspec.yaml` (`1.0.5+6`).
-const String kAppVersionName = '1.0.7';
-const int kAppBuildNumber = 8;
+const String kAppVersionName = '1.0.8';
+const int kAppBuildNumber = 9;
 
 /// Supported announcement visual severity levels.
 enum AnnouncementType {
@@ -140,6 +140,7 @@ class AppRemoteConfig {
           'investments': true,
           'credit_cards': true,
           'loans': true,
+          'personal_dues': true,
           'reconciliation': true,
           'planning': true,
           'reports_pdf': true,

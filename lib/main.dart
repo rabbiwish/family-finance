@@ -11,6 +11,7 @@ import 'features/admin_control/app_control_repository.dart';
 import 'features/assets/assets_repository.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/dashboard/dashboard_provider.dart';
+import 'features/dues/dues_repository.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/planning/planning_repository.dart';
@@ -64,6 +65,7 @@ Future<void> main() async {
           appControlRepositoryProvider.overrideWithValue(
             InMemoryAppControlRepository(isAdmin: true),
           ),
+          duesRepositoryProvider.overrideWithValue(demoDuesRepository()),
         ],
       ],
       child: const FamilyFinanceApp(),

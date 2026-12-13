@@ -190,6 +190,12 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           loanPaisa: liabilityAccounts
               .where((FamilyAccount a) => a.subtype == AccountSubtype.loan)
               .fold<int>(0, (int s, FamilyAccount a) => s + a.balancePaisa),
+          duesGetPaisa: visibleAccounts
+              .where((FamilyAccount a) => a.subtype == AccountSubtype.receivable)
+              .fold<int>(0, (int s, FamilyAccount a) => s + a.balancePaisa),
+          duesGivePaisa: visibleAccounts
+              .where((FamilyAccount a) => a.subtype == AccountSubtype.payable)
+              .fold<int>(0, (int s, FamilyAccount a) => s + a.balancePaisa),
         ),
         if (isHead) ...<Widget>[
           const SizedBox(height: 14),
@@ -902,6 +908,8 @@ class _AccountGroupTiles extends StatelessWidget {
     required this.cardPaisa,
     required this.loanCount,
     required this.loanPaisa,
+    this.duesGetPaisa = 0,
+    this.duesGivePaisa = 0,
   });
 
   final AppStrings strings;
@@ -916,6 +924,8 @@ class _AccountGroupTiles extends StatelessWidget {
   final int cardPaisa;
   final int loanCount;
   final int loanPaisa;
+  final int duesGetPaisa;
+  final int duesGivePaisa;
 
   @override
   Widget build(BuildContext context) {
@@ -1040,6 +1050,22 @@ class _AccountGroupTiles extends StatelessWidget {
             ? AppColors.expenseRed
             : AppColors.textPrimary,
       ),
+      tile(
+        key: const Key('open_dues_button'),
+        icon: Icons.handshake_rounded,
+        bg: const Color(0xFFE8F5E9),
+        fg: AppColors.incomeGreen,
+        label: bn
+            ? 'ধার-দেনা · পাবো ${money(duesGetPaisa)}'
+            : 'Dues · to get ${money(duesGetPaisa)}',
+        amount: bn
+            ? 'দেবো ${money(duesGivePaisa)}'
+            : 'to give ${money(duesGivePaisa)}',
+        amountColor: duesGivePaisa > 0
+            ? AppColors.expenseRed
+            : AppColors.textPrimary,
+        onTap: () => context.push('/dues'),
+      ),
     ];
 
     return Column(
@@ -1059,6 +1085,8 @@ class _AccountGroupTiles extends StatelessWidget {
             Expanded(child: tiles[3]),
           ],
         ),
+        const SizedBox(height: 12),
+        tiles[4],
       ],
     );
   }

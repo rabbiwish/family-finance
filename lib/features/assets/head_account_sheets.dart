@@ -109,6 +109,12 @@ String subtypeDisplayLabel(AccountSubtype subtype, AppStrings strings) {
       return strings.isBengali ? 'ঋণ (Loan)' : 'Loan';
     case AccountSubtype.creditCard:
       return strings.isBengali ? 'ক্রেডিট কার্ড' : 'Credit Card';
+    case AccountSubtype.receivable:
+      return strings.isBengali ? 'পাওনা (ধার দেওয়া)' : 'Receivable';
+    case AccountSubtype.payable:
+      return strings.isBengali ? 'দেনা (ধার নেওয়া)' : 'Payable';
+    case AccountSubtype.depositHeld:
+      return strings.isBengali ? 'আমানত (অন্যের টাকা)' : 'Held deposit';
     case AccountSubtype.systemEquity:
       return strings.isBengali ? 'সিস্টেম ইক্যুইটি' : 'System Equity';
     case AccountSubtype.category:
