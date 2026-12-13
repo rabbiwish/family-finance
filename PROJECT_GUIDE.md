@@ -72,7 +72,7 @@ old files. Users therefore do not need to delete/re-add the PWA (which would for
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
 `curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK: **1.0.7** (build 8), https://gofile.io/d/cVc0Uo4A.
+Latest built APK: **1.0.8** (build 9), https://gofile.io/d/S5O32kzC.
 
 **Google Login (Android + iPhone/Web):** Enabled end-to-end via Firebase project `family-finance-app-bd` (`external_google_enabled = true`, `external_google_skip_nonce_check = true`, `site_url = https://rabbiwish.github.io/family-finance/`). Web Client ID `1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com` is the built-in default in `lib/core/supabase/supabase_client_provider.dart` (`kDefaultGoogleWebClientId`), and Android SHA-1/SHA-256 certificates are synced in `android/app/google-services.json`. New users authenticate directly via Google (email sign-up removed); existing email users retain an optional collapsible email/password sign-in section.
 
@@ -460,4 +460,4 @@ Template for new entries:
 ### 2026-12-13 — Build ধার-দেনা ও আমানত, push, server, APK 1.0.8
 **Prompt (summary):** "কোড শুরু করো" — implement the approved plan, push to GitHub, then build the APK, upload to Gofile and make it ready to update.
 **What was done:** Implemented PLAN #4 as described in §6d: Supabase migrations 022/023 applied to the live project; new `lib/features/dues/` feature (list, person page, entry/person sheets, + sheet quick flow), Home tile + to-do items, Accounts tile, report/PDF receivables group, due-date phone reminders (and the missing Android scheduled-notification receivers), feature flag `personal_dues` in Super Admin. Version **1.0.8+9**.
-**Verification / notes:** analyze clean, 171 tests pass (new `test/features/dues/dues_test.dart`); on the live DB a rolled-back run of lend 500 → collect 200 → borrow 100 → hold 70 → write-off 50 gave balances 250/100/70 and a balanced report; demo web build checked at 375 px (Home tile, to-do, list, person page, entry sheet). Older app builds cannot read the new account types, so the server is set to require build 9.
+**Verification / notes:** analyze clean, 171 tests pass (new `test/features/dues/dues_test.dart`); on the live DB a rolled-back run of lend 500 → collect 200 → borrow 100 → hold 70 → write-off 50 gave balances 250/100/70 and a balanced report; demo web build checked at 375 px (Home tile, to-do, list, person page, entry sheet). APK 1.0.8 (80.4 MB): https://gofile.io/d/S5O32kzC. Older builds cannot read the new account types, so `app_remote_config` should be latest 1.0.8 / build 9 / min_supported_build 9 with this link.
