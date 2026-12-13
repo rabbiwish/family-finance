@@ -12,7 +12,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 2 | 2026-12-08 | iPhone/web push: paste the Firebase Web Push VAPID key in Super Admin → Control | planned (owner action) |
 | 3 | 2026-12-06 | Release signing keystore before the first Play Store upload | planned |
 | 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | done (1.0.8) |
-| 5 | 2026-12-13 | ধার-দেনা entries cannot be edited (e.g. wrong cash/bank account chosen). Make each history row on the person page tappable → sheet with **Edit** (amount, account, date, return date, note; server does void + re-record in one step so balances stay right) and **Delete**; also allow Edit for these entries from the Transactions detail sheet. Workaround today: Transactions → tap the entry → Void, then record it again. | planned (waiting for "কোড করো") |
+| 5 | 2026-12-13 | ধার-দেনা entries cannot be edited (e.g. wrong cash/bank account chosen). Make each history row on the person page tappable → sheet with **Edit** (amount, account, date, return date, note; server does void + re-record in one step so balances stay right) and **Delete**; also allow Edit for these entries from the Transactions detail sheet. Workaround today: Transactions → tap the entry → Void, then record it again. | done (1.0.9) |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 

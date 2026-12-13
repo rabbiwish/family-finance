@@ -35,6 +35,23 @@ abstract class DuesRepository {
     DateTime? dueDate,
     String? attributedMemberId,
   });
+
+  /// Replaces [entryId] with corrected values (same person and action).
+  Future<String> edit({
+    required String entryId,
+    required String clientTxId,
+    required int amountPaisa,
+    String? cashAccountId,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+  });
+
+  /// Voids [entryId] (balances go back as if it never happened).
+  Future<void> delete(String entryId);
+
+  /// The person a dues entry belongs to, or null.
+  Future<String?> contactIdForEntry(String entryId);
 }
 
 class SupabaseDuesRepository implements DuesRepository {
@@ -50,12 +67,9 @@ class SupabaseDuesRepository implements DuesRepository {
     return c;
   }
 
-  static List<Map<String, dynamic>> _rows(dynamic raw) =>
-      raw is List
-          ? raw
-              .map((dynamic r) => Map<String, dynamic>.from(r as Map))
-              .toList()
-          : const <Map<String, dynamic>>[];
+  static List<Map<String, dynamic>> _rows(dynamic raw) => raw is List
+      ? raw.map((dynamic r) => Map<String, dynamic>.from(r as Map)).toList()
+      : const <Map<String, dynamic>>[];
 
   @override
   Future<List<DueContact>> listContacts(String familyId) async {
@@ -71,7 +85,10 @@ class SupabaseDuesRepository implements DuesRepository {
   }
 
   @override
-  Future<List<DueHistoryItem>> history(String familyId, String contactId) async {
+  Future<List<DueHistoryItem>> history(
+    String familyId,
+    String contactId,
+  ) async {
     final dynamic raw = await _require().rpc(
       'get_personal_due_history',
       params: <String, dynamic>{
@@ -129,6 +146,48 @@ class SupabaseDuesRepository implements DuesRepository {
     );
     return id as String;
   }
+
+  @override
+  Future<String> edit({
+    required String entryId,
+    required String clientTxId,
+    required int amountPaisa,
+    String? cashAccountId,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+  }) async {
+    final dynamic id = await _require().rpc(
+      'edit_personal_due',
+      params: <String, dynamic>{
+        'p_entry_id': entryId,
+        'p_new_client_tx_id': clientTxId,
+        'p_amount_paisa': amountPaisa,
+        'p_cash_account_id': cashAccountId,
+        'p_entry_date': formatSqlDate(date),
+        'p_description': description,
+        'p_due_date': dueDate == null ? null : formatSqlDate(dueDate),
+      },
+    );
+    return id as String;
+  }
+
+  @override
+  Future<void> delete(String entryId) async {
+    await _require().rpc(
+      'void_or_replace_transaction',
+      params: <String, dynamic>{'p_entry_id': entryId},
+    );
+  }
+
+  @override
+  Future<String?> contactIdForEntry(String entryId) async {
+    final dynamic id = await _require().rpc(
+      'get_personal_due_entry_contact',
+      params: <String, dynamic>{'p_entry_id': entryId},
+    );
+    return id as String?;
+  }
 }
 
 /// In-memory version for the offline demo build and widget tests. It keeps
@@ -157,10 +216,16 @@ class InMemoryDuesRepository implements DuesRepository {
   }
 
   @override
-  Future<List<DueHistoryItem>> history(String familyId, String contactId) async {
-    final List<DueHistoryItem> items =
-        List<DueHistoryItem>.of(_history[contactId] ?? const <DueHistoryItem>[]);
-    items.sort((DueHistoryItem a, DueHistoryItem b) => b.date.compareTo(a.date));
+  Future<List<DueHistoryItem>> history(
+    String familyId,
+    String contactId,
+  ) async {
+    final List<DueHistoryItem> items = List<DueHistoryItem>.of(
+      _history[contactId] ?? const <DueHistoryItem>[],
+    );
+    items.sort(
+      (DueHistoryItem a, DueHistoryItem b) => b.date.compareTo(a.date),
+    );
     return items;
   }
 
@@ -267,48 +332,145 @@ class InMemoryDuesRepository implements DuesRepository {
         action: action,
         amountPaisa: amountPaisa,
         description: description,
+        accountId: cashAccountId,
       ),
     );
     return id;
   }
+
+  ({String contactId, DueHistoryItem item})? _find(String entryId) {
+    for (final MapEntry<String, List<DueHistoryItem>> e in _history.entries) {
+      for (final DueHistoryItem h in e.value) {
+        if (h.entryId == entryId) {
+          return (contactId: e.key, item: h);
+        }
+      }
+    }
+    return null;
+  }
+
+  void _reverse(String contactId, DueHistoryItem item) {
+    final DueContact c = _contacts[contactId]!;
+    int rec = c.receivablePaisa;
+    int pay = c.payablePaisa;
+    int held = c.heldPaisa;
+    final int a = item.amountPaisa;
+    switch (item.action) {
+      case DueAction.lend:
+      case DueAction.depositGive:
+        rec -= a;
+      case DueAction.collect:
+      case DueAction.depositReceive:
+      case DueAction.writeOff:
+        rec += a;
+      case DueAction.borrow:
+        pay -= a;
+      case DueAction.repay:
+      case DueAction.forgiven:
+        pay += a;
+      case DueAction.holdIn:
+        held -= a;
+      case DueAction.holdOut:
+        held += a;
+    }
+    _contacts[contactId] = c.copyWith(
+      receivablePaisa: rec,
+      payablePaisa: pay,
+      heldPaisa: held,
+    );
+    _history[contactId]?.removeWhere(
+      (DueHistoryItem h) => h.entryId == item.entryId,
+    );
+  }
+
+  @override
+  Future<void> delete(String entryId) async {
+    final ({String contactId, DueHistoryItem item})? found = _find(entryId);
+    if (found == null) {
+      throw StateError('ENTRY_NOT_FOUND');
+    }
+    _reverse(found.contactId, found.item);
+  }
+
+  @override
+  Future<String> edit({
+    required String entryId,
+    required String clientTxId,
+    required int amountPaisa,
+    String? cashAccountId,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+  }) async {
+    final ({String contactId, DueHistoryItem item})? found = _find(entryId);
+    if (found == null) {
+      throw StateError('ENTRY_NOT_FOUND');
+    }
+    final DueContact before = _contacts[found.contactId]!;
+    final List<DueHistoryItem> historyBefore = List<DueHistoryItem>.of(
+      _history[found.contactId]!,
+    );
+    _reverse(found.contactId, found.item);
+    try {
+      return await record(
+        familyId: '',
+        clientTxId: clientTxId,
+        contactId: found.contactId,
+        action: found.item.action,
+        amountPaisa: amountPaisa,
+        cashAccountId: cashAccountId,
+        date: date,
+        description: description,
+        dueDate: dueDate,
+      );
+    } catch (_) {
+      _contacts[found.contactId] = before;
+      _history[found.contactId] = historyBefore;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<String?> contactIdForEntry(String entryId) async =>
+      _find(entryId)?.contactId;
 }
 
 final Provider<DuesRepository> duesRepositoryProvider =
     Provider<DuesRepository>(
-  (Ref ref) => SupabaseDuesRepository(ref.watch(supabaseClientProvider)),
-);
+      (Ref ref) => SupabaseDuesRepository(ref.watch(supabaseClientProvider)),
+    );
 
 /// All people with balances for the active family.
-final FutureProvider<DuesSummary> duesProvider = FutureProvider<DuesSummary>(
-  (Ref ref) async {
-    final ActiveFamilyContext? membership =
-        await ref.watch(currentMembershipProvider.future);
-    if (membership == null) {
-      throw StateError('NO_ACTIVE_FAMILY');
-    }
-    final List<DueContact> contacts = await ref
-        .watch(duesRepositoryProvider)
-        .listContacts(membership.family.id);
-    return DuesSummary(contacts);
-  },
-  retry: (int _, Object _) => null,
-);
+final FutureProvider<DuesSummary> duesProvider = FutureProvider<DuesSummary>((
+  Ref ref,
+) async {
+  final ActiveFamilyContext? membership = await ref.watch(
+    currentMembershipProvider.future,
+  );
+  if (membership == null) {
+    throw StateError('NO_ACTIVE_FAMILY');
+  }
+  final List<DueContact> contacts = await ref
+      .watch(duesRepositoryProvider)
+      .listContacts(membership.family.id);
+  return DuesSummary(contacts);
+}, retry: (int _, Object _) => null);
 
 /// One person's history.
-final dueHistoryProvider =
-    FutureProvider.family<List<DueHistoryItem>, String>(
-  (Ref ref, String contactId) async {
-    final ActiveFamilyContext? membership =
-        await ref.watch(currentMembershipProvider.future);
-    if (membership == null) {
-      throw StateError('NO_ACTIVE_FAMILY');
-    }
-    return ref
-        .watch(duesRepositoryProvider)
-        .history(membership.family.id, contactId);
-  },
-  retry: (int _, Object _) => null,
-);
+final dueHistoryProvider = FutureProvider.family<List<DueHistoryItem>, String>((
+  Ref ref,
+  String contactId,
+) async {
+  final ActiveFamilyContext? membership = await ref.watch(
+    currentMembershipProvider.future,
+  );
+  if (membership == null) {
+    throw StateError('NO_ACTIVE_FAMILY');
+  }
+  return ref
+      .watch(duesRepositoryProvider)
+      .history(membership.family.id, contactId);
+}, retry: (int _, Object _) => null);
 
 /// Refreshes dues and every ledger view a dues entry touches.
 void invalidateAfterDueMutation(WidgetRef ref) {
@@ -321,15 +483,33 @@ void invalidateAfterDueMutation(WidgetRef ref) {
   ref.invalidate(periodReportProvider);
 }
 
+/// Same as [invalidateAfterDueMutation] for code that only holds a container.
+void invalidateDuesInContainer(ProviderContainer c) {
+  c.invalidate(duesProvider);
+  c.invalidate(dueHistoryProvider);
+  c.invalidate(familyLedgerMetadataProvider);
+  c.invalidate(transactionsListProvider);
+  c.invalidate(dashboardSummaryProvider);
+  c.invalidate(monthlyReportProvider);
+  c.invalidate(periodReportProvider);
+}
+
 /// Maps RPC failures to a localized message.
 String mapDueError(Object error, AppStrings s) {
-  final String msg =
-      error is PostgrestException ? error.message : error.toString();
+  final String msg = error is PostgrestException
+      ? error.message
+      : error.toString();
   final bool bn = s.isBengali;
   if (msg.contains('EXCEEDS_BALANCE')) {
     return bn
         ? 'টাকার পরিমাণ বাকি থাকা টাকার চেয়ে বেশি'
         : 'The amount is more than what is open';
+  }
+  if (msg.contains('EDIT_WINDOW_EXPIRED') ||
+      msg.contains('FORBIDDEN_OTHER_MEMBER_ENTRY')) {
+    return bn
+        ? 'সদস্যরা শুধু নিজের এন্ট্রি ২৪ ঘণ্টার মধ্যে বদলাতে পারেন'
+        : 'Members can change only their own entries within 24 hours';
   }
   if (msg.contains('MONTH_LOCKED')) {
     return bn

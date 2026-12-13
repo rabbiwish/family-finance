@@ -37,6 +37,13 @@ const FamilyLedgerMetadata _meta = FamilyLedgerMetadata(
       subtype: AccountSubtype.cash,
       balancePaisa: 5000000,
     ),
+    FamilyAccount(
+      id: 'acc-bkash',
+      name: 'বিকাশ',
+      accountType: AccountType.asset,
+      subtype: AccountSubtype.mfs,
+      balancePaisa: 2000000,
+    ),
   ],
   members: <FamilyMember>[
     FamilyMember(
@@ -207,6 +214,56 @@ void main() {
       expect((await repo.listContacts('fam-1')).single.name, 'সাব্বির');
       // Lands on the new person's page.
       expect(find.byType(DuePersonScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('history row: edit moves the entry to another account, delete restores',
+        (WidgetTester tester) async {
+      repo = InMemoryDuesRepository(
+        seed: const <DueContact>[DueContact(id: 'p1', name: 'একরাম ভাই')],
+      );
+      final String entryId = await repo.record(
+        familyId: 'fam-1',
+        clientTxId: 'c1',
+        contactId: 'p1',
+        action: DueAction.lend,
+        amountPaisa: 1000000,
+        cashAccountId: 'acc-bkash',
+        date: DateTime(2026, 12, 13),
+      );
+      await pump(tester);
+      await tester.tap(find.byKey(const Key('due_contact_p1')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(Key('due_history_$entryId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('due_entry_edit')));
+      await tester.pumpAndSettle();
+
+      // Prefilled with the old values.
+      expect(find.text('10000'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('due_cash_account_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('হাতের টাকা').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('save_due_entry_button')));
+      await tester.pumpAndSettle();
+
+      List<DueHistoryItem> h = await repo.history('fam-1', 'p1');
+      expect(h.single.accountId, 'acc-cash');
+      expect(h.single.amountPaisa, 1000000);
+      expect((await repo.listContacts('fam-1')).single.receivablePaisa, 1000000);
+
+      await tester.tap(find.byKey(Key('due_history_${h.single.entryId}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('due_entry_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_delete_due_entry')));
+      await tester.pumpAndSettle();
+
+      h = await repo.history('fam-1', 'p1');
+      expect(h, isEmpty);
+      expect((await repo.listContacts('fam-1')).single.receivablePaisa, 0);
       expect(tester.takeException(), isNull);
     });
   });

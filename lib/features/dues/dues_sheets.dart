@@ -22,7 +22,10 @@ String formatDueDate(DateTime d, AppStrings s) {
 }
 
 /// Add or edit a person. Returns the person's id when saved.
-Future<String?> showDueContactSheet(BuildContext context, {DueContact? contact}) {
+Future<String?> showDueContactSheet(
+  BuildContext context, {
+  DueContact? contact,
+}) {
   return showBlurredModalSheet<String>(
     context,
     child: DueContactSheet(contact: contact),
@@ -39,14 +42,18 @@ class DueContactSheet extends ConsumerStatefulWidget {
 }
 
 class _DueContactSheetState extends ConsumerState<DueContactSheet> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.contact?.name ?? '');
-  late final TextEditingController _phone =
-      TextEditingController(text: widget.contact?.phone ?? '');
-  late final TextEditingController _relation =
-      TextEditingController(text: widget.contact?.relation ?? '');
-  late final TextEditingController _note =
-      TextEditingController(text: widget.contact?.note ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.contact?.name ?? '',
+  );
+  late final TextEditingController _phone = TextEditingController(
+    text: widget.contact?.phone ?? '',
+  );
+  late final TextEditingController _relation = TextEditingController(
+    text: widget.contact?.relation ?? '',
+  );
+  late final TextEditingController _note = TextEditingController(
+    text: widget.contact?.note ?? '',
+  );
   bool _saving = false;
   String? _error;
 
@@ -69,7 +76,9 @@ class _DueContactSheetState extends ConsumerState<DueContactSheet> {
       _error = null;
     });
     try {
-      final String id = await ref.read(duesRepositoryProvider).saveContact(
+      final String id = await ref
+          .read(duesRepositoryProvider)
+          .saveContact(
             familyId: membership.family.id,
             contactId: widget.contact?.id,
             data: <String, dynamic>{
@@ -94,8 +103,9 @@ class _DueContactSheetState extends ConsumerState<DueContactSheet> {
   @override
   Widget build(BuildContext context) {
     final AppStrings s = AppStrings.of(ref.watch(appLocaleProvider));
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
     return SheetShell(
       title: widget.contact == null
           ? tr(s, 'নতুন মানুষ যোগ করুন', 'Add a person')
@@ -129,7 +139,11 @@ class _DueContactSheetState extends ConsumerState<DueContactSheet> {
                   controller: _relation,
                   decoration: InputDecoration(
                     labelText: tr(s, 'সম্পর্ক (ঐচ্ছিক)', 'Relation (optional)'),
-                    hintText: tr(s, 'বন্ধু, মামা, সহকর্মী…', 'Friend, uncle, colleague…'),
+                    hintText: tr(
+                      s,
+                      'বন্ধু, মামা, সহকর্মী…',
+                      'Friend, uncle, colleague…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -167,18 +181,27 @@ Future<bool?> showDueEntrySheet(
   BuildContext context, {
   required DueContact contact,
   required DueAction action,
+  DueHistoryItem? editing,
 }) {
   return showBlurredModalSheet<bool>(
     context,
-    child: DueEntrySheet(contact: contact, action: action),
+    child: DueEntrySheet(contact: contact, action: action, editing: editing),
   );
 }
 
 class DueEntrySheet extends ConsumerStatefulWidget {
-  const DueEntrySheet({super.key, required this.contact, required this.action});
+  const DueEntrySheet({
+    super.key,
+    required this.contact,
+    required this.action,
+    this.editing,
+  });
 
   final DueContact contact;
   final DueAction action;
+
+  /// When set, the sheet edits this entry instead of adding a new one.
+  final DueHistoryItem? editing;
 
   @override
   ConsumerState<DueEntrySheet> createState() => _DueEntrySheetState();
@@ -195,6 +218,21 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
   bool _saving = false;
   String? _error;
 
+  bool get _isEdit => widget.editing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final DueHistoryItem? e = widget.editing;
+    if (e != null) {
+      _amount.text = plainAmount(e.amountPaisa);
+      _note.text = e.description;
+      _cashAccountId = e.accountId;
+      _date = e.date;
+      _dueDate = widget.contact.dueDate;
+    }
+  }
+
   @override
   void dispose() {
     _amount.dispose();
@@ -202,15 +240,19 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
     super.dispose();
   }
 
-  int get _openBalance => switch (widget.action) {
-        DueAction.collect ||
-        DueAction.depositReceive ||
-        DueAction.writeOff =>
-          widget.contact.receivablePaisa,
-        DueAction.repay || DueAction.forgiven => widget.contact.payablePaisa,
-        DueAction.holdOut => widget.contact.heldPaisa,
-        _ => 0,
-      };
+  /// Open balance the amount may not exceed; when editing, the entry being
+  /// replaced is given back first.
+  int get _openBalance =>
+      _baseOpenBalance + (_isEdit ? widget.editing!.amountPaisa : 0);
+
+  int get _baseOpenBalance => switch (widget.action) {
+    DueAction.collect ||
+    DueAction.depositReceive ||
+    DueAction.writeOff => widget.contact.receivablePaisa,
+    DueAction.repay || DueAction.forgiven => widget.contact.payablePaisa,
+    DueAction.holdOut => widget.contact.heldPaisa,
+    _ => 0,
+  };
 
   List<FamilyAccount> _cashAccounts(
     FamilyLedgerMetadata? meta,
@@ -252,7 +294,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
   ) async {
     final int? paisa = PaisaFormatter.parseToPaisa(_amount.text);
     if (paisa == null || paisa <= 0) {
-      setState(() => _error = tr(s, 'সঠিক টাকার পরিমাণ লিখুন', 'Enter a valid amount'));
+      setState(
+        () => _error = tr(s, 'সঠিক টাকার পরিমাণ লিখুন', 'Enter a valid amount'),
+      );
       return;
     }
     if (widget.action.reducesBalance && paisa > _openBalance) {
@@ -263,7 +307,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
         ? (_cashAccountId ?? cash.firstOrNull?.id)
         : null;
     if (widget.action.needsCashAccount && cashId == null) {
-      setState(() => _error = mapDueError(StateError('INVALID_ACCOUNT_PAIRING'), s));
+      setState(
+        () => _error = mapDueError(StateError('INVALID_ACCOUNT_PAIRING'), s),
+      );
       return;
     }
     setState(() {
@@ -271,17 +317,30 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
       _error = null;
     });
     try {
-      await ref.read(duesRepositoryProvider).record(
-            familyId: membership.family.id,
-            clientTxId: _clientTxId,
-            contactId: widget.contact.id,
-            action: widget.action,
-            amountPaisa: paisa,
-            cashAccountId: cashId,
-            date: _date,
-            description: _note.text.trim(),
-            dueDate: widget.action.takesDueDate ? _dueDate : null,
-          );
+      final DuesRepository repo = ref.read(duesRepositoryProvider);
+      if (_isEdit) {
+        await repo.edit(
+          entryId: widget.editing!.entryId,
+          clientTxId: _clientTxId,
+          amountPaisa: paisa,
+          cashAccountId: cashId,
+          date: _date,
+          description: _note.text.trim(),
+          dueDate: widget.action.takesDueDate ? _dueDate : null,
+        );
+      } else {
+        await repo.record(
+          familyId: membership.family.id,
+          clientTxId: _clientTxId,
+          contactId: widget.contact.id,
+          action: widget.action,
+          amountPaisa: paisa,
+          cashAccountId: cashId,
+          date: _date,
+          description: _note.text.trim(),
+          dueDate: widget.action.takesDueDate ? _dueDate : null,
+        );
+      }
       invalidateAfterDueMutation(ref);
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -298,10 +357,12 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings s = AppStrings.of(locale);
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? meta =
-        ref.watch(familyLedgerMetadataProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
+    final FamilyLedgerMetadata? meta = ref
+        .watch(familyLedgerMetadataProvider)
+        .value;
     final String symbol = membership?.family.currencySymbol ?? r'$';
     final DueAction action = widget.action;
     final List<FamilyAccount> cash = membership == null
@@ -310,7 +371,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
     final String? cashValue = _cashAccountId ?? cash.firstOrNull?.id;
 
     return SheetShell(
-      title: '${widget.contact.name} · ${action.label(s)}',
+      title: _isEdit
+          ? '${tr(s, 'সংশোধন', 'Edit')}: ${widget.contact.name} · ${action.label(s)}'
+          : '${widget.contact.name} · ${action.label(s)}',
       child: membership == null
           ? Text(s.genericError)
           : Column(
@@ -344,8 +407,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                   key: const Key('due_amount_input'),
                   controller: _amount,
                   autofocus: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: '${tr(s, 'টাকার পরিমাণ', 'Amount')} ($symbol)',
                     suffixIcon: CalculatorButton(controller: _amount),
@@ -361,7 +425,8 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                     value: cashValue,
                     accounts: cash,
                     allowNone: false,
-                    onChanged: (String? v) => setState(() => _cashAccountId = v),
+                    onChanged: (String? v) =>
+                        setState(() => _cashAccountId = v),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -400,15 +465,22 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                     labelText: tr(s, 'নোট (ঐচ্ছিক)', 'Note (optional)'),
                   ),
                 ),
-                if (action == DueAction.writeOff || action == DueAction.forgiven)
+                if (action == DueAction.writeOff ||
+                    action == DueAction.forgiven)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
                       action == DueAction.writeOff
-                          ? tr(s, 'এটি "অনাদায়ী ধার" খরচ হিসেবে লেখা হবে।',
-                              'This is recorded as an expense "Unrecovered loan".')
-                          : tr(s, 'এটি "মওকুফ হওয়া ধার" আয় হিসেবে লেখা হবে।',
-                              'This is recorded as income "Debt forgiven".'),
+                          ? tr(
+                              s,
+                              'এটি "অনাদায়ী ধার" খরচ হিসেবে লেখা হবে।',
+                              'This is recorded as an expense "Unrecovered loan".',
+                            )
+                          : tr(
+                              s,
+                              'এটি "মওকুফ হওয়া ধার" আয় হিসেবে লেখা হবে।',
+                              'This is recorded as income "Debt forgiven".',
+                            ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -474,8 +546,9 @@ class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
       return;
     }
     final DuesSummary data = await ref.read(duesProvider.future);
-    final DueContact? c =
-        data.contacts.where((DueContact x) => x.id == id).firstOrNull;
+    final DueContact? c = data.contacts
+        .where((DueContact x) => x.id == id)
+        .firstOrNull;
     if (c != null && mounted) {
       Navigator.of(context).pop(c);
     }
@@ -486,13 +559,18 @@ class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings s = AppStrings.of(locale);
     final String symbol =
-        ref.watch(currentMembershipProvider).value?.family.currencySymbol ?? r'$';
+        ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
+        r'$';
     final List<DueContact> all =
         ref.watch(duesProvider).value?.contacts ?? const <DueContact>[];
     final String q = _query.trim().toLowerCase();
     final List<DueContact> list = all
-        .where((DueContact c) =>
-            q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
+        .where(
+          (DueContact c) =>
+              q.isEmpty ||
+              c.name.toLowerCase().contains(q) ||
+              c.phone.contains(q),
+        )
         .toList();
     String money(int p) =>
         PaisaFormatter.format(p, symbol: symbol, locale: locale);
@@ -556,20 +634,18 @@ class _DueActionPickerSheet extends ConsumerWidget {
   final DueContact contact;
 
   bool _enabled(DueAction a) => switch (a) {
-        DueAction.collect ||
-        DueAction.depositReceive ||
-        DueAction.writeOff =>
-          contact.receivablePaisa > 0,
-        DueAction.repay || DueAction.forgiven => contact.payablePaisa > 0,
-        DueAction.holdOut => contact.heldPaisa > 0,
-        _ => true,
-      };
+    DueAction.collect ||
+    DueAction.depositReceive ||
+    DueAction.writeOff => contact.receivablePaisa > 0,
+    DueAction.repay || DueAction.forgiven => contact.payablePaisa > 0,
+    DueAction.holdOut => contact.heldPaisa > 0,
+    _ => true,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppStrings s = AppStrings.of(ref.watch(appLocaleProvider));
-    final List<DueAction> actions =
-        DueAction.values.where(_enabled).toList();
+    final List<DueAction> actions = DueAction.values.where(_enabled).toList();
     return SheetShell(
       title: '${contact.name} — ${tr(s, 'কী হলো?', 'What happened?')}',
       child: Wrap(
@@ -583,8 +659,8 @@ class _DueActionPickerSheet extends ConsumerWidget {
                 !a.needsCashAccount
                     ? Icons.do_not_disturb_on_outlined
                     : (a.isCashIn
-                        ? Icons.south_west_rounded
-                        : Icons.north_east_rounded),
+                          ? Icons.south_west_rounded
+                          : Icons.north_east_rounded),
                 size: 18,
               ),
               label: Text(a.label(s)),

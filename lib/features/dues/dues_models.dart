@@ -29,9 +29,9 @@ enum DueAction {
   final String code;
 
   static DueAction fromCode(String? code) => DueAction.values.firstWhere(
-        (DueAction a) => a.code == code,
-        orElse: () => DueAction.lend,
-      );
+    (DueAction a) => a.code == code,
+    orElse: () => DueAction.lend,
+  );
 
   /// Write-off and forgiveness move no cash.
   bool get needsCashAccount =>
@@ -39,15 +39,14 @@ enum DueAction {
 
   /// Actions that reduce an open balance (cannot exceed it).
   bool get reducesBalance => switch (this) {
-        DueAction.collect ||
-        DueAction.depositReceive ||
-        DueAction.repay ||
-        DueAction.holdOut ||
-        DueAction.writeOff ||
-        DueAction.forgiven =>
-          true,
-        _ => false,
-      };
+    DueAction.collect ||
+    DueAction.depositReceive ||
+    DueAction.repay ||
+    DueAction.holdOut ||
+    DueAction.writeOff ||
+    DueAction.forgiven => true,
+    _ => false,
+  };
 
   /// Only lending/borrowing take a "return by" date.
   bool get takesDueDate =>
@@ -57,13 +56,12 @@ enum DueAction {
 
   /// Money comes into our cash (green) or goes out (red).
   bool get isCashIn => switch (this) {
-        DueAction.collect ||
-        DueAction.depositReceive ||
-        DueAction.borrow ||
-        DueAction.holdIn =>
-          true,
-        _ => false,
-      };
+    DueAction.collect ||
+    DueAction.depositReceive ||
+    DueAction.borrow ||
+    DueAction.holdIn => true,
+    _ => false,
+  };
 
   String label(AppStrings s) => s.isBengali
       ? switch (this) {
@@ -110,18 +108,18 @@ class DueContact {
   });
 
   factory DueContact.fromJson(Map<String, dynamic> j) => DueContact(
-        id: j['id'] as String,
-        name: (j['name'] as String?) ?? '',
-        phone: (j['phone'] as String?) ?? '',
-        relation: (j['relation'] as String?) ?? '',
-        note: (j['note'] as String?) ?? '',
-        dueDate: _asDate(j['due_date']),
-        isArchived: (j['is_archived'] as bool?) ?? false,
-        receivablePaisa: _asInt(j['receivable_paisa']),
-        payablePaisa: _asInt(j['payable_paisa']),
-        heldPaisa: _asInt(j['held_paisa']),
-        lastActivityDate: _asDate(j['last_activity_date']),
-      );
+    id: j['id'] as String,
+    name: (j['name'] as String?) ?? '',
+    phone: (j['phone'] as String?) ?? '',
+    relation: (j['relation'] as String?) ?? '',
+    note: (j['note'] as String?) ?? '',
+    dueDate: _asDate(j['due_date']),
+    isArchived: (j['is_archived'] as bool?) ?? false,
+    receivablePaisa: _asInt(j['receivable_paisa']),
+    payablePaisa: _asInt(j['payable_paisa']),
+    heldPaisa: _asInt(j['held_paisa']),
+    lastActivityDate: _asDate(j['last_activity_date']),
+  );
 
   final String id;
   final String name;
@@ -171,20 +169,19 @@ class DueContact {
     int? payablePaisa,
     int? heldPaisa,
     DateTime? lastActivityDate,
-  }) =>
-      DueContact(
-        id: id,
-        name: name ?? this.name,
-        phone: phone ?? this.phone,
-        relation: relation ?? this.relation,
-        note: note ?? this.note,
-        dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
-        isArchived: isArchived ?? this.isArchived,
-        receivablePaisa: receivablePaisa ?? this.receivablePaisa,
-        payablePaisa: payablePaisa ?? this.payablePaisa,
-        heldPaisa: heldPaisa ?? this.heldPaisa,
-        lastActivityDate: lastActivityDate ?? this.lastActivityDate,
-      );
+  }) => DueContact(
+    id: id,
+    name: name ?? this.name,
+    phone: phone ?? this.phone,
+    relation: relation ?? this.relation,
+    note: note ?? this.note,
+    dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+    isArchived: isArchived ?? this.isArchived,
+    receivablePaisa: receivablePaisa ?? this.receivablePaisa,
+    payablePaisa: payablePaisa ?? this.payablePaisa,
+    heldPaisa: heldPaisa ?? this.heldPaisa,
+    lastActivityDate: lastActivityDate ?? this.lastActivityDate,
+  );
 }
 
 /// One line of a person's history.
@@ -198,17 +195,19 @@ class DueHistoryItem {
     this.description = '',
     this.memberName = '',
     this.accountName = '',
+    this.accountId,
   });
 
   factory DueHistoryItem.fromJson(Map<String, dynamic> j) => DueHistoryItem(
-        entryId: j['id'] as String,
-        date: _asDate(j['entry_date']) ?? DateTime.now(),
-        action: DueAction.fromCode(j['action'] as String?),
-        amountPaisa: _asInt(j['amount_paisa']),
-        description: (j['description'] as String?) ?? '',
-        memberName: (j['attributed_member_name'] as String?) ?? '',
-        accountName: (j['other_account_name'] as String?) ?? '',
-      );
+    entryId: j['id'] as String,
+    date: _asDate(j['entry_date']) ?? DateTime.now(),
+    action: DueAction.fromCode(j['action'] as String?),
+    amountPaisa: _asInt(j['amount_paisa']),
+    description: (j['description'] as String?) ?? '',
+    memberName: (j['attributed_member_name'] as String?) ?? '',
+    accountName: (j['other_account_name'] as String?) ?? '',
+    accountId: j['other_account_id'] as String?,
+  );
 
   final String entryId;
   final DateTime date;
@@ -219,6 +218,9 @@ class DueHistoryItem {
 
   /// Cash/bank/MFS account used (or the write-off category).
   final String accountName;
+
+  /// Id of that account (null from older servers).
+  final String? accountId;
 }
 
 /// Totals over every person.

@@ -8,7 +8,9 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/category_icon_resolver.dart';
+import '../dues/dues_models.dart';
 import '../dues/dues_repository.dart';
+import '../dues/dues_sheets.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
@@ -346,8 +348,47 @@ class _TransactionDetailSheetState
 
   void _openEditSheet() {
     final BuildContext navigatorContext = Navigator.of(context).context;
+    if (widget.entry.transferSubtype == TransferSubtype.personalDue) {
+      _openDueEdit(navigatorContext);
+      return;
+    }
     Navigator.of(context).pop(false);
     showQuickEntrySheet(navigatorContext, editingEntry: widget.entry);
+  }
+
+  /// ধার-দেনা entries are edited with their own form (same person and action).
+  Future<void> _openDueEdit(BuildContext navigatorContext) async {
+    final AppStrings s = AppStrings.of(ref.read(appLocaleProvider));
+    try {
+      final DuesRepository repo = ref.read(duesRepositoryProvider);
+      final String? contactId = await repo.contactIdForEntry(widget.entry.id);
+      if (contactId == null) {
+        throw StateError('CONTACT_NOT_FOUND');
+      }
+      final DuesSummary dues = await ref.refresh(duesProvider.future);
+      final DueContact contact =
+          dues.contacts.firstWhere((DueContact c) => c.id == contactId);
+      final List<DueHistoryItem> items =
+          await ref.refresh(dueHistoryProvider(contactId).future);
+      final DueHistoryItem item = items.firstWhere(
+        (DueHistoryItem h) => h.entryId == widget.entry.id,
+      );
+      if (!mounted || !navigatorContext.mounted) {
+        return;
+      }
+      Navigator.of(context).pop(false);
+      await showDueEntrySheet(
+        navigatorContext,
+        contact: contact,
+        action: item.action,
+        editing: item,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(mapDueError(e, s))));
+      }
+    }
   }
 
   @override
@@ -385,8 +426,7 @@ class _TransactionDetailSheetState
         );
     final bool supportsQuickEdit =
         widget.entry.txKind != TxKind.openingBalance &&
-            widget.entry.txKind != TxKind.revaluation &&
-            widget.entry.transferSubtype != TransferSubtype.personalDue;
+            widget.entry.txKind != TxKind.revaluation;
 
     return Material(
       color: Colors.transparent,

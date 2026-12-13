@@ -35,8 +35,9 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       return;
     }
     final DuesSummary data = await ref.read(duesProvider.future);
-    final DueContact? created =
-        data.contacts.where((DueContact c) => c.id == id).firstOrNull;
+    final DueContact? created = data.contacts
+        .where((DueContact c) => c.id == id)
+        .firstOrNull;
     if (created != null && mounted) {
       await openDuePerson(context, created.id);
     }
@@ -48,15 +49,16 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
     final AppStrings s = AppStrings.of(locale);
     final bool hide = ref.watch(privacyHideBalancesProvider);
     final String symbol =
-        ref.watch(currentMembershipProvider).value?.family.currencySymbol ?? r'$';
+        ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
+        r'$';
     final AsyncValue<DuesSummary> async = ref.watch(duesProvider);
 
     String money(int p) => PaisaFormatter.format(
-          p,
-          symbol: symbol,
-          locale: locale,
-          hideAmount: hide,
-        );
+      p,
+      symbol: symbol,
+      locale: locale,
+      hideAmount: hide,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(tr(s, 'ধার-দেনা ও আমানত', 'Dues & deposits'))),
@@ -97,10 +99,10 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                     c.name.toLowerCase().contains(q) ||
                     c.phone.contains(q) ||
                     c.relation.toLowerCase().contains(q);
-                final List<DueContact> open =
-                    data.open.where(match).toList();
-                final List<DueContact> settled =
-                    data.settled.where(match).toList();
+                final List<DueContact> open = data.open.where(match).toList();
+                final List<DueContact> settled = data.settled
+                    .where(match)
+                    .toList();
                 final DateTime now = DateTime.now();
 
                 return ListView(
@@ -120,8 +122,11 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                       onChanged: (String v) => setState(() => _query = v),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search_rounded),
-                        hintText: tr(s, 'নাম বা মোবাইল দিয়ে খুঁজুন',
-                            'Search name or phone'),
+                        hintText: tr(
+                          s,
+                          'নাম বা মোবাইল দিয়ে খুঁজুন',
+                          'Search name or phone',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -133,9 +138,14 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 24),
                           child: Center(
                             child: Text(
-                              tr(s, 'কারো সাথে কোনো বাকি হিসাব নেই',
-                                  'Nothing open with anyone'),
-                              style: const TextStyle(color: AppColors.textSecondary),
+                              tr(
+                                s,
+                                'কারো সাথে কোনো বাকি হিসাব নেই',
+                                'Nothing open with anyone',
+                              ),
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         )
@@ -198,45 +208,57 @@ class _TotalsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget cell(String label, String value, Color color, Key key) => Expanded(
-          child: Column(
-            key: key,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: color,
-                  ),
-                ),
-              ),
-            ],
+      child: Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        );
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: AppTheme.elevatedCardDecoration(radius: 20),
       child: Row(
         children: <Widget>[
-          cell(tr(s, 'মোট পাবো', 'To get'), get, _kGetColor,
-              const Key('dues_total_get')),
-          cell(tr(s, 'মোট দেবো', 'To give'), give, _kGiveColor,
-              const Key('dues_total_give')),
-          cell(tr(s, 'আমানত (অন্যের)', 'Held for others'), held, _kHeldColor,
-              const Key('dues_total_held')),
+          cell(
+            tr(s, 'মোট পাবো', 'To get'),
+            get,
+            _kGetColor,
+            const Key('dues_total_get'),
+          ),
+          cell(
+            tr(s, 'মোট দেবো', 'To give'),
+            give,
+            _kGiveColor,
+            const Key('dues_total_give'),
+          ),
+          cell(
+            tr(s, 'আমানত (অন্যের)', 'Held for others'),
+            held,
+            _kHeldColor,
+            const Key('dues_total_held'),
+          ),
         ],
       ),
     );
@@ -255,19 +277,28 @@ class _EmptyState extends StatelessWidget {
       decoration: AppTheme.elevatedCardDecoration(radius: 20),
       child: Column(
         children: <Widget>[
-          const Icon(Icons.handshake_rounded,
-              size: 40, color: AppColors.indigoStart),
+          const Icon(
+            Icons.handshake_rounded,
+            size: 40,
+            color: AppColors.indigoStart,
+          ),
           const SizedBox(height: 10),
           Text(
-            tr(s, 'কাউকে ধার দিয়েছেন, ধার নিয়েছেন, বা কারো টাকা রেখেছেন?',
-                'Lent money, borrowed, or keeping someone\'s money?'),
+            tr(
+              s,
+              'কাউকে ধার দিয়েছেন, ধার নিয়েছেন, বা কারো টাকা রেখেছেন?',
+              'Lent money, borrowed, or keeping someone\'s money?',
+            ),
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            tr(s, 'নিচের "নতুন মানুষ" চেপে শুরু করুন। প্রতিজনের হিসাব আলাদা থাকবে।',
-                'Tap "Add person" below. Each person keeps a separate account.'),
+            tr(
+              s,
+              'নিচের "নতুন মানুষ" চেপে শুরু করুন। প্রতিজনের হিসাব আলাদা থাকবে।',
+              'Tap "Add person" below. Each person keeps a separate account.',
+            ),
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textSecondary),
           ),
@@ -298,12 +329,7 @@ class _ContactsCard extends StatelessWidget {
       child: Column(
         children: <Widget>[
           for (int i = 0; i < contacts.length; i++) ...<Widget>[
-            _ContactRow(
-              contact: contacts[i],
-              money: money,
-              s: s,
-              today: today,
-            ),
+            _ContactRow(contact: contacts[i], money: money, s: s, today: today),
             if (i < contacts.length - 1) const Divider(height: 1),
           ],
         ],
@@ -401,8 +427,12 @@ class _ContactRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: overdue ? FontWeight.w700 : FontWeight.w500,
-                          color: overdue ? _kGiveColor : AppColors.textSecondary,
+                          fontWeight: overdue
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: overdue
+                              ? _kGiveColor
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -511,56 +541,59 @@ class DuePersonScreen extends ConsumerWidget {
   ];
 
   bool _enabled(DueAction a, DueContact c) => switch (a) {
-        DueAction.collect ||
-        DueAction.depositReceive ||
-        DueAction.writeOff =>
-          c.receivablePaisa > 0,
-        DueAction.repay || DueAction.forgiven => c.payablePaisa > 0,
-        DueAction.holdOut => c.heldPaisa > 0,
-        _ => true,
-      };
+    DueAction.collect ||
+    DueAction.depositReceive ||
+    DueAction.writeOff => c.receivablePaisa > 0,
+    DueAction.repay || DueAction.forgiven => c.payablePaisa > 0,
+    DueAction.holdOut => c.heldPaisa > 0,
+    _ => true,
+  };
 
   String _reminderText(DueContact c, AppStrings s, String Function(int) money) {
     final List<String> lines = <String>[
       tr(s, 'আসসালামু আলাইকুম ${c.name},', 'Hello ${c.name},'),
     ];
     if (c.receivablePaisa > 0) {
-      lines.add(tr(
-        s,
-        'আপনার কাছে আমার ${money(c.receivablePaisa)} পাওনা আছে।',
-        'You owe me ${money(c.receivablePaisa)}.',
-      ));
+      lines.add(
+        tr(
+          s,
+          'আপনার কাছে আমার ${money(c.receivablePaisa)} পাওনা আছে।',
+          'You owe me ${money(c.receivablePaisa)}.',
+        ),
+      );
     }
     if (c.payablePaisa > 0) {
-      lines.add(tr(
-        s,
-        'আমার কাছে আপনার ${money(c.payablePaisa)} পাওনা আছে।',
-        'I owe you ${money(c.payablePaisa)}.',
-      ));
+      lines.add(
+        tr(
+          s,
+          'আমার কাছে আপনার ${money(c.payablePaisa)} পাওনা আছে।',
+          'I owe you ${money(c.payablePaisa)}.',
+        ),
+      );
     }
     if (c.heldPaisa > 0) {
-      lines.add(tr(
-        s,
-        'আপনার ${money(c.heldPaisa)} আমানত আমার কাছে আছে।',
-        'I am keeping ${money(c.heldPaisa)} of yours.',
-      ));
+      lines.add(
+        tr(
+          s,
+          'আপনার ${money(c.heldPaisa)} আমানত আমার কাছে আছে।',
+          'I am keeping ${money(c.heldPaisa)} of yours.',
+        ),
+      );
     }
     if (c.dueDate != null && c.receivablePaisa > 0) {
-      lines.add(tr(
-        s,
-        'ফেরতের তারিখ: ${formatDueDate(c.dueDate!, s)}।',
-        'Due date: ${formatDueDate(c.dueDate!, s)}.',
-      ));
+      lines.add(
+        tr(
+          s,
+          'ফেরতের তারিখ: ${formatDueDate(c.dueDate!, s)}।',
+          'Due date: ${formatDueDate(c.dueDate!, s)}.',
+        ),
+      );
     }
     lines.add(tr(s, 'ধন্যবাদ।', 'Thank you.'));
     return lines.join('\n');
   }
 
-  Future<void> _record(
-    BuildContext context,
-    DueContact c,
-    DueAction a,
-  ) async {
+  Future<void> _record(BuildContext context, DueContact c, DueAction a) async {
     await showDueEntrySheet(context, contact: c, action: a);
   }
 
@@ -570,22 +603,24 @@ class DuePersonScreen extends ConsumerWidget {
     final AppStrings s = AppStrings.of(locale);
     final bool hide = ref.watch(privacyHideBalancesProvider);
     final String symbol =
-        ref.watch(currentMembershipProvider).value?.family.currencySymbol ?? r'$';
+        ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
+        r'$';
     final DueContact? c = ref
         .watch(duesProvider)
         .value
         ?.contacts
         .where((DueContact x) => x.id == contactId)
         .firstOrNull;
-    final AsyncValue<List<DueHistoryItem>> history =
-        ref.watch(dueHistoryProvider(contactId));
+    final AsyncValue<List<DueHistoryItem>> history = ref.watch(
+      dueHistoryProvider(contactId),
+    );
 
     String money(int p) => PaisaFormatter.format(
-          p,
-          symbol: symbol,
-          locale: locale,
-          hideAmount: hide,
-        );
+      p,
+      symbol: symbol,
+      locale: locale,
+      hideAmount: hide,
+    );
     String plainMoney(int p) =>
         PaisaFormatter.format(p, symbol: symbol, locale: locale);
 
@@ -606,8 +641,8 @@ class DuePersonScreen extends ConsumerWidget {
             onPressed: c.isSettled
                 ? null
                 : () => SharePlus.instance.share(
-                      ShareParams(text: _reminderText(c, s, plainMoney)),
-                    ),
+                    ShareParams(text: _reminderText(c, s, plainMoney)),
+                  ),
             icon: const Icon(Icons.share_rounded),
           ),
           IconButton(
@@ -678,8 +713,9 @@ class DuePersonScreen extends ConsumerWidget {
                     for (final DueAction a in _primary)
                       FilledButton.tonalIcon(
                         key: Key('due_action_${a.code}'),
-                        onPressed:
-                            _enabled(a, c) ? () => _record(context, c, a) : null,
+                        onPressed: _enabled(a, c)
+                            ? () => _record(context, c, a)
+                            : null,
                         icon: Icon(
                           a.isCashIn
                               ? Icons.south_west_rounded
@@ -703,8 +739,9 @@ class DuePersonScreen extends ConsumerWidget {
                       ActionChip(
                         key: Key('due_action_${a.code}'),
                         label: Text(a.label(s)),
-                        onPressed:
-                            _enabled(a, c) ? () => _record(context, c, a) : null,
+                        onPressed: _enabled(a, c)
+                            ? () => _record(context, c, a)
+                            : null,
                       ),
                   ],
                 ),
@@ -735,15 +772,25 @@ class DuePersonScreen extends ConsumerWidget {
                             horizontal: 12,
                             vertical: 4,
                           ),
-                          decoration:
-                              AppTheme.elevatedCardDecoration(radius: 20),
+                          decoration: AppTheme.elevatedCardDecoration(
+                            radius: 20,
+                          ),
                           child: Column(
                             children: <Widget>[
-                              for (int i = 0; i < items.length; i++) ...<Widget>[
+                              for (
+                                int i = 0;
+                                i < items.length;
+                                i++
+                              ) ...<Widget>[
                                 _HistoryRow(
                                   item: items[i],
                                   money: money,
                                   s: s,
+                                  onTap: () => showDueEntryActions(
+                                    context,
+                                    contact: c,
+                                    item: items[i],
+                                  ),
                                 ),
                                 if (i < items.length - 1)
                                   const Divider(height: 1),
@@ -762,70 +809,178 @@ class DuePersonScreen extends ConsumerWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.item, required this.money, required this.s});
+  const _HistoryRow({
+    required this.item,
+    required this.money,
+    required this.s,
+    this.onTap,
+  });
 
   final DueHistoryItem item;
   final String Function(int) money;
   final AppStrings s;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final bool cashIn = item.action.isCashIn;
     final bool noCash = !item.action.needsCashAccount;
-    final Color color =
-        noCash ? AppColors.textSecondary : (cashIn ? _kGetColor : _kGiveColor);
+    final Color color = noCash
+        ? AppColors.textSecondary
+        : (cashIn ? _kGetColor : _kGiveColor);
     final String sub = <String>[
       formatDueDate(item.date, s),
       if (item.accountName.isNotEmpty) item.accountName,
       if (item.memberName.isNotEmpty) item.memberName,
     ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            noCash
-                ? Icons.do_not_disturb_on_outlined
-                : (cashIn ? Icons.south_west_rounded : Icons.north_east_rounded),
-            size: 20,
-            color: color,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  item.description.isEmpty
-                      ? item.action.label(s)
-                      : '${item.action.label(s)} — ${item.description}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+    return InkWell(
+      key: Key('due_history_${item.entryId}'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              noCash
+                  ? Icons.do_not_disturb_on_outlined
+                  : (cashIn
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded),
+              size: 20,
+              color: color,
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    item.description.isEmpty
+                        ? item.action.label(s)
+                        : '${item.action.label(s)} — ${item.description}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${noCash ? '' : (cashIn ? '+' : '-')}${money(item.amountPaisa)}',
+              style: TextStyle(fontWeight: FontWeight.w800, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Edit or delete one history entry.
+Future<void> showDueEntryActions(
+  BuildContext context, {
+  required DueContact contact,
+  required DueHistoryItem item,
+}) async {
+  final ProviderContainer container = ProviderScope.containerOf(context);
+  final AppStrings s = AppStrings.of(container.read(appLocaleProvider));
+  final String? choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ListTile(
+            key: const Key('due_entry_edit'),
+            leading: const Icon(Icons.edit_rounded),
+            title: Text(tr(s, 'সংশোধন করুন', 'Edit')),
+            subtitle: Text(
+              tr(
+                s,
+                'টাকা, অ্যাকাউন্ট, তারিখ বা নোট বদলান',
+                'Change amount, account, date or note',
+              ),
+            ),
+            onTap: () => Navigator.of(ctx).pop('edit'),
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${noCash ? '' : (cashIn ? '+' : '-')}${money(item.amountPaisa)}',
-            style: TextStyle(fontWeight: FontWeight.w800, color: color),
+          ListTile(
+            key: const Key('due_entry_delete'),
+            leading: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.expenseRed,
+            ),
+            title: Text(
+              tr(s, 'মুছে ফেলুন', 'Delete'),
+              style: const TextStyle(color: AppColors.expenseRed),
+            ),
+            onTap: () => Navigator.of(ctx).pop('delete'),
           ),
         ],
       ),
+    ),
+  );
+  if (!context.mounted || choice == null) {
+    return;
+  }
+  if (choice == 'edit') {
+    await showDueEntrySheet(
+      context,
+      contact: contact,
+      action: item.action,
+      editing: item,
     );
+    return;
+  }
+  final bool? ok = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext ctx) => AlertDialog(
+      title: Text(tr(s, 'এন্ট্রি মুছবেন?', 'Delete this entry?')),
+      content: Text(
+        tr(
+          s,
+          'হিসাব এমনভাবে ফিরে যাবে যেন এই লেনদেন হয়নি।',
+          'Balances go back as if this never happened.',
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm_delete_due_entry'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.expenseRed),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(tr(s, 'মুছুন', 'Delete')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) {
+    return;
+  }
+  try {
+    await container.read(duesRepositoryProvider).delete(item.entryId);
+    invalidateDuesInContainer(container);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(mapDueError(e, s))));
+    }
   }
 }
