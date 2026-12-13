@@ -11,7 +11,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 1 | 2026-12-06 | Faster, reliable web deploy (checks in parallel, explicit GitHub Pages build); needs a GitHub sign-in with `workflow` scope or an edit on github.com | planned (blocked on owner) |
 | 2 | 2026-12-08 | iPhone/web push: paste the Firebase Web Push VAPID key in Super Admin → Control | planned (owner action) |
 | 3 | 2026-12-06 | Release signing keystore before the first Play Store upload | planned |
-| 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | planned (waiting for "কোড করো") |
+| 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | planned — decisions made, waiting for "কোড করো" |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
@@ -50,14 +50,13 @@ running "I will get / I will give" balance. Making an account per friend by hand
 - Home to-do card: dues past their due date. Optional push/local reminder on the due date.
 - Reports/PDF: totals receivable / payable / held in the balance sheet; a "ধার-দেনা" section listing
   open balances per person. Home net worth stays correct automatically.
-- Cash shown as "নিজের টাকা" can exclude আমানত held for others (shown separately) so it is not spent by mistake.
 
 **Kept as is:** formal Loans (`/loans`) for bank/NGO loans with installments and interest.
 
-**Open choices for the owner (defaults in brackets):**
-1. Visibility: can every member see all dues, or only the member who lent/borrowed? [all members see, entries show who did it]
-2. Should আমানত held for others be hidden from "available cash" on Home? [yes, shown separately]
-3. Reminder on due date: Home to-do only, or also a phone notification? [both]
+**Owner decisions (2026-12-13):**
+1. Visibility: every family member sees all dues; each entry shows who recorded it.
+2. আমানত held for others stays inside "হাতের টাকা" (cash) on Home — not shown separately. (The আমানত total is still listed on the ধার-দেনা screen and in reports.)
+3. Due-date reminder: both the Home to-do card and a phone notification.
 
 **Delivery when coded:** migration + RPCs → app (models, repository, screens, quick entry, reports, demo
 data, tests) → GitHub push → server update (migration applied, app version/link) → APK next version.

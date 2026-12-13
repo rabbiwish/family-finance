@@ -443,3 +443,8 @@ Template for new entries:
 **Prompt (summary):** Lending to / borrowing from friends and relatives and holding someone's money (আমানত) cannot be managed well with Loans or by adding accounts; plan how to handle it (existing system or a new option).
 **What was done:** Plan only (per the plan-first rule): added item #4 with a full design to `PLAN.md` — person-based "ধার-দেনা" ledger with auto-created receivable/payable/deposit-held accounts per contact, the double-entry mapping (none of it is income/expense except write-offs/forgiveness), screens, quick entry, reminders and report changes, plus three open choices. No code.
 **Verification / notes:** checked the current model first: asset subtypes are only CASH/BANK/MFS/SAVINGS/FIXED_ASSET and liabilities LOAN/CREDIT_CARD, so a receivable type and contacts are genuinely missing.
+
+### 2026-12-13 — ধার-দেনা plan: owner's decisions
+**Prompt (summary):** Answers to the three open choices: (1) yes, all members see all dues; (2) no, আমানত stays counted as হাতের টাকা; (3) both reminders.
+**What was done:** Recorded the decisions in `PLAN.md` item #4 (removed the "exclude আমানত from cash" idea). Still plan only, waiting for "কোড করো".
+**Verification / notes:** —
