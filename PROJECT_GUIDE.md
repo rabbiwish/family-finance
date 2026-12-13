@@ -438,3 +438,8 @@ Template for new entries:
 **Prompt (summary):** From now on, put whatever I say into the plan; write code only when I tell you to; and whenever code is written, also (1) push to GitHub, (2) update the server, (3) build the APK.
 **What was done:** Added `PLAN.md` (running request list with status; seeded with the three open items: faster deploy workflow, Web Push VAPID key, Play Store signing key). Rule stored in the assistant's memory. No code change.
 **Verification / notes:** "Server update" = Supabase migrations/Edge Functions the change needs + live `app_remote_config` latest version/build/update URL.
+
+### 2026-12-13 — Plan: informal lending, borrowing and safekeeping (ধার-দেনা ও আমানত)
+**Prompt (summary):** Lending to / borrowing from friends and relatives and holding someone's money (আমানত) cannot be managed well with Loans or by adding accounts; plan how to handle it (existing system or a new option).
+**What was done:** Plan only (per the plan-first rule): added item #4 with a full design to `PLAN.md` — person-based "ধার-দেনা" ledger with auto-created receivable/payable/deposit-held accounts per contact, the double-entry mapping (none of it is income/expense except write-offs/forgiveness), screens, quick entry, reminders and report changes, plus three open choices. No code.
+**Verification / notes:** checked the current model first: asset subtypes are only CASH/BANK/MFS/SAVINGS/FIXED_ASSET and liabilities LOAN/CREDIT_CARD, so a receivable type and contacts are genuinely missing.
