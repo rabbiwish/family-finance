@@ -72,7 +72,7 @@ old files. Users therefore do not need to delete/re-add the PWA (which would for
 
 **APK distribution:** after each APK build, upload it to Gofile and give the owner the link:
 `curl -F "file=@family-finance-<version>.apk" https://upload.gofile.io/uploadfile` → share `downloadPage`.
-Latest built APK: **1.0.8** (build 9), https://gofile.io/d/S5O32kzC.
+Latest built APK: **1.0.9** (build 10), https://gofile.io/d/PVLSyj6J.
 
 **Google Login (Android + iPhone/Web):** Enabled end-to-end via Firebase project `family-finance-app-bd` (`external_google_enabled = true`, `external_google_skip_nonce_check = true`, `site_url = https://rabbiwish.github.io/family-finance/`). Web Client ID `1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com` is the built-in default in `lib/core/supabase/supabase_client_provider.dart` (`kDefaultGoogleWebClientId`), and Android SHA-1/SHA-256 certificates are synced in `android/app/google-services.json`. New users authenticate directly via Google (email sign-up removed); existing email users retain an optional collapsible email/password sign-in section.
 
@@ -470,4 +470,5 @@ Template for new entries:
 ### 2026-12-13 — Edit / delete ধার-দেনা entries (APK 1.0.9)
 **Prompt (summary):** "শুরু করো" — implement PLAN #5 (a dues entry recorded from the wrong account could not be edited).
 **What was done:** Migration 024 (applied live): `edit_personal_due` (void + re-record in one transaction, same permission/month-lock rules as `void_or_replace_transaction`), history RPC now returns the account id, `get_personal_due_entry_contact`. App: history rows on the person page open Edit / Delete; the entry form has an edit mode (prefilled, the replaced amount counts back into the open balance); the Transactions detail sheet's Edit opens this form for dues entries; member 24-hour/other-member errors are explained. Version **1.0.9+10**.
+**APK:** 1.0.9 (80.5 MB) https://gofile.io/d/PVLSyj6J — `app_remote_config` should be latest 1.0.9 / build 10 / min build 9 / this link.
 **Verification / notes:** live DB rolled-back test: lend ৳10,000 from account A → edit to ৳9,000 from account B: old entry VOIDED, new entry linked, history shows B, balance ৳9,000 with the new return date. analyze clean, 172 tests pass (new widget test edits the account and deletes the entry at 360 px). Not checked on a phone.
