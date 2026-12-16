@@ -737,6 +737,42 @@ class DemoLedgerStore
             .toList()
         : const <FundingSplitDetail>[];
 
+    final List<_DemoLine> transferFeeLines = e.txKind == TxKind.transfer
+        ? (e.lines
+              .where(
+                (_DemoLine l) =>
+                    l.debitPaisa > 0 &&
+                    _accById(l.accountId).accountType == AccountType.expense,
+              )
+              .toList()
+            ..sort(
+              (_DemoLine a, _DemoLine b) =>
+                  b.debitPaisa.compareTo(a.debitPaisa),
+            ))
+        : const <_DemoLine>[];
+    final int feePaisa = transferFeeLines.fold<int>(
+      0,
+      (int s, _DemoLine l) => s + l.debitPaisa,
+    );
+    final String? feeAccountId =
+        transferFeeLines.isNotEmpty ? transferFeeLines.first.accountId : null;
+    final String feeAccountName = feeAccountId != null
+        ? _accById(feeAccountId).name
+        : '';
+
+    final int nonExpenseDebit = e.txKind == TxKind.transfer
+        ? e.lines
+            .where(
+              (_DemoLine l) =>
+                  _accById(l.accountId).accountType != AccountType.expense,
+            )
+            .fold<int>(0, (int s, _DemoLine l) => s + l.debitPaisa)
+        : totalDebit;
+    final int displayAmount =
+        (e.txKind == TxKind.transfer && nonExpenseDebit > 0)
+            ? nonExpenseDebit
+            : totalDebit;
+
     switch (e.txKind) {
       case TxKind.income:
         primary = _accById(firstCr.accountId).name;
@@ -747,10 +783,16 @@ class DemoLedgerStore
             ? formatFundingSplitNames(fundingSplits)
             : _accById(firstCr.accountId).name;
       case TxKind.transfer:
+        final _DemoLine destLine = e.lines.firstWhere(
+          (_DemoLine l) =>
+              l.debitPaisa > 0 &&
+              _accById(l.accountId).accountType != AccountType.expense,
+          orElse: () => firstDr,
+        );
         primary = fundingSplits.length > 1
             ? formatFundingSplitNames(fundingSplits)
             : _accById(firstCr.accountId).name;
-        secondary = _accById(firstDr.accountId).name;
+        secondary = _accById(destLine.accountId).name;
       case TxKind.loanBorrow:
         primary = _accById(firstCr.accountId).name;
         secondary = _accById(firstDr.accountId).name;
@@ -776,7 +818,7 @@ class DemoLedgerStore
       txKind: e.txKind,
       transferSubtype: e.transferSubtype,
       description: e.description,
-      amountPaisa: totalDebit,
+      amountPaisa: displayAmount,
       primaryAccountName: primary,
       secondaryAccountName: secondary,
       attributedMemberId: e.attributedMemberId,
@@ -785,6 +827,9 @@ class DemoLedgerStore
       createdAt: e.createdAt,
       status: e.status,
       fundingSplits: fundingSplits,
+      feePaisa: feePaisa,
+      feeAccountId: feeAccountId,
+      feeAccountName: feeAccountName,
     );
   }
 
@@ -993,7 +1038,15 @@ class DemoLedgerStore
           tSub = TransferSubtype.memberTransfer;
         }
         lines.add(_DemoLine(accountId: toAcc.id, debitPaisa: request.amountPaisa));
-        addCreditLines(request.amountPaisa);
+        if (request.feePaisa > 0 && request.feeExpenseAccountId != null) {
+          lines.add(
+            _DemoLine(
+              accountId: request.feeExpenseAccountId!,
+              debitPaisa: request.feePaisa,
+            ),
+          );
+        }
+        addCreditLines(request.amountPaisa + request.feePaisa);
       case TxKind.loanRepayment:
         lines.add(_DemoLine(accountId: toAcc.id, debitPaisa: request.amountPaisa));
         if (request.interestPaisa > 0 && request.interestExpenseAccountId != null) {
@@ -1057,6 +1110,8 @@ class DemoLedgerStore
         attributedMemberId:
             replacement.attributedMemberId ?? target.attributedMemberId,
         fundingSplits: replacement.fundingSplits,
+        feePaisa: replacement.feePaisa,
+        feeExpenseAccountId: replacement.feeExpenseAccountId,
       ),
     );
   }

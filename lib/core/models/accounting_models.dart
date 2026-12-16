@@ -564,6 +564,9 @@ class JournalEntrySummary {
     required this.createdAt,
     this.status = EntryStatus.posted,
     this.fundingSplits = const <FundingSplitDetail>[],
+    this.feePaisa = 0,
+    this.feeAccountId,
+    this.feeAccountName = '',
   });
 
   final String id;
@@ -580,6 +583,9 @@ class JournalEntrySummary {
   final DateTime createdAt;
   final EntryStatus status;
   final List<FundingSplitDetail> fundingSplits;
+  final int feePaisa;
+  final String? feeAccountId;
+  final String feeAccountName;
 
   factory JournalEntrySummary.fromJson(Map<String, dynamic> json) {
     final String? transferSubtypeRaw = json['transfer_subtype'] as String?;
@@ -609,6 +615,9 @@ class JournalEntrySummary {
             ),
           )
           .toList(),
+      feePaisa: _asInt(json['fee_paisa']),
+      feeAccountId: json['fee_account_id'] as String?,
+      feeAccountName: (json['fee_account_name'] as String?) ?? '',
     );
   }
 
@@ -627,6 +636,9 @@ class JournalEntrySummary {
         'created_at': createdAt.toUtc().toIso8601String(),
         'status': status.dbValue,
         'funding_splits': fundingSplits.map((e) => e.toJson()).toList(),
+        'fee_paisa': feePaisa,
+        'fee_account_id': feeAccountId,
+        'fee_account_name': feeAccountName,
       };
 
   @override
@@ -647,7 +659,10 @@ class JournalEntrySummary {
           createdByMemberId == other.createdByMemberId &&
           createdAt == other.createdAt &&
           status == other.status &&
-          listEquals(fundingSplits, other.fundingSplits);
+          listEquals(fundingSplits, other.fundingSplits) &&
+          feePaisa == other.feePaisa &&
+          feeAccountId == other.feeAccountId &&
+          feeAccountName == other.feeAccountName;
 
   @override
   int get hashCode => Object.hash(
@@ -665,6 +680,9 @@ class JournalEntrySummary {
         createdAt,
         status,
         Object.hashAll(fundingSplits),
+        feePaisa,
+        feeAccountId,
+        feeAccountName,
       );
 }
 

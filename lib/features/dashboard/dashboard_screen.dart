@@ -651,13 +651,31 @@ class _RecentTransactionsCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              amountDisplay.text,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: amountDisplay.color,
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  amountDisplay.text,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: amountDisplay.color,
+                                  ),
+                                ),
+                                if (entry.txKind == TxKind.transfer &&
+                                    entry.feePaisa > 0) ...<Widget>[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.expenseRed,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),

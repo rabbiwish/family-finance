@@ -249,6 +249,8 @@ class PostTransactionRequest {
     this.interestExpenseAccountId,
     this.attributedMemberId,
     this.fundingSplits,
+    this.feePaisa = 0,
+    this.feeExpenseAccountId,
   });
 
   final String familyId;
@@ -263,6 +265,8 @@ class PostTransactionRequest {
   final String? interestExpenseAccountId;
   final String? attributedMemberId;
   final List<FundingSplitInput>? fundingSplits;
+  final int feePaisa;
+  final String? feeExpenseAccountId;
 
   Map<String, dynamic> toRpcParams() => <String, dynamic>{
         'p_family_id': familyId,
@@ -278,6 +282,8 @@ class PostTransactionRequest {
         'p_attributed_member_id': attributedMemberId,
         'p_funding_splits':
             fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
+        'p_fee_paisa': feePaisa,
+        'p_fee_expense_account_id': feeExpenseAccountId,
       };
 
   Map<String, dynamic> toReplacementJson() => <String, dynamic>{
@@ -293,6 +299,8 @@ class PostTransactionRequest {
         'attributed_member_id': attributedMemberId,
         'funding_splits':
             fundingSplits?.map((FundingSplitInput s) => s.toJson()).toList(),
+        'fee_paisa': feePaisa,
+        'fee_expense_account_id': feeExpenseAccountId,
       };
 
   @override
@@ -311,7 +319,9 @@ class PostTransactionRequest {
           interestPaisa == other.interestPaisa &&
           interestExpenseAccountId == other.interestExpenseAccountId &&
           attributedMemberId == other.attributedMemberId &&
-          listEquals(fundingSplits, other.fundingSplits);
+          listEquals(fundingSplits, other.fundingSplits) &&
+          feePaisa == other.feePaisa &&
+          feeExpenseAccountId == other.feeExpenseAccountId;
 
   @override
   int get hashCode => Object.hash(
@@ -327,6 +337,8 @@ class PostTransactionRequest {
         interestExpenseAccountId,
         attributedMemberId,
         fundingSplits == null ? null : Object.hashAll(fundingSplits!),
+        feePaisa,
+        feeExpenseAccountId,
       );
 }
 
@@ -563,10 +575,41 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         );
       }).toList();
 
-      final int amountPaisa = lines.fold<int>(
+      final List<_LineView> transferFeeLines = txKind == TxKind.transfer
+          ? (lines
+                .where(
+                  (_LineView l) =>
+                      l.debitPaisa > 0 && l.accountType == AccountType.expense,
+                )
+                .toList()
+              ..sort((_LineView a, _LineView b) {
+                final int cmp = b.debitPaisa.compareTo(a.debitPaisa);
+                return cmp != 0 ? cmp : a.accountName.compareTo(b.accountName);
+              }))
+          : const <_LineView>[];
+      final int feePaisa = transferFeeLines.fold<int>(
         0,
         (int sum, _LineView l) => sum + l.debitPaisa,
       );
+      final String? feeAccountId =
+          transferFeeLines.isNotEmpty ? transferFeeLines.first.accountId : null;
+      final String feeAccountName =
+          transferFeeLines.isNotEmpty ? transferFeeLines.first.accountName : '';
+
+      final int rawDebitSum = lines.fold<int>(
+        0,
+        (int sum, _LineView l) => sum + l.debitPaisa,
+      );
+      final int nonExpenseDebitSum = txKind == TxKind.transfer
+          ? lines
+              .where((_LineView l) => l.accountType != AccountType.expense)
+              .fold<int>(0, (int sum, _LineView l) => sum + l.debitPaisa)
+          : rawDebitSum;
+      final int amountPaisa =
+          (txKind == TxKind.transfer && nonExpenseDebitSum > 0)
+              ? nonExpenseDebitSum
+              : rawDebitSum;
+
       final List<FundingSplitDetail> fundingSplits = _extractFundingSplits(
         txKind,
         lines,
@@ -595,6 +638,9 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         createdAt: DateTime.parse(row['created_at'] as String).toUtc(),
         status: EntryStatus.fromDb((row['status'] as String?) ?? 'POSTED'),
         fundingSplits: fundingSplits,
+        feePaisa: feePaisa,
+        feeAccountId: feeAccountId,
+        feeAccountName: feeAccountName,
       );
 
       if (search.isNotEmpty) {
@@ -602,6 +648,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
             summary.primaryAccountName.toLowerCase().contains(search) ||
             summary.secondaryAccountName.toLowerCase().contains(search) ||
             summary.attributedMemberName.toLowerCase().contains(search) ||
+            summary.feeAccountName.toLowerCase().contains(search) ||
             summary.fundingSplits.any(
               (FundingSplitDetail s) =>
                   s.accountName.toLowerCase().contains(search),
@@ -819,6 +866,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
               a,
               b,
               preferCredit: false,
+              avoidType: AccountType.expense,
             ),
           ),
         );

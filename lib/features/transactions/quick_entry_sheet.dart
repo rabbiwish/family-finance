@@ -116,6 +116,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late final String _clientTxId;
   late final TextEditingController _amountController;
   late final TextEditingController _interestController;
+  late final TextEditingController _feeController;
   late final TextEditingController _noteController;
   final SplitPaymentController _splitController = SplitPaymentController();
 
@@ -125,6 +126,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _fromAccountId;
   String? _toAccountId;
   String? _interestExpenseAccountId;
+  String? _feeExpenseAccountId;
+  bool _feeCategoryManuallyChosen = false;
   String? _attributedMemberId;
   String? _selectedProjectId;
   String? _selectedProjectTaskId;
@@ -165,20 +168,37 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 : ''),
     );
     _interestController = TextEditingController();
+    _feeController = TextEditingController(
+      text: (editing != null &&
+              editing.txKind == TxKind.transfer &&
+              editing.feePaisa > 0)
+          ? _formatEditableAmount(editing.feePaisa)
+          : '0',
+    );
+    if (editing != null &&
+        editing.txKind == TxKind.transfer &&
+        editing.feeAccountId != null &&
+        editing.feeAccountId!.isNotEmpty) {
+      _feeExpenseAccountId = editing.feeAccountId;
+      _feeCategoryManuallyChosen = true;
+    }
     _noteController = TextEditingController(text: editing?.description ?? '');
     _splitController.addListener(_onSplitChanged);
     _amountController.addListener(_onAmountOrInterestChanged);
     _interestController.addListener(_onAmountOrInterestChanged);
+    _feeController.addListener(_onAmountOrInterestChanged);
   }
 
   @override
   void dispose() {
     _amountController.removeListener(_onAmountOrInterestChanged);
     _interestController.removeListener(_onAmountOrInterestChanged);
+    _feeController.removeListener(_onAmountOrInterestChanged);
     _splitController.removeListener(_onSplitChanged);
     _splitController.dispose();
     _amountController.dispose();
     _interestController.dispose();
+    _feeController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -190,7 +210,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   void _onAmountOrInterestChanged() {
-    if (mounted && _splitController.isEnabled) {
+    if (mounted && (_splitController.isEnabled || _txKind == TxKind.transfer)) {
       setState(() {});
     }
   }
@@ -200,12 +220,25 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _txKind == TxKind.transfer ||
       _txKind == TxKind.loanRepayment;
 
+  int get _parsedTransferFeePaisa {
+    if (_txKind != TxKind.transfer) {
+      return 0;
+    }
+    final String raw = _feeController.text.trim();
+    if (raw.isEmpty) {
+      return 0;
+    }
+    final int? parsed = PaisaFormatter.parseToPaisa(raw);
+    return (parsed != null && parsed > 0) ? parsed : 0;
+  }
+
   int get _currentTotalOutflowPaisa {
     final int amt = PaisaFormatter.parseToPaisa(_amountController.text) ?? 0;
     final int intr = _txKind == TxKind.loanRepayment
         ? (PaisaFormatter.parseToPaisa(_interestController.text) ?? 0)
         : 0;
-    return (amt > 0 ? amt : 0) + (intr > 0 ? intr : 0);
+    final int fee = _parsedTransferFeePaisa;
+    return (amt > 0 ? amt : 0) + (intr > 0 ? intr : 0) + fee;
   }
 
   TxKind _initialTxKind(JournalEntrySummary? editing) {
@@ -320,6 +353,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _toAccountId =
             _findByName(dests, editing?.secondaryAccountName)?.id ??
             dests.firstOrNull?.id;
+        if (!_feeCategoryManuallyChosen) {
+          final FamilyAccount? srcAcc = transferSources
+              .where((FamilyAccount a) => a.id == _fromAccountId)
+              .firstOrNull;
+          _feeExpenseAccountId =
+              _pickDefaultTransferFeeCategory(expenseCats, srcAcc)?.id;
+        }
 
       case TxKind.loanBorrow:
         _fromAccountId =
@@ -404,6 +444,44 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     )) {
       _interestExpenseAccountId = _pickInterestCategory(expenseCats)?.id;
     }
+    if (_txKind == TxKind.transfer &&
+        !expenseCats.any((FamilyAccount a) => a.id == _feeExpenseAccountId)) {
+      final FamilyAccount? srcAcc = metadata.accounts
+          .where((FamilyAccount a) => a.id == _fromAccountId)
+          .firstOrNull;
+      _feeExpenseAccountId =
+          _pickDefaultTransferFeeCategory(expenseCats, srcAcc)?.id;
+    }
+  }
+
+  FamilyAccount? _pickDefaultTransferFeeCategory(
+    List<FamilyAccount> expenseCats,
+    FamilyAccount? sourceAccount,
+  ) {
+    final List<String> keywords =
+        sourceAccount?.subtype == AccountSubtype.mfs
+            ? const <String>[
+                'মোবাইল ব্যাংকিং',
+                'ক্যাশ-আউট',
+                'mfs',
+                'cash-out',
+                'cash out',
+              ]
+            : const <String>[
+                'ব্যাংক অ্যাকাউন্ট',
+                'ব্যাংক চার্জ',
+                'bank account',
+                'bank charge',
+                'card charge',
+              ];
+    for (final String needle in keywords) {
+      for (final FamilyAccount cat in expenseCats) {
+        if (cat.name.toLowerCase().contains(needle)) {
+          return cat;
+        }
+      }
+    }
+    return _pickInterestCategory(expenseCats);
   }
 
   List<FamilyAccount> _activeCategories(
@@ -647,6 +725,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _errorMessage = null;
       _fromAccountId = null;
       _toAccountId = null;
+      _feeController.text = '0';
+      _feeCategoryManuallyChosen = false;
+      _feeExpenseAccountId = null;
       _splitController.disable();
       _applySelectionDefaults(metadata: metadata, me: me);
     });
@@ -914,8 +995,23 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       interestPaisa = parsedInterest;
     }
 
-    final int totalOutflowPaisa =
-        amountPaisa + (_txKind == TxKind.loanRepayment ? interestPaisa : 0);
+    int feePaisa = 0;
+    if (_txKind == TxKind.transfer && _feeController.text.trim().isNotEmpty) {
+      final int? parsedFee = PaisaFormatter.parseToPaisa(_feeController.text);
+      if (parsedFee == null || parsedFee < 0) {
+        setState(() {
+          _errorMessage = strings.isBengali
+              ? 'ট্রান্সফার ফি-এর পরিমাণ সঠিক নয়'
+              : 'Please enter a valid transfer fee amount';
+        });
+        return;
+      }
+      feePaisa = parsedFee;
+    }
+
+    final int totalOutflowPaisa = amountPaisa +
+        (_txKind == TxKind.loanRepayment ? interestPaisa : 0) +
+        (_txKind == TxKind.transfer ? feePaisa : 0);
     final bool useSplit = _supportsSplitPayment && _splitController.isEnabled;
 
     List<FundingSplitInput>? splitInputs;
@@ -963,6 +1059,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _errorMessage = strings.isBengali
             ? 'সুদের খরচের ক্যাটাগরি নির্বাচন করুন'
             : 'Please select an interest expense category';
+      });
+      return;
+    }
+
+    if (_txKind == TxKind.transfer &&
+        feePaisa > 0 &&
+        _feeExpenseAccountId == null) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'ট্রান্সফার ফি-এর খরচ ক্যাটাগরি নির্বাচন করুন'
+            : 'Please select a transfer fee expense category';
       });
       return;
     }
@@ -1124,6 +1231,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ? (_attributedMemberId ?? membership.member.id)
           : membership.member.id,
       fundingSplits: splitInputs,
+      feePaisa: _txKind == TxKind.transfer ? feePaisa : 0,
+      feeExpenseAccountId:
+          (_txKind == TxKind.transfer && feePaisa > 0)
+              ? _feeExpenseAccountId
+              : null,
     );
 
     try {
@@ -1446,6 +1558,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             expenseCats: expenseCats,
           ),
         ],
+        if (_txKind == TxKind.transfer) ...<Widget>[
+          const SizedBox(height: 12),
+          _buildTransferFeeSection(
+            strings: strings,
+            locale: locale,
+            symbol: symbol,
+            expenseCats: expenseCats,
+          ),
+        ],
         const SizedBox(height: 10),
         ..._buildAccountSelectors(
           strings: strings,
@@ -1453,6 +1574,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           symbol: symbol,
           fromList: fromList,
           toList: toList,
+          expenseCats: expenseCats,
         ),
         if (me.isHead) ...<Widget>[
           const SizedBox(height: 10),
@@ -1830,6 +1952,91 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
+  Widget _buildTransferFeeSection({
+    required AppStrings strings,
+    required AppLocale locale,
+    required String symbol,
+    required List<FamilyAccount> expenseCats,
+  }) {
+    final int feePaisa = _parsedTransferFeePaisa;
+    final int amountPaisa =
+        PaisaFormatter.parseToPaisa(_amountController.text) ?? 0;
+    final int safeAmount = amountPaisa > 0 ? amountPaisa : 0;
+    final FamilyAccount? selectedFeeCat = expenseCats
+        .where((FamilyAccount c) => c.id == _feeExpenseAccountId)
+        .firstOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          key: const Key('quick_entry_fee_input'),
+          controller: _feeController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            suffixIcon: CalculatorButton(
+              controller: _feeController,
+              onApplied: () => setState(() {}),
+            ),
+            labelText: strings.isBengali
+                ? 'ট্রান্সফার ফি (ব্যাংক / ক্যাশ-আউট চার্জ)'
+                : 'Transfer Fee (Bank / MFS Charge)',
+            prefixText: '$symbol ',
+          ),
+        ),
+        if (feePaisa > 0) ...<Widget>[
+          if (expenseCats.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              strings.isBengali ? 'চার্জ ক্যাটাগরি' : 'Fee Category',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            GroupedCategorySelectorField(
+              key: const Key('transfer_fee_category_selector'),
+              selectedCategory: selectedFeeCat,
+              locale: locale,
+              accountType: AccountType.expense,
+              onTap: () => _openCategoryPicker(
+                categories: expenseCats,
+                selectedId: _feeExpenseAccountId,
+                locale: locale,
+                accountType: AccountType.expense,
+                onSelected: (String id) {
+                  _feeExpenseAccountId = id;
+                  _feeCategoryManuallyChosen = true;
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Container(
+            key: const Key('transfer_total_deducted_summary'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.expenseSoft.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              strings.isBengali
+                  ? 'মোট উৎস থেকে কাটবে: ${PaisaFormatter.format(safeAmount + feePaisa, symbol: symbol, locale: locale)} (ট্রান্সফার ${PaisaFormatter.format(safeAmount, symbol: symbol, locale: locale)} + ফি ${PaisaFormatter.format(feePaisa, symbol: symbol, locale: locale)})'
+                  : 'Total from source: ${PaisaFormatter.format(safeAmount + feePaisa, symbol: symbol, locale: locale)} (Transfer ${PaisaFormatter.format(safeAmount, symbol: symbol, locale: locale)} + Fee ${PaisaFormatter.format(feePaisa, symbol: symbol, locale: locale)})',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildFundingAccountSection({
     required String title,
     required AppStrings strings,
@@ -1912,6 +2119,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required String symbol,
     required List<FamilyAccount> fromList,
     required List<FamilyAccount> toList,
+    required List<FamilyAccount> expenseCats,
   }) {
     switch (_txKind) {
       case TxKind.expense:
@@ -1997,6 +2205,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 _fromAccountId = id;
                 if (_toAccountId == id) {
                   _toAccountId = null;
+                }
+                if (!_feeCategoryManuallyChosen) {
+                  final FamilyAccount? src = fromList
+                      .where((FamilyAccount a) => a.id == id)
+                      .firstOrNull;
+                  _feeExpenseAccountId =
+                      _pickDefaultTransferFeeCategory(expenseCats, src)?.id;
                 }
               });
             },

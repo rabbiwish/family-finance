@@ -920,23 +920,28 @@ class _TransactionLedgerRow extends StatelessWidget {
                       if (entry.attributedMemberName
                           .trim()
                           .isNotEmpty) ...<Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.indigoStart.withValues(
-                              alpha: 0.09,
+                        Flexible(
+                          flex: detailText.isEmpty ? 1 : 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
                             ),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            entry.attributedMemberName.trim(),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.indigoStart,
+                            decoration: BoxDecoration(
+                              color: AppColors.indigoStart.withValues(
+                                alpha: 0.09,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              entry.attributedMemberName.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.indigoStart,
+                              ),
                             ),
                           ),
                         ),
@@ -960,13 +965,32 @@ class _TransactionLedgerRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              amountDisplay.text,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: amountDisplay.color,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  amountDisplay.text,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: amountDisplay.color,
+                  ),
+                ),
+                if (entry.txKind == TxKind.transfer &&
+                    entry.feePaisa > 0) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
+                    key: Key('tx_row_fee_${entry.id}'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.expenseRed,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

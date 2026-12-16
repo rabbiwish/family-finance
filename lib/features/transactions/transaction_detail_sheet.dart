@@ -574,6 +574,36 @@ class _TransactionDetailSheetState
                           value: subtypeLabel,
                         ),
                       ],
+                      if (widget.entry.txKind == TxKind.transfer &&
+                          widget.entry.feePaisa > 0) ...<Widget>[
+                        const Divider(height: 16),
+                        KeyedSubtree(
+                          key: const Key('detail_transfer_fee_row'),
+                          child: _DetailRow(
+                            label: strings.isBengali
+                                ? 'ট্রান্সফার ফি'
+                                : 'Transfer Fee',
+                            value: widget.entry.feeAccountName.isNotEmpty
+                                ? '${PaisaFormatter.format(widget.entry.feePaisa, symbol: symbol, locale: locale)} (${widget.entry.feeAccountName})'
+                                : PaisaFormatter.format(
+                                    widget.entry.feePaisa,
+                                    symbol: symbol,
+                                    locale: locale,
+                                  ),
+                          ),
+                        ),
+                        const Divider(height: 16),
+                        _DetailRow(
+                          label: strings.isBengali
+                              ? 'মোট উৎস থেকে কাটা'
+                              : 'Total Deducted',
+                          value: PaisaFormatter.format(
+                            widget.entry.amountPaisa + widget.entry.feePaisa,
+                            symbol: symbol,
+                            locale: locale,
+                          ),
+                        ),
+                      ],
                       const Divider(height: 16),
                       _DetailRow(
                         label: strings.attributedToLabel,
