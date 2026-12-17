@@ -11,6 +11,7 @@ import '../planning/planning_hub_screen.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import '../transactions/transactions_screen.dart';
+import '../updater/auto_update_checker.dart';
 import 'ledger_live_sync.dart';
 
 /// Callback type wired in Task 8 to launch `showQuickEntrySheet`.
@@ -114,8 +115,9 @@ class MainShellScaffold extends ConsumerWidget {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: LedgerLiveSyncHost(
-        child: Container(
+      body: AutoUpdateCheckerHost(
+        child: LedgerLiveSyncHost(
+          child: Container(
           decoration: AppTheme.canvasBackgroundDecoration,
           child: Stack(
           children: <Widget>[
@@ -227,6 +229,7 @@ class MainShellScaffold extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
       ),
     );

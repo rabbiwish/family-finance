@@ -180,7 +180,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('force_update_gate_screen')), findsOneWidget);
-      expect(find.text('Download v9.9.9'), findsOneWidget);
+      expect(find.text('Update Now (v9.9.9)'), findsOneWidget);
     });
   });
 

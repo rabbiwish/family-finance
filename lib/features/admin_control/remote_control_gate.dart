@@ -6,6 +6,9 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
+import '../updater/app_updater_provider.dart';
+import '../updater/github_release_models.dart';
+import '../updater/update_download_dialog.dart';
 import 'app_control_models.dart';
 import 'app_control_repository.dart';
 
@@ -69,6 +72,17 @@ class RemoteControlGate extends ConsumerWidget {
 
     // 3. Force Update gate when native APK build < minSupportedBuild.
     if (config.hasForceUpdate && !state.isAdmin) {
+      final GitHubReleaseInfo? ghRelease =
+          ref.watch(latestGitHubReleaseProvider).value;
+      final String resolvedUrl = config.updateUrl.trim().toLowerCase().contains('.apk')
+          ? config.updateUrl.trim()
+          : (ghRelease?.hasDirectApk == true
+              ? ghRelease!.apkDownloadUrl
+              : config.updateUrl.trim());
+      final String resolvedVersion =
+          ghRelease != null && ghRelease.isNewerThan(config.latestVersionName)
+              ? ghRelease.versionName
+              : config.latestVersionName;
       return _GateScaffold(
         key: const Key('force_update_gate_screen'),
         icon: Icons.system_update_rounded,
@@ -76,14 +90,35 @@ class RemoteControlGate extends ConsumerWidget {
         iconColor: AppColors.indigoStart,
         title: isBn ? 'নতুন আপডেট প্রয়োজন' : 'App Update Required',
         message: isBn
-            ? 'নতুন ফিচার ও নিরাপত্তার জন্য অনুগ্রহ করে ভার্সন ${config.latestVersionName} ডাউনলোড ও ইনস্টল করুন।'
-            : 'Please update to Family Finance v${config.latestVersionName} to continue using the app.',
+            ? 'নতুন ফিচার ও নিরাপত্তার জন্য অনুগ্রহ করে ভার্সন $resolvedVersion ডাউনলোড ও ইনস্টল করুন।'
+            : 'Please update to Family Finance v$resolvedVersion to continue using the app.',
         primaryLabel: isBn
-            ? 'আপডেট ডাউনলোড করুন'
-            : 'Download v${config.latestVersionName}',
-        onPrimaryTap: () => _launchExternalUrl(config.updateUrl),
+            ? 'এখনই আপডেট করুন (v$resolvedVersion)'
+            : 'Update Now (v$resolvedVersion)',
+        onPrimaryTap: () {
+          if (resolvedUrl.toLowerCase().contains('.apk')) {
+            showInAppUpdateDialog(
+              context,
+              versionName: resolvedVersion,
+              downloadUrl: resolvedUrl,
+              releaseNotes: ghRelease?.releaseNotes ?? '',
+              apkFileName:
+                  ghRelease?.apkName ?? 'family-finance-$resolvedVersion.apk',
+              apkSizeBytes:
+                  ghRelease != null && ghRelease.apkSizeBytes > 0
+                      ? ghRelease.apkSizeBytes
+                      : null,
+              isForceUpdate: true,
+            );
+          } else {
+            _launchExternalUrl(resolvedUrl);
+          }
+        },
         secondaryLabel: isBn ? 'চেক করুন' : 'Check Again',
-        onSecondaryTap: () => ref.invalidate(appControlStateProvider),
+        onSecondaryTap: () {
+          ref.invalidate(appControlStateProvider);
+          ref.invalidate(latestGitHubReleaseProvider);
+        },
       );
     }
 
@@ -319,8 +354,9 @@ class RemoteAnnouncementBanner extends StatelessWidget {
   }
 }
 
-/// Optional soft-update prompt banner shown when `latestBuildNumber > kAppBuildNumber`.
-class SoftUpdateBanner extends StatefulWidget {
+/// Optional soft-update prompt banner shown when either `app_remote_config` or
+/// GitHub Releases advertises a newer Android version.
+class SoftUpdateBanner extends ConsumerStatefulWidget {
   const SoftUpdateBanner({
     super.key,
     required this.config,
@@ -331,17 +367,30 @@ class SoftUpdateBanner extends StatefulWidget {
   final bool isBengali;
 
   @override
-  State<SoftUpdateBanner> createState() => _SoftUpdateBannerState();
+  ConsumerState<SoftUpdateBanner> createState() => _SoftUpdateBannerState();
 }
 
-class _SoftUpdateBannerState extends State<SoftUpdateBanner> {
+class _SoftUpdateBannerState extends ConsumerState<SoftUpdateBanner> {
   bool _dismissed = false;
 
   @override
   Widget build(BuildContext context) {
-    if (_dismissed || !widget.config.hasSoftUpdate) {
+    final GitHubReleaseInfo? ghRelease =
+        ref.watch(latestGitHubReleaseProvider).value;
+    final bool hasGitHubUpdate = ghRelease != null &&
+        ghRelease.hasDirectApk &&
+        ghRelease.isNewerThan(kAppVersionName);
+
+    if (_dismissed || (!widget.config.hasSoftUpdate && !hasGitHubUpdate)) {
       return const SizedBox.shrink();
     }
+
+    final String versionLabel =
+        hasGitHubUpdate ? ghRelease.versionName : widget.config.latestVersionName;
+    final String downloadUrl = hasGitHubUpdate
+        ? ghRelease.apkDownloadUrl
+        : widget.config.updateUrl;
+
     return Container(
       key: const Key('soft_update_banner'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -368,8 +417,8 @@ class _SoftUpdateBannerState extends State<SoftUpdateBanner> {
               children: <Widget>[
                 Text(
                   widget.isBengali
-                      ? 'নতুন আপডেট পাওয়া যাচ্ছে (v${widget.config.latestVersionName})'
-                      : 'Update available (v${widget.config.latestVersionName})',
+                      ? 'নতুন আপডেট পাওয়া যাচ্ছে (v$versionLabel)'
+                      : 'Update available (v$versionLabel)',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -378,8 +427,8 @@ class _SoftUpdateBannerState extends State<SoftUpdateBanner> {
                 ),
                 Text(
                   widget.isBengali
-                      ? 'উন্নত ফিচারের জন্য আপডেট করে নিন'
-                      : 'Tap Update to download the latest APK',
+                      ? 'এক ক্লিকে অ্যাপের ভেতর থেকেই আপডেট করুন'
+                      : 'Tap Update to download and install in-app',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textSecondary,
@@ -389,7 +438,25 @@ class _SoftUpdateBannerState extends State<SoftUpdateBanner> {
             ),
           ),
           TextButton(
-            onPressed: () => _launchExternalUrl(widget.config.updateUrl),
+            key: const Key('soft_update_action_button'),
+            onPressed: () {
+              if (downloadUrl.toLowerCase().contains('.apk')) {
+                showInAppUpdateDialog(
+                  context,
+                  versionName: versionLabel,
+                  downloadUrl: downloadUrl,
+                  releaseNotes: ghRelease?.releaseNotes ?? '',
+                  apkFileName:
+                      ghRelease?.apkName ?? 'family-finance-$versionLabel.apk',
+                  apkSizeBytes:
+                      ghRelease != null && ghRelease.apkSizeBytes > 0
+                          ? ghRelease.apkSizeBytes
+                          : null,
+                );
+              } else {
+                _launchExternalUrl(downloadUrl);
+              }
+            },
             child: Text(widget.isBengali ? 'আপডেট' : 'Update'),
           ),
           IconButton(

@@ -26,6 +26,9 @@ import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import '../updater/app_updater_provider.dart';
+import '../updater/github_release_models.dart';
+import '../updater/update_download_dialog.dart';
 import 'family_membership_repository.dart';
 import 'qr_invite_sheet.dart';
 
@@ -563,6 +566,64 @@ class SettingsScreen extends ConsumerWidget {
                             '/notifications',
                             (_) => const NotificationsScreen(),
                           ),
+                        ),
+                        const Divider(height: 1),
+                        _SettingsActionTile(
+                          key: const Key('settings_check_update_tile'),
+                          icon: Icons.system_update_rounded,
+                          iconBg: AppColors.transferSoft,
+                          iconFg: AppColors.indigoStart,
+                          title: strings.isBengali
+                              ? 'অ্যাপ আপডেট চেক করুন'
+                              : 'Check for Updates',
+                          subtitle: strings.isBengali
+                              ? 'বর্তমান ভার্সন v$kAppVersionName · GitHub Releases'
+                              : 'Current version v$kAppVersionName · GitHub Releases',
+                          onTap: () async {
+                            final AppUpdaterService updater =
+                                ref.read(appUpdaterServiceProvider);
+                            if (!updater.isSupported) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    strings.isBengali
+                                        ? 'ওয়েব অ্যাপ স্বয়ংক্রিয়ভাবে আপডেট হয় (v$kAppVersionName)'
+                                        : 'Web app updates automatically (v$kAppVersionName)',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            final GitHubReleaseInfo? release =
+                                await updater.fetchLatestRelease();
+                            if (!context.mounted) {
+                              return;
+                            }
+                            if (release != null &&
+                                release.hasDirectApk &&
+                                release.isNewerThan(kAppVersionName)) {
+                              await showInAppUpdateDialog(
+                                context,
+                                versionName: release.versionName,
+                                downloadUrl: release.apkDownloadUrl,
+                                releaseNotes: release.releaseNotes,
+                                apkFileName: release.apkName,
+                                apkSizeBytes: release.apkSizeBytes > 0
+                                    ? release.apkSizeBytes
+                                    : null,
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    strings.isBengali
+                                        ? 'আপনার অ্যাপ সর্বশেষ ভার্সনে আছে (v$kAppVersionName)'
+                                        : 'You are on the latest version (v$kAppVersionName)',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                         ),
                         const Divider(height: 1),
                         _SettingsActionTile(
