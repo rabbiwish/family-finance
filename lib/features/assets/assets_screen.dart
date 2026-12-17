@@ -13,6 +13,7 @@ import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/transactions_repository.dart';
+import 'account_statement_screen.dart';
 import 'head_account_sheets.dart';
 
 /// Assets & Liabilities overview tab displaying Net Worth ratio, grouped
@@ -731,6 +732,19 @@ class _AccountRow extends StatelessWidget {
     final bool showFormerBadge =
         account.ownerMemberId != null && !account.ownerIsActive;
 
+    void openStatement() {
+      final GoRouter? router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.push('/accounts/${account.id}/statement');
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AccountStatementScreen(accountId: account.id),
+          ),
+        );
+      }
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
@@ -739,7 +753,16 @@ class _AccountRow extends StatelessWidget {
           Row(
             children: <Widget>[
               Expanded(
-                child: Column(
+                child: InkWell(
+                  key: Key('account_row_${account.id}'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: openStatement,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Row(
@@ -802,6 +825,11 @@ class _AccountRow extends StatelessWidget {
                       : (isLiability && account.balancePaisa > 0
                             ? AppColors.expenseRed
                             : AppColors.textPrimary),
+                ),
+              ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               if (isHead) ...<Widget>[

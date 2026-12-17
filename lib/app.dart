@@ -11,6 +11,7 @@ import 'features/admin_control/app_control_models.dart';
 import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
+import 'features/assets/account_statement_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
@@ -134,6 +135,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/reports',
         builder: (BuildContext context, GoRouterState state) =>
             const ReportsPage(),
+      ),
+      GoRoute(
+        path: '/accounts/:id/statement',
+        builder: (BuildContext context, GoRouterState state) =>
+            AccountStatementScreen(
+          accountId: state.pathParameters['id'] ?? '',
+          initialYearMonth: state.uri.queryParameters['month'],
+        ),
       ),
       GoRoute(
         path: '/loans',

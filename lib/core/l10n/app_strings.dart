@@ -452,4 +452,25 @@ class AppStrings {
     final String noun = count == 1 ? 'entry' : 'entries';
     return 'Reconciliation saved — $countDigits $noun posted';
   }
+
+  // Account Filter & Bank Statement
+  String get allAccounts => isBengali ? 'সব অ্যাকাউন্ট' : 'All Accounts';
+  String get fullStatement => isBengali ? 'পূর্ণ স্টেটমেন্ট' : 'Full Statement';
+  String get accountStatementTitle =>
+      isBengali ? 'অ্যাকাউন্ট স্টেটমেন্ট' : 'Account Statement';
+  String get closingBalanceLabel =>
+      isBengali ? 'শেষের ব্যালেন্স' : 'Closing Balance';
+  String get statementTotalIn => isBengali ? 'মোট জমা' : 'Total In';
+  String get statementTotalOut => isBengali ? 'মোট বের হওয়া' : 'Total Out';
+  String get statementTotalCharges => isBengali ? 'মোট চার্জ/বকেয়া' : 'Charges';
+  String get statementTotalPaid => isBengali ? 'মোট পরিশোধ' : 'Paid';
+  String get runningBalancePrefix => isBengali ? 'ব্যালেন্স:' : 'Bal:';
+  String get customDateRange => isBengali ? 'কাস্টম তারিখ' : 'Custom Range';
+  String get resetToMonth => isBengali ? 'মাসিক ভিউ' : 'Monthly View';
+  String get exportStatementPdf =>
+      isBengali ? 'স্টেটমেন্ট PDF' : 'Statement PDF';
+  String get noAccountTransactions => isBengali
+      ? 'এই সময়ে এই অ্যাকাউন্টে কোনো লেনদেন নেই।'
+      : 'No transactions for this account in this period.';
+  String get splitTagLabel => isBengali ? 'স্প্লিট' : 'Split';
 }

@@ -567,6 +567,7 @@ class JournalEntrySummary {
     this.feePaisa = 0,
     this.feeAccountId,
     this.feeAccountName = '',
+    this.accountDeltaPaisa,
   });
 
   final String id;
@@ -586,6 +587,7 @@ class JournalEntrySummary {
   final int feePaisa;
   final String? feeAccountId;
   final String feeAccountName;
+  final int? accountDeltaPaisa;
 
   factory JournalEntrySummary.fromJson(Map<String, dynamic> json) {
     final String? transferSubtypeRaw = json['transfer_subtype'] as String?;
@@ -618,6 +620,9 @@ class JournalEntrySummary {
       feePaisa: _asInt(json['fee_paisa']),
       feeAccountId: json['fee_account_id'] as String?,
       feeAccountName: (json['fee_account_name'] as String?) ?? '',
+      accountDeltaPaisa: json['account_delta_paisa'] != null
+          ? _asInt(json['account_delta_paisa'])
+          : null,
     );
   }
 
@@ -639,6 +644,7 @@ class JournalEntrySummary {
         'fee_paisa': feePaisa,
         'fee_account_id': feeAccountId,
         'fee_account_name': feeAccountName,
+        if (accountDeltaPaisa != null) 'account_delta_paisa': accountDeltaPaisa,
       };
 
   @override
@@ -662,7 +668,8 @@ class JournalEntrySummary {
           listEquals(fundingSplits, other.fundingSplits) &&
           feePaisa == other.feePaisa &&
           feeAccountId == other.feeAccountId &&
-          feeAccountName == other.feeAccountName;
+          feeAccountName == other.feeAccountName &&
+          accountDeltaPaisa == other.accountDeltaPaisa;
 
   @override
   int get hashCode => Object.hash(
@@ -683,6 +690,7 @@ class JournalEntrySummary {
         feePaisa,
         feeAccountId,
         feeAccountName,
+        accountDeltaPaisa,
       );
 }
 

@@ -7,6 +7,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../assets/account_statement_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../reconciliation/daily_cash_reconciliation_screen.dart';
@@ -114,6 +115,32 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         metadataAsync.value?.members ?? const <FamilyMember>[];
     final List<FamilyAccount> accounts =
         metadataAsync.value?.accounts ?? const <FamilyAccount>[];
+    final List<FamilyAccount> filterableAccounts = accounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isSystem &&
+              (a.accountType == AccountType.asset ||
+                  a.accountType == AccountType.liability) &&
+              (!a.isArchived || a.balancePaisa != 0),
+        )
+        .toList()
+      ..sort((FamilyAccount a, FamilyAccount b) {
+        int rank(FamilyAccount acc) {
+          if (acc.isLiquid) return 0;
+          if (acc.subtype == AccountSubtype.creditCard) return 1;
+          if (acc.accountType == AccountType.asset) return 2;
+          return 3;
+        }
+
+        final int r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : a.name.compareTo(b.name);
+      });
+    final FamilyAccount? selectedAccount = filter.accountId == null
+        ? null
+        : filterableAccounts.cast<FamilyAccount?>().firstWhere(
+              (FamilyAccount? a) => a?.id == filter.accountId,
+              orElse: () => null,
+            );
 
     return SafeArea(
       bottom: false,
@@ -203,11 +230,51 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       .setMemberId(id),
                 ),
               ],
+              if (filterableAccounts.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                _AccountFilterStrip(
+                  accounts: filterableAccounts,
+                  selectedAccountId: filter.accountId,
+                  strings: strings,
+                  onSelected: (String? id) => ref
+                      .read(transactionFilterProvider.notifier)
+                      .setAccountId(id),
+                ),
+              ],
+              if (selectedAccount != null && entriesAsync.hasValue) ...<Widget>[
+                const SizedBox(height: 10),
+                _AccountFilterSummaryStrip(
+                  account: selectedAccount,
+                  entries: entriesAsync.value!,
+                  strings: strings,
+                  locale: locale,
+                  currencySymbol: currencySymbol,
+                  hideAmount: hideBalances,
+                  onOpenStatement: () {
+                    final GoRouter? router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.push(
+                        '/accounts/${selectedAccount.id}/statement?month=${filter.yearMonth}',
+                      );
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AccountStatementScreen(
+                            accountId: selectedAccount.id,
+                            initialYearMonth: filter.yearMonth,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: 16),
               ..._buildBody(
                 context: context,
                 entriesAsync: entriesAsync,
                 accounts: accounts,
+                selectedAccount: selectedAccount,
                 strings: strings,
                 locale: locale,
                 currencySymbol: currencySymbol,
@@ -224,6 +291,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     required BuildContext context,
     required AsyncValue<List<JournalEntrySummary>> entriesAsync,
     required List<FamilyAccount> accounts,
+    required FamilyAccount? selectedAccount,
     required AppStrings strings,
     required AppLocale locale,
     required String currencySymbol,
@@ -301,6 +369,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             entry,
                             accounts,
                           ),
+                          isFilteredLiability:
+                              selectedAccount?.accountType ==
+                                  AccountType.liability,
                           currencySymbol: currencySymbol,
                           locale: locale,
                           hideAmount: hideAmount,
@@ -836,6 +907,7 @@ class _TransactionLedgerRow extends StatelessWidget {
   const _TransactionLedgerRow({
     required this.entry,
     required this.categoryGroup,
+    this.isFilteredLiability = false,
     required this.currencySymbol,
     required this.locale,
     required this.hideAmount,
@@ -844,6 +916,7 @@ class _TransactionLedgerRow extends StatelessWidget {
 
   final JournalEntrySummary entry;
   final String? categoryGroup;
+  final bool isFilteredLiability;
   final String currencySymbol;
   final AppLocale locale;
   final bool hideAmount;
@@ -866,12 +939,27 @@ class _TransactionLedgerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = txEntryVisualStyle(entry, categoryGroup: categoryGroup);
-    final amountDisplay = formatTransactionAmount(
-      entry,
-      symbol: currencySymbol,
-      locale: locale,
-      hideAmount: hideAmount,
-    );
+    final ({String text, Color color}) amountDisplay;
+    if (entry.accountDeltaPaisa != null) {
+      final int delta = entry.accountDeltaPaisa!;
+      final bool isPositive = delta >= 0;
+      final Color deltaColor = hideAmount
+          ? AppColors.textSecondary
+          : (isFilteredLiability
+              ? (isPositive ? AppColors.expenseRed : AppColors.incomeGreen)
+              : (isPositive ? AppColors.incomeGreen : AppColors.expenseRed));
+      final String formatted = hideAmount
+          ? '••••'
+          : '${isPositive ? '+' : '-'}${PaisaFormatter.format(delta.abs(), symbol: currencySymbol, locale: locale)}';
+      amountDisplay = (text: formatted, color: deltaColor);
+    } else {
+      amountDisplay = formatTransactionAmount(
+        entry,
+        symbol: currencySymbol,
+        locale: locale,
+        hideAmount: hideAmount,
+      );
+    }
     final String desc = entry.description.trim();
     final String accountHint =
         (entry.txKind == TxKind.expense || entry.txKind == TxKind.income) &&
@@ -921,7 +1009,6 @@ class _TransactionLedgerRow extends StatelessWidget {
                           .trim()
                           .isNotEmpty) ...<Widget>[
                         Flexible(
-                          flex: detailText.isEmpty ? 1 : 0,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -994,6 +1081,247 @@ class _TransactionLedgerRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AccountFilterStrip extends StatelessWidget {
+  const _AccountFilterStrip({
+    required this.accounts,
+    required this.selectedAccountId,
+    required this.strings,
+    required this.onSelected,
+  });
+
+  final List<FamilyAccount> accounts;
+  final String? selectedAccountId;
+  final AppStrings strings;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          _AccountFilterChip(
+            key: const Key('account_filter_chip_all'),
+            label: strings.allAccounts,
+            icon: Icons.account_balance_wallet_outlined,
+            selected: selectedAccountId == null,
+            onTap: () => onSelected(null),
+          ),
+          const SizedBox(width: 8),
+          ...accounts.map((FamilyAccount account) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _AccountFilterChip(
+                key: Key('account_filter_chip_${account.id}'),
+                label: account.name,
+                icon: account.subtype == AccountSubtype.bank
+                    ? Icons.account_balance_rounded
+                    : account.subtype == AccountSubtype.creditCard
+                        ? Icons.credit_card_rounded
+                        : account.subtype == AccountSubtype.mfs
+                            ? Icons.phone_android_rounded
+                            : Icons.payments_outlined,
+                selected: selectedAccountId == account.id,
+                onTap: () => onSelected(account.id),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountFilterChip extends StatelessWidget {
+  const _AccountFilterChip({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 14,
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? Colors.white : AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountFilterSummaryStrip extends StatelessWidget {
+  const _AccountFilterSummaryStrip({
+    required this.account,
+    required this.entries,
+    required this.strings,
+    required this.locale,
+    required this.currencySymbol,
+    required this.hideAmount,
+    required this.onOpenStatement,
+  });
+
+  final FamilyAccount account;
+  final List<JournalEntrySummary> entries;
+  final AppStrings strings;
+  final AppLocale locale;
+  final String currencySymbol;
+  final bool hideAmount;
+  final VoidCallback onOpenStatement;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isLiability = account.accountType == AccountType.liability;
+    int totalIn = 0;
+    int totalOut = 0;
+    for (final JournalEntrySummary e in entries) {
+      final int delta = e.accountDeltaPaisa ?? 0;
+      if (delta > 0) {
+        totalIn += delta;
+      } else if (delta < 0) {
+        totalOut += -delta;
+      }
+    }
+
+    final String inLabel =
+        isLiability ? strings.statementTotalCharges : strings.statementTotalIn;
+    final String outLabel =
+        isLiability ? strings.statementTotalPaid : strings.statementTotalOut;
+    final Color inColor =
+        isLiability ? AppColors.expenseRed : AppColors.incomeGreen;
+    final Color outColor =
+        isLiability ? AppColors.incomeGreen : AppColors.expenseRed;
+
+    return Container(
+      key: const Key('account_filter_summary_strip'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: AppTheme.elevatedCardDecoration(radius: 16),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  inLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    hideAmount
+                        ? '••••'
+                        : '+${PaisaFormatter.format(totalIn, symbol: currencySymbol, locale: locale)}',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: inColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  outLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    hideAmount
+                        ? '••••'
+                        : '-${PaisaFormatter.format(totalOut, symbol: currencySymbol, locale: locale)}',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: outColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            key: const Key('open_account_statement_button'),
+            onPressed: onOpenStatement,
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              side: BorderSide(
+                color: AppColors.indigoStart.withValues(alpha: 0.4),
+              ),
+              foregroundColor: AppColors.indigoStart,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.description_outlined, size: 15),
+            label: Text(
+              strings.fullStatement,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }

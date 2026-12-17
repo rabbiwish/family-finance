@@ -8,6 +8,7 @@ import 'core/cache/local_cache_service.dart';
 import 'core/demo/demo_ledger_store.dart';
 import 'core/supabase/supabase_client_provider.dart';
 import 'features/admin_control/app_control_repository.dart';
+import 'features/assets/account_statement_repository.dart';
 import 'features/assets/assets_repository.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/dashboard/dashboard_provider.dart';
@@ -60,6 +61,9 @@ Future<void> main() async {
           dashboardRepositoryProvider.overrideWithValue(demoStore),
           transactionsRepositoryProvider.overrideWithValue(demoStore),
           assetsAndSettingsRepositoryProvider.overrideWithValue(demoStore),
+          accountStatementRepositoryProvider.overrideWithValue(
+            DemoAccountStatementRepository(demoStore),
+          ),
           reportsRepositoryProvider.overrideWithValue(demoStore),
           planningRepositoryProvider.overrideWithValue(demoStore),
           appControlRepositoryProvider.overrideWithValue(

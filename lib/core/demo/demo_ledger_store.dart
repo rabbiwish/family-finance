@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:uuid/uuid.dart';
 
+import '../../features/assets/account_statement_models.dart';
 import '../../features/assets/assets_repository.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../features/dashboard/dashboard_provider.dart';
@@ -707,7 +708,7 @@ class DemoLedgerStore
     );
   }
 
-  JournalEntrySummary _toSummary(_DemoEntry e) {
+  JournalEntrySummary _toSummary(_DemoEntry e, {int? accountDeltaPaisa}) {
     final int totalDebit = e.lines.fold<int>(0, (int s, _DemoLine l) => s + l.debitPaisa);
     String primary = '';
     String secondary = '';
@@ -830,6 +831,7 @@ class DemoLedgerStore
       feePaisa: feePaisa,
       feeAccountId: feeAccountId,
       feeAccountName: feeAccountName,
+      accountDeltaPaisa: accountDeltaPaisa,
     );
   }
 
@@ -950,31 +952,218 @@ class DemoLedgerStore
     final DateTime start = _monthStart(filter.yearMonth);
     final DateTime end = _monthEnd(filter.yearMonth);
     final String q = filter.searchQuery.trim().toLowerCase();
+    final String? filterAccountId =
+        (filter.accountId != null && filter.accountId!.isNotEmpty)
+            ? filter.accountId
+            : null;
+    final _DemoAccountRecord? filterAccount = filterAccountId != null
+        ? _accounts.cast<_DemoAccountRecord?>().firstWhere(
+              (_DemoAccountRecord? a) => a?.id == filterAccountId,
+              orElse: () => null,
+            )
+        : null;
+    final bool isFilterLiability =
+        filterAccount?.accountType == AccountType.liability;
 
-    final List<JournalEntrySummary> list = _entries
-        .where((_DemoEntry e) {
-          if (e.status != EntryStatus.posted) return false;
-          if (e.entryDate.isBefore(start) || e.entryDate.isAfter(end)) return false;
-          if (filter.txKind != null && e.txKind != filter.txKind) return false;
-          if (filter.memberId != null && e.attributedMemberId != filter.memberId) {
-            return false;
-          }
-          return true;
-        })
-        .map(_toSummary)
-        .where((JournalEntrySummary s) {
-          if (q.isEmpty) return true;
-          return s.description.toLowerCase().contains(q) ||
-              s.primaryAccountName.toLowerCase().contains(q) ||
-              s.secondaryAccountName.toLowerCase().contains(q) ||
-              s.attributedMemberName.toLowerCase().contains(q);
-        })
-        .toList()
-      ..sort((JournalEntrySummary a, JournalEntrySummary b) {
-        final int cmp = b.entryDate.compareTo(a.entryDate);
-        return cmp != 0 ? cmp : b.createdAt.compareTo(a.createdAt);
-      });
+    final List<JournalEntrySummary> list = <JournalEntrySummary>[];
+    for (final _DemoEntry e in _entries) {
+      if (e.status != EntryStatus.posted) continue;
+      if (e.entryDate.isBefore(start) || e.entryDate.isAfter(end)) continue;
+      if (filter.txKind != null && e.txKind != filter.txKind) continue;
+      if (filter.memberId != null && e.attributedMemberId != filter.memberId) {
+        continue;
+      }
+
+      int? accountDeltaPaisa;
+      if (filterAccountId != null) {
+        final List<_DemoLine> matching = e.lines
+            .where((_DemoLine l) => l.accountId == filterAccountId)
+            .toList();
+        if (matching.isEmpty) {
+          continue;
+        }
+        accountDeltaPaisa = matching.fold<int>(
+          0,
+          (int sum, _DemoLine l) =>
+              sum +
+              (isFilterLiability
+                  ? (l.creditPaisa - l.debitPaisa)
+                  : (l.debitPaisa - l.creditPaisa)),
+        );
+      }
+
+      final JournalEntrySummary summary = _toSummary(
+        e,
+        accountDeltaPaisa: accountDeltaPaisa,
+      );
+      if (q.isNotEmpty) {
+        final bool matches = summary.description.toLowerCase().contains(q) ||
+            summary.primaryAccountName.toLowerCase().contains(q) ||
+            summary.secondaryAccountName.toLowerCase().contains(q) ||
+            summary.attributedMemberName.toLowerCase().contains(q) ||
+            summary.feeAccountName.toLowerCase().contains(q) ||
+            summary.fundingSplits.any(
+              (FundingSplitDetail s) =>
+                  s.accountName.toLowerCase().contains(q),
+            );
+        if (!matches) {
+          continue;
+        }
+      }
+      list.add(summary);
+    }
+
+    list.sort((JournalEntrySummary a, JournalEntrySummary b) {
+      final int cmp = b.entryDate.compareTo(a.entryDate);
+      return cmp != 0 ? cmp : b.createdAt.compareTo(a.createdAt);
+    });
     return list;
+  }
+
+  /// Computes a bank-style account statement matching SQL `get_account_statement`.
+  AccountStatementData getAccountStatement({
+    required String accountId,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) {
+    final _DemoAccountRecord acc = _accById(accountId);
+    final bool isLiability = acc.accountType == AccountType.liability;
+    final DateTime normStart = DateTime(
+      startDate.year,
+      startDate.month,
+      startDate.day,
+    );
+    final DateTime normEnd = DateTime(endDate.year, endDate.month, endDate.day);
+
+    int lineDelta(_DemoLine l) =>
+        isLiability ? (l.creditPaisa - l.debitPaisa) : (l.debitPaisa - l.creditPaisa);
+
+    int openingPaisa = 0;
+    final List<_DemoEntry> inRange = <_DemoEntry>[];
+    for (final _DemoEntry e in _entries) {
+      if (e.status != EntryStatus.posted) continue;
+      final List<_DemoLine> matching = e.lines
+          .where((_DemoLine l) => l.accountId == accountId)
+          .toList();
+      if (matching.isEmpty) continue;
+
+      final DateTime d = DateTime(
+        e.entryDate.year,
+        e.entryDate.month,
+        e.entryDate.day,
+      );
+      if (d.isBefore(normStart)) {
+        openingPaisa += matching.fold<int>(0, (int s, _DemoLine l) => s + lineDelta(l));
+      } else if (!d.isAfter(normEnd)) {
+        inRange.add(e);
+      }
+    }
+
+    inRange.sort((_DemoEntry a, _DemoEntry b) {
+      final int cmpDate = a.entryDate.compareTo(b.entryDate);
+      if (cmpDate != 0) return cmpDate;
+      final int cmpCreated = a.createdAt.compareTo(b.createdAt);
+      if (cmpCreated != 0) return cmpCreated;
+      return a.id.compareTo(b.id);
+    });
+
+    int running = openingPaisa;
+    int totalIn = 0;
+    int totalOut = 0;
+    final List<AccountStatementEntry> built = <AccountStatementEntry>[];
+
+    for (final _DemoEntry e in inRange) {
+      final int delta = e.lines
+          .where((_DemoLine l) => l.accountId == accountId)
+          .fold<int>(0, (int s, _DemoLine l) => s + lineDelta(l));
+      running += delta;
+      if (delta > 0) {
+        totalIn += delta;
+      } else if (delta < 0) {
+        totalOut += -delta;
+      }
+
+      // Resolve counterparty name using the exact priority of get_account_statement.
+      final List<_DemoLine> otherLines = e.lines
+          .where((_DemoLine l) => l.accountId != accountId)
+          .toList()
+        ..sort((_DemoLine a, _DemoLine b) {
+          int rank(_DemoLine l) {
+            final AccountType t = _accById(l.accountId).accountType;
+            if (e.txKind == TxKind.expense && t == AccountType.expense) return 0;
+            if (e.txKind == TxKind.income && t == AccountType.income) return 0;
+            if (e.txKind == TxKind.transfer && t != AccountType.expense) return 0;
+            if (t != AccountType.equity && t != AccountType.expense) return 1;
+            if (t == AccountType.expense) return 2;
+            return 3;
+          }
+
+          final int r = rank(a).compareTo(rank(b));
+          if (r != 0) return r;
+          final int aMax = a.debitPaisa > a.creditPaisa ? a.debitPaisa : a.creditPaisa;
+          final int bMax = b.debitPaisa > b.creditPaisa ? b.debitPaisa : b.creditPaisa;
+          final int m = bMax.compareTo(aMax);
+          if (m != 0) return m;
+          return _accById(a.accountId).name.compareTo(_accById(b.accountId).name);
+        });
+      final String counterparty = otherLines.isNotEmpty
+          ? _accById(otherLines.first.accountId).name
+          : acc.name;
+
+      final int feePaisa = e.txKind == TxKind.transfer
+          ? e.lines
+              .where(
+                (_DemoLine l) =>
+                    l.debitPaisa > 0 &&
+                    _accById(l.accountId).accountType == AccountType.expense,
+              )
+              .fold<int>(0, (int s, _DemoLine l) => s + l.debitPaisa)
+          : 0;
+      final Set<String> creditFundingAccounts = e.lines
+          .where((_DemoLine l) {
+            final AccountType t = _accById(l.accountId).accountType;
+            return l.creditPaisa > 0 &&
+                (t == AccountType.asset || t == AccountType.liability);
+          })
+          .map((_DemoLine l) => l.accountId)
+          .toSet();
+
+      built.add(
+        AccountStatementEntry(
+          id: e.id,
+          entryDate: e.entryDate,
+          createdAt: e.createdAt,
+          txKind: e.txKind,
+          counterpartyName: counterparty,
+          description: e.description,
+          attributedMemberId: e.attributedMemberId,
+          memberName: _memberById(e.attributedMemberId)?.displayName ?? '',
+          deltaPaisa: delta,
+          runningBalancePaisa: running,
+          feePaisa: feePaisa,
+          isSplit: creditFundingAccounts.length > 1,
+        ),
+      );
+    }
+
+    final DateTime farFuture = DateTime(2100, 1, 1);
+    return AccountStatementData(
+      account: StatementAccountSummary(
+        id: acc.id,
+        name: acc.name,
+        accountType: acc.accountType,
+        subtype: acc.subtype,
+        balancePaisa: _accountBalanceAsOf(acc.id, farFuture),
+        isArchived: acc.isArchived,
+      ),
+      startDate: normStart,
+      endDate: normEnd,
+      openingBalancePaisa: openingPaisa,
+      totalInPaisa: totalIn,
+      totalOutPaisa: totalOut,
+      closingBalancePaisa: running,
+      entries: built.reversed.toList(growable: false),
+    );
   }
 
   @override

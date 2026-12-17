@@ -195,12 +195,14 @@ class TransactionFilter {
     required this.yearMonth,
     this.txKind,
     this.memberId,
+    this.accountId,
     this.searchQuery = '',
   });
 
   final String yearMonth;
   final TxKind? txKind;
   final String? memberId;
+  final String? accountId;
   final String searchQuery;
 
   TransactionFilter copyWith({
@@ -209,12 +211,15 @@ class TransactionFilter {
     bool clearTxKind = false,
     String? memberId,
     bool clearMemberId = false,
+    String? accountId,
+    bool clearAccountId = false,
     String? searchQuery,
   }) {
     return TransactionFilter(
       yearMonth: yearMonth ?? this.yearMonth,
       txKind: clearTxKind ? null : (txKind ?? this.txKind),
       memberId: clearMemberId ? null : (memberId ?? this.memberId),
+      accountId: clearAccountId ? null : (accountId ?? this.accountId),
       searchQuery: searchQuery ?? this.searchQuery,
     );
   }
@@ -227,10 +232,12 @@ class TransactionFilter {
           yearMonth == other.yearMonth &&
           txKind == other.txKind &&
           memberId == other.memberId &&
+          accountId == other.accountId &&
           searchQuery == other.searchQuery;
 
   @override
-  int get hashCode => Object.hash(yearMonth, txKind, memberId, searchQuery);
+  int get hashCode =>
+      Object.hash(yearMonth, txKind, memberId, accountId, searchQuery);
 }
 
 /// Payload for calling `post_transaction` or `void_or_replace_transaction` RPCs.
@@ -575,6 +582,30 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         );
       }).toList();
 
+      final String? filterAccountId =
+          (filter.accountId != null && filter.accountId!.isNotEmpty)
+              ? filter.accountId
+              : null;
+      int? accountDeltaPaisa;
+      if (filterAccountId != null) {
+        final List<_LineView> matchingLines = lines
+            .where((_LineView l) => l.accountId == filterAccountId)
+            .toList();
+        if (matchingLines.isEmpty) {
+          continue;
+        }
+        final bool isLiability =
+            matchingLines.first.accountType == AccountType.liability;
+        accountDeltaPaisa = matchingLines.fold<int>(
+          0,
+          (int sum, _LineView l) =>
+              sum +
+              (isLiability
+                  ? (l.creditPaisa - l.debitPaisa)
+                  : (l.debitPaisa - l.creditPaisa)),
+        );
+      }
+
       final List<_LineView> transferFeeLines = txKind == TxKind.transfer
           ? (lines
                 .where(
@@ -641,6 +672,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         feePaisa: feePaisa,
         feeAccountId: feeAccountId,
         feeAccountName: feeAccountName,
+        accountDeltaPaisa: accountDeltaPaisa,
       );
 
       if (search.isNotEmpty) {
@@ -1000,6 +1032,12 @@ class TransactionFilterNotifier extends Notifier<TransactionFilter> {
     state = (memberId == null || memberId.isEmpty)
         ? state.copyWith(clearMemberId: true)
         : state.copyWith(memberId: memberId);
+  }
+
+  void setAccountId(String? accountId) {
+    state = (accountId == null || accountId.isEmpty)
+        ? state.copyWith(clearAccountId: true)
+        : state.copyWith(accountId: accountId);
   }
 
   void setSearchQuery(String query) {
