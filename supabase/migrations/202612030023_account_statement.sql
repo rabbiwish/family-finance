@@ -18,6 +18,7 @@ DECLARE
   v_acc            public.accounts;
   v_is_liability   boolean;
   v_opening_paisa  bigint := 0;
+  v_current_paisa  bigint := 0;
   v_total_in       bigint := 0;
   v_total_out      bigint := 0;
   v_closing_paisa  bigint := 0;
@@ -186,13 +187,29 @@ BEGIN
   INTO v_total_in, v_total_out, v_closing_paisa, v_entries
   FROM with_running AS wr;
 
+  SELECT COALESCE(
+    SUM(
+      CASE
+        WHEN v_is_liability THEN jl.credit_paisa - jl.debit_paisa
+        ELSE jl.debit_paisa - jl.credit_paisa
+      END
+    ),
+    0
+  )::bigint
+  INTO v_current_paisa
+  FROM public.journal_lines AS jl
+  JOIN public.journal_entries AS je ON je.id = jl.journal_entry_id
+  WHERE jl.account_id = p_account_id
+    AND je.family_id = p_family_id
+    AND je.status = 'POSTED';
+
   RETURN jsonb_build_object(
     'account', jsonb_build_object(
       'id', v_acc.id,
       'name', v_acc.name,
       'account_type', v_acc.account_type,
       'subtype', v_acc.subtype,
-      'balance_paisa', v_acc.balance_paisa,
+      'balance_paisa', v_current_paisa,
       'is_archived', v_acc.is_archived
     ),
     'start_date', p_start_date,

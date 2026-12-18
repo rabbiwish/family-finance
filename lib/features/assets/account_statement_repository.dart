@@ -93,4 +93,4 @@ final accountStatementProvider =
         startDate: query.startDate,
         endDate: query.endDate,
       );
-});
+}, retry: (int _, Object _) => null);
