@@ -321,6 +321,15 @@ void main() {
       expect(find.byKey(const Key('statement_pdf_button')), findsOneWidget);
       expect(find.byKey(const Key('statement_date_range_button')),
           findsOneWidget);
+      // Day-by-day grouped slot headers are rendered
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w.key is ValueKey<String> &&
+              (w.key as ValueKey<String>).value.startsWith('statement_day_header_'),
+        ),
+        findsAtLeastNWidgets(1),
+      );
     });
   });
 }

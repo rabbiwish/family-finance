@@ -99,6 +99,59 @@ class _AccountStatementScreenState
     return '$day ${strings.monthName(d.month)} $year';
   }
 
+  String _formatDayHeader(DateTime d, AppStrings strings, AppLocale locale) {
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime yesterday = today.subtract(const Duration(days: 1));
+    final DateTime target = DateTime(d.year, d.month, d.day);
+    final String fullDate = _formatShortDate(d, strings, locale);
+    if (target == today) {
+      return '${strings.today} · $fullDate';
+    }
+    if (target == yesterday) {
+      return '${strings.yesterday} · $fullDate';
+    }
+    return fullDate;
+  }
+
+  List<_StatementDayGroup> _groupByDay(List<AccountStatementEntry> entries) {
+    final Map<DateTime, List<AccountStatementEntry>> buckets =
+        <DateTime, List<AccountStatementEntry>>{};
+    final List<DateTime> orderedDays = <DateTime>[];
+    for (final AccountStatementEntry e in entries) {
+      final DateTime day = DateTime(
+        e.entryDate.year,
+        e.entryDate.month,
+        e.entryDate.day,
+      );
+      final List<AccountStatementEntry>? existing = buckets[day];
+      if (existing == null) {
+        buckets[day] = <AccountStatementEntry>[e];
+        orderedDays.add(day);
+      } else {
+        existing.add(e);
+      }
+    }
+    return orderedDays.map((DateTime day) {
+      final List<AccountStatementEntry> dayEntries = buckets[day]!;
+      int dayIn = 0;
+      int dayOut = 0;
+      for (final AccountStatementEntry e in dayEntries) {
+        if (e.deltaPaisa > 0) {
+          dayIn += e.deltaPaisa;
+        } else if (e.deltaPaisa < 0) {
+          dayOut += -e.deltaPaisa;
+        }
+      }
+      return _StatementDayGroup(
+        date: day,
+        entries: dayEntries,
+        dayInPaisa: dayIn,
+        dayOutPaisa: dayOut,
+      );
+    }).toList(growable: false);
+  }
+
   Future<void> _exportPdf({
     required AccountStatementData statement,
     required String familyName,
@@ -353,48 +406,111 @@ class _AccountStatementScreenState
                         ),
                       )
                     else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: AppTheme.elevatedCardDecoration(radius: 20),
-                        child: Column(
-                          children: List<Widget>.generate(
-                            data.entries.length,
-                            (int index) {
-                              final AccountStatementEntry entry =
-                                  data.entries[index];
-                              return Column(
-                                children: <Widget>[
-                                  _StatementEntryRow(
-                                    entry: entry,
-                                    isLiability: data.account.isLiability,
-                                    dateLabel: _formatShortDate(
-                                      entry.entryDate,
-                                      strings,
-                                      locale,
+                      ..._groupByDay(data.entries).map((_StatementDayGroup group) {
+                        final bool isLiability = data.account.isLiability;
+                        final Color inColor = isLiability
+                            ? AppColors.expenseRed
+                            : AppColors.incomeGreen;
+                        final Color outColor = isLiability
+                            ? AppColors.incomeGreen
+                            : AppColors.expenseRed;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Padding(
+                                key: Key(
+                                  'statement_day_header_${formatSqlDate(group.date)}',
+                                ),
+                                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        _formatDayHeader(
+                                          group.date,
+                                          strings,
+                                          locale,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
                                     ),
-                                    strings: strings,
-                                    locale: locale,
-                                    currencySymbol: currencySymbol,
-                                    hideBalances: hideBalances,
-                                    onTap: familyId.isEmpty
-                                        ? null
-                                        : () => _openEntryDetail(
-                                              entry,
-                                              familyId,
-                                              query,
-                                            ),
+                                    if (!hideBalances) ...<Widget>[
+                                      if (group.dayInPaisa > 0)
+                                        Text(
+                                          '+${PaisaFormatter.format(group.dayInPaisa, symbol: currencySymbol, locale: locale)}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: inColor,
+                                          ),
+                                        ),
+                                      if (group.dayInPaisa > 0 &&
+                                          group.dayOutPaisa > 0)
+                                        const SizedBox(width: 8),
+                                      if (group.dayOutPaisa > 0)
+                                        Text(
+                                          '-${PaisaFormatter.format(group.dayOutPaisa, symbol: currencySymbol, locale: locale)}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: outColor,
+                                          ),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 4,
+                                ),
+                                decoration: AppTheme.elevatedCardDecoration(
+                                  radius: 20,
+                                ),
+                                child: Column(
+                                  children: List<Widget>.generate(
+                                    group.entries.length,
+                                    (int index) {
+                                      final AccountStatementEntry entry =
+                                          group.entries[index];
+                                      return Column(
+                                        children: <Widget>[
+                                          _StatementEntryRow(
+                                            entry: entry,
+                                            isLiability: isLiability,
+                                            strings: strings,
+                                            locale: locale,
+                                            currencySymbol: currencySymbol,
+                                            hideBalances: hideBalances,
+                                            onTap: familyId.isEmpty
+                                                ? null
+                                                : () => _openEntryDetail(
+                                                      entry,
+                                                      familyId,
+                                                      query,
+                                                    ),
+                                          ),
+                                          if (index < group.entries.length - 1)
+                                            const Divider(height: 1),
+                                        ],
+                                      );
+                                    },
                                   ),
-                                  if (index < data.entries.length - 1)
-                                    const Divider(height: 1),
-                                ],
-                              );
-                            },
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                   ],
                 ),
               ),
@@ -636,11 +752,24 @@ class _SummaryMetric extends StatelessWidget {
   }
 }
 
+class _StatementDayGroup {
+  const _StatementDayGroup({
+    required this.date,
+    required this.entries,
+    required this.dayInPaisa,
+    required this.dayOutPaisa,
+  });
+
+  final DateTime date;
+  final List<AccountStatementEntry> entries;
+  final int dayInPaisa;
+  final int dayOutPaisa;
+}
+
 class _StatementEntryRow extends StatelessWidget {
   const _StatementEntryRow({
     required this.entry,
     required this.isLiability,
-    required this.dateLabel,
     required this.strings,
     required this.locale,
     required this.currencySymbol,
@@ -650,7 +779,6 @@ class _StatementEntryRow extends StatelessWidget {
 
   final AccountStatementEntry entry;
   final bool isLiability;
-  final String dateLabel;
   final AppStrings strings;
   final AppLocale locale;
   final String currencySymbol;
@@ -677,7 +805,6 @@ class _StatementEntryRow extends StatelessWidget {
     );
 
     final String subtitle = <String>[
-      dateLabel,
       if (entry.memberName.trim().isNotEmpty) entry.memberName.trim(),
       if (entry.description.trim().isNotEmpty) entry.description.trim(),
     ].join(' · ');
