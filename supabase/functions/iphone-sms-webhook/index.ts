@@ -103,13 +103,21 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ status: 'duplicate_ignored', id: dupRow.id }, 200);
     }
 
-    // 3. Load active family accounts & map to compact codes
-    const { data: accRows } = await admin
-      .from('accounts')
-      .select('id, name, account_type, subtype')
-      .eq('family_id', familyId)
-      .eq('is_archived', false)
-      .eq('is_system', false);
+    // 3. Load active family accounts & member display name
+    const [{ data: accRows }, { data: memberRow }] = await Promise.all([
+      admin
+        .from('accounts')
+        .select('id, name, account_type, subtype')
+        .eq('family_id', familyId)
+        .eq('is_archived', false)
+        .eq('is_system', false),
+      admin
+        .from('family_members')
+        .select('display_name')
+        .eq('id', memberId)
+        .maybeSingle(),
+    ]);
+    const ownerName = String(memberRow?.display_name ?? '').trim();
 
     const accounts = (accRows ?? []) as Array<{
       id: string;
@@ -164,12 +172,25 @@ Deno.serve(async (req: Request) => {
 
     const modelName = (Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite').trim();
     const prompt = `Extract Bangladeshi bank/bKash/MFS transaction from this SMS into strict JSON.
+Phone Owner: ${ownerName || 'Unknown'} (prefer this member's wallet when multiple wallets share the same bank/MFS name, e.g. bKash)
 Sender: ${sender || 'Unknown'}
 SMS: ${message}
 
 Wallets (use code): ${wallets.join(', ')}
 Expense Categories (use code): ${expenses.join(', ')}
 Income Categories (use code): ${incomes.join(', ')}
+
+Bangladeshi Banking SMS Category Rules (IMPORTANT):
+- "paid ... to mobile no. 01..." / "mobile recharge" / "flexiload" / "top-up" / "GP/Robi/Banglalink/Airtel/Teletalk" => MUST pick Mobile Recharge category (মোবাইল রিচার্জ).
+- "Lazz Pharma / Tamanna / Pharmacy / Medicine / Hospital / Diagnostic / Ibn Sina / Popular / Square" => Medicine/Health category (ওষুধ ও ফার্মেসি).
+- "Swapno / Shwapno / Agora / Meena Bazar / Unimart / Chaldal" => Grocery category (মুদি বাজার).
+- "DESCO / DPDC / NESCO / Palli Bidyut / BPDB / WZPDCL" => Electricity Bill (বিদ্যুৎ বিল).
+- "Titas / Bakhrabad / Karnaphuli / Gas" => Gas Bill (গ্যাস বিল).
+- "WASA" => Water Bill (পানির বিল).
+- "Link3 / Carnival / Amber / Dot / ISP / Internet" => Internet Bill (ইন্টারনেট বিল).
+- "Foodpanda / KFC / Pizza / Restaurant / Cafe / Coffee" => Restaurant/Dining (রেস্টুরেন্টে খাওয়া).
+- "Uber / Pathao / CNG / Bus / Train / Shohoz" => Transport (যাতায়াত).
+- Only use Miscellaneous (খুচরা ও বিবিধ খরচ) if NO specific category matches.
 
 Return ONLY valid JSON:
 {"is_transaction":true,"tx_kind":"EXPENSE"|"INCOME"|"TRANSFER","amount_taka":number,"fee_taka":number,"from_code":"W1|I1","to_code":"E1|W2","description":"short clean merchant/note"}

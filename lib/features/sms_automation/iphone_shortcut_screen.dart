@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/models/accounting_models.dart';
-import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -13,7 +11,7 @@ import 'sms_automation_models.dart';
 import 'sms_automation_repository.dart';
 
 /// Option 1 — 3-Step Guided iPhone Apple Shortcuts SMS Setup + Live Test +
-/// Review/Auto-Save Mode Toggle + Pending SMS 1-Tap Approval.
+/// Review/Auto-Save Mode Toggle.
 class IphoneShortcutScreen extends ConsumerStatefulWidget {
   const IphoneShortcutScreen({super.key});
 
@@ -26,7 +24,6 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
   bool _isTesting = false;
   bool _isUpdatingAutoPost = false;
   bool _isRegenerating = false;
-  final Set<String> _approvingIds = <String>{};
 
   Future<void> _copyText(String value, String toast) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -78,103 +75,15 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
     }
   }
 
-  Future<void> _approveEntry(
-    PendingSmsEntry entry,
-    ActiveFamilyContext membership,
-    FamilyLedgerMetadata? meta,
-    AppLocale locale,
-  ) async {
-    final bool bn = locale == AppLocale.bn;
-    final List<FamilyAccount> accounts =
-        meta?.accounts ?? const <FamilyAccount>[];
-    String? fromId = entry.fromAccountId;
-    String? toId = entry.toAccountId;
-
-    if (fromId == null) {
-      for (final FamilyAccount a in accounts) {
-        if (!a.isArchived &&
-            !a.isSystem &&
-            a.accountType == AccountType.asset &&
-            a.isLiquid) {
-          fromId = a.id;
-          break;
-        }
-      }
-    }
-    if (toId == null) {
-      for (final FamilyAccount a in accounts) {
-        if (!a.isArchived &&
-            !a.isSystem &&
-            a.accountType ==
-                (entry.txKind == TxKind.income
-                    ? AccountType.income
-                    : AccountType.expense)) {
-          toId = a.id;
-          break;
-        }
-      }
-    }
-
-    if (fromId == null || toId == null || entry.amountPaisa <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            bn
-                ? 'অ্যাকাউন্ট বা খাত পাওয়া যায়নি।'
-                : 'Matching account or category not found.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _approvingIds.add(entry.id));
-    try {
-      await approvePendingCloudSms(
-        ref,
-        entry: entry,
-        membership: membership,
-        fromAccountId: fromId,
-        toAccountId: toId,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              bn ? '✓ লেজারে সফলভাবে যুক্ত হয়েছে!' : '✓ Added to ledger!',
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _approvingIds.remove(entry.id));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
     final ActiveFamilyContext? membership =
         ref.watch(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? meta =
-        ref.watch(familyLedgerMetadataProvider).value;
     final AsyncValue<SmsWebhookConfig?> configAsync =
         ref.watch(smsWebhookConfigProvider);
-    final AsyncValue<List<PendingSmsEntry>> pendingAsync =
-        ref.watch(pendingCloudSmsProvider);
 
-    final String symbol = membership?.family.currencySymbol ?? '৳';
-    final Map<String, String> accNames = <String, String>{
-      for (final FamilyAccount a in (meta?.accounts ?? const <FamilyAccount>[]))
-        a.id: a.name,
-    };
     final double bottomBarPad = MediaQuery.of(context).viewPadding.bottom + 12;
 
     return Scaffold(
@@ -205,9 +114,6 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
               ),
             );
           }
-
-          final List<PendingSmsEntry> pending =
-              pendingAsync.value ?? const <PendingSmsEntry>[];
 
           return Column(
             children: <Widget>[
@@ -418,8 +324,8 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                           ),
                           _GuideLine(
                             bn
-                                ? '• URL ঘরে ধাপ ১-এর লিঙ্ক পেস্ট করুন → Method: POST → Request Body: JSON → Key: "message", Value: "Shortcut Input" → Done!'
-                                : '• Paste Step 1 URL → Method: POST → Body: JSON → Key: "message", Value: "Shortcut Input" → Done!',
+                                ? '• URL ঘরে ধাপ ১-এর লিঙ্ক পেস্ট করুন → Method: POST → Request Body: JSON → Key: "message", Value: "💬 Message" → Done!'
+                                : '• Paste Step 1 URL → Method: POST → Body: JSON → Key: "message", Value: "💬 Message" → Done!',
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -513,128 +419,6 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                               },
                       ),
                     ),
-
-                    // Pending Cloud SMS Queue (if any)
-                    if (pending.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 16),
-                      Text(
-                        bn
-                            ? '📲 রিভিউয়ের অপেক্ষায় (${PaisaFormatter.toLocalizedDigits(pending.length.toString(), locale)}টি)'
-                            : '📲 Pending SMS Review (${pending.length})',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      for (final PendingSmsEntry item in pending)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Container(
-                            padding: const EdgeInsets.all(13),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardWhite,
-                              borderRadius: BorderRadius.circular(15),
-                              border: Border.all(color: AppColors.borderSubtle),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Row(
-                                  children: <Widget>[
-                                    Expanded(
-                                      child: Text(
-                                        '${item.sender} · ${accNames[item.toAccountId] ?? item.description}',
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Text(
-                                      PaisaFormatter.format(
-                                        item.amountPaisa,
-                                        symbol: symbol,
-                                        locale: locale,
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: item.txKind == TxKind.income
-                                            ? AppColors.incomeGreen
-                                            : AppColors.expenseRed,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${accNames[item.fromAccountId] ?? ''} · ${item.description}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: <Widget>[
-                                    OutlinedButton(
-                                      onPressed: () async {
-                                        await ref
-                                            .read(
-                                                smsAutomationRepositoryProvider)
-                                            .dismissEntry(item.id);
-                                        ref.invalidate(pendingCloudSmsProvider);
-                                      },
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 8,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        bn ? 'বাদ দিন' : 'Dismiss',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: ElevatedButton(
-                                        onPressed:
-                                            _approvingIds.contains(item.id)
-                                                ? null
-                                                : () => _approveEntry(
-                                                      item,
-                                                      membership,
-                                                      meta,
-                                                      locale,
-                                                    ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              AppColors.indigoStart,
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          bn ? '✓ লেজারে অ্যাড' : '✓ Add to Ledger',
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
                   ],
                 ),
               ),
