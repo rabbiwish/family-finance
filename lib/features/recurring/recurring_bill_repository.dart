@@ -139,10 +139,13 @@ class RecurringBillRepository {
     int? dueMonth,
     int remindDaysBefore = 1,
     String? note,
+    bool startFromNextCycle = false,
   }) async {
     final String cleanTitle = title.trim();
     final String? cleanNote =
         (note != null && note.trim().isNotEmpty) ? note.trim() : null;
+    final DateTime? initialLastPaid =
+        startFromNextCycle ? DateTime.now() : null;
 
     if (demoMode || _client == null) {
       await _ensureDemoSeeded(familyId);
@@ -159,6 +162,7 @@ class RecurringBillRepository {
         remindDaysBefore: remindDaysBefore,
         note: cleanNote,
         isActive: true,
+        lastPaidOn: initialLastPaid,
         createdBy: 'demo-user-head',
       );
       _demoBills.add(created);
@@ -181,11 +185,34 @@ class RecurringBillRepository {
           'remind_days_before': remindDaysBefore,
           'note': cleanNote,
           'is_active': true,
+          if (initialLastPaid != null)
+            'last_paid_on': formatSqlDate(initialLastPaid),
           'created_by': userId,
         })
         .select()
         .single();
     return RecurringBill.fromJson(row);
+  }
+
+  /// Marks the current billing cycle as skipped/already paid without posting
+  /// any ledger transaction, pushing the next due date to next month/cycle.
+  Future<void> skipCurrentCycle(RecurringBill bill) async {
+    final DateTime today = DateTime.now();
+    if (demoMode || _client == null) {
+      final int idx =
+          _demoBills.indexWhere((RecurringBill b) => b.id == bill.id);
+      if (idx >= 0) {
+        _demoBills[idx] = _demoBills[idx].copyWith(lastPaidOn: today);
+      }
+      return;
+    }
+    await _client
+        .from('recurring_bills')
+        .update(<String, dynamic>{
+          'last_paid_on': formatSqlDate(today),
+          'updated_at': today.toUtc().toIso8601String(),
+        })
+        .eq('id', bill.id);
   }
 
   Future<RecurringBill> updateBill(RecurringBill bill) async {

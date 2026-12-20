@@ -182,6 +182,23 @@ class RecurringBillsScreen extends ConsumerWidget {
                               meta,
                               editing: item.bill,
                             ),
+                      onSkipThisMonth: () async {
+                        await ref
+                            .read(recurringBillRepositoryProvider)
+                            .skipCurrentCycle(item.bill);
+                        ref.invalidate(recurringBillsProvider);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                bn
+                                    ? '✓ "${item.bill.title}" সামনের মাস থেকে চালু করা হয়েছে।'
+                                    : '✓ "${item.bill.title}" moved to next cycle.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -223,6 +240,23 @@ class RecurringBillsScreen extends ConsumerWidget {
                               meta,
                               editing: item.bill,
                             ),
+                      onSkipThisMonth: () async {
+                        await ref
+                            .read(recurringBillRepositoryProvider)
+                            .skipCurrentCycle(item.bill);
+                        ref.invalidate(recurringBillsProvider);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                bn
+                                    ? '✓ "${item.bill.title}" সামনের মাস থেকে চালু করা হয়েছে।'
+                                    : '✓ "${item.bill.title}" moved to next cycle.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -512,6 +546,7 @@ class _RecurringBillCard extends StatelessWidget {
     required this.hideAmount,
     required this.onPay,
     required this.onEdit,
+    this.onSkipThisMonth,
   });
 
   final RecurringBill bill;
@@ -523,6 +558,7 @@ class _RecurringBillCard extends StatelessWidget {
   final bool hideAmount;
   final VoidCallback? onPay;
   final VoidCallback? onEdit;
+  final VoidCallback? onSkipThisMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -702,30 +738,49 @@ class _RecurringBillCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onEdit,
+                    OutlinedButton(
+                      onPressed: onEdit,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        side: const BorderSide(color: AppColors.borderSubtle),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
+                      ),
+                      child: const Icon(Icons.edit_outlined, size: 17),
+                    ),
+                    if (onSkipThisMonth != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      OutlinedButton.icon(
+                        key: Key('skip_recurring_bill_${bill.id}'),
+                        onPressed: onSkipThisMonth,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
+                          foregroundColor: AppColors.indigoStart,
                           side: const BorderSide(color: AppColors.borderSubtle),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
                         ),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        icon: const Icon(Icons.skip_next_rounded, size: 17),
                         label: Text(
-                          bn ? 'এডিট' : 'Edit',
+                          bn ? 'সামনের মাসে' : 'Next month',
                           style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
+                    ],
+                    const SizedBox(width: 8),
                     Expanded(
-                      flex: 2,
                       child: FilledButton.icon(
                         key: Key('pay_recurring_bill_${bill.id}'),
                         onPressed: onPay,
@@ -739,11 +794,12 @@ class _RecurringBillCard extends StatelessWidget {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
-                        icon: const Icon(Icons.bolt_rounded, size: 18),
+                        icon: const Icon(Icons.bolt_rounded, size: 17),
                         label: Text(
-                          bn ? '১-ট্যাপে পে করুন' : 'Pay now',
+                          bn ? 'পে করুন' : 'Pay now',
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1339,6 +1395,8 @@ class _RecurringBillFormSheetState
   int _dueMonth = 1;
   int _remindDaysBefore = 1;
   bool _isActive = true;
+  bool _startFromNextCycle = false;
+  bool _startToggleTouched = false;
   bool _submitting = false;
   String? _error;
 
@@ -1473,6 +1531,7 @@ class _RecurringBillFormSheetState
           dueMonth: _frequency == RecurringFrequency.yearly ? _dueMonth : null,
           remindDaysBefore: _remindDaysBefore,
           note: _noteController.text.trim(),
+          startFromNextCycle: _startFromNextCycle,
         );
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -1731,7 +1790,16 @@ class _RecurringBillFormSheetState
                             ),
                           ),
                     onChanged: (int? v) {
-                      if (v != null) setState(() => _dueDay = v);
+                      if (v != null) {
+                        setState(() {
+                          _dueDay = v;
+                          if (widget.editing == null &&
+                              !_startToggleTouched &&
+                              _frequency == RecurringFrequency.monthly) {
+                            _startFromNextCycle = v < DateTime.now().day;
+                          }
+                        });
+                      }
                     },
                   ),
                 ),
@@ -1800,6 +1868,35 @@ class _RecurringBillFormSheetState
                 ),
               ),
             ),
+            if (widget.editing == null) ...<Widget>[
+              const SizedBox(height: 8),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile.adaptive(
+                  key: const Key('recurring_start_next_month_switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    bn ? 'সামনের মাস থেকে চালু করুন' : 'Start from next cycle',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    bn
+                        ? 'এই মাসের বিল ইতিমধ্যে দিয়ে থাকলে এটি চালু রাখুন (এই মাসে বকেয়া দেখাবে না)'
+                        : 'Skip this cycle if already paid (no overdue alert this month)',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  value: _startFromNextCycle,
+                  activeThumbColor: AppColors.indigoStart,
+                  onChanged: (bool v) => setState(() {
+                    _startToggleTouched = true;
+                    _startFromNextCycle = v;
+                  }),
+                ),
+              ),
+            ],
             if (widget.editing != null) ...<Widget>[
               const SizedBox(height: 8),
               SwitchListTile.adaptive(
