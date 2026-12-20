@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../recurring/recurring_bill_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/transactions_repository.dart';
 
@@ -19,6 +20,7 @@ void invalidateAllLedgerViews(WidgetRef ref) {
   ref.invalidate(transactionsListProvider);
   ref.invalidate(monthlyReportProvider);
   ref.invalidate(periodReportProvider);
+  ref.invalidate(recurringBillsProvider);
 }
 
 /// Observes Supabase Realtime (`journal_entries` & `accounts`) and app

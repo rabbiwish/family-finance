@@ -24,6 +24,7 @@ import 'core/money/paisa_formatter.dart';
 import 'features/dues/dues_models.dart';
 import 'features/dues/dues_repository.dart';
 import 'features/dues/dues_screen.dart';
+import 'features/recurring/recurring_bills_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/family_setup_screen.dart';
@@ -172,6 +173,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/dues',
         builder: (BuildContext context, GoRouterState state) =>
             const DuesScreen(),
+      ),
+      GoRoute(
+        path: '/recurring-bills',
+        builder: (BuildContext context, GoRouterState state) =>
+            const RecurringBillsScreen(),
       ),
       GoRoute(
         path: '/credit-cards',

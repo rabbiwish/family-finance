@@ -19,6 +19,10 @@ const int kDailyReminderNotificationId = 9001;
 const int kDueReminderBaseId = 9100;
 const int kMaxDueReminders = 60;
 
+/// Recurring bill reminders use ids kRecurringBillReminderBaseId .. +kMaxRecurringBillReminders-1.
+const int kRecurringBillReminderBaseId = 9200;
+const int kMaxRecurringBillReminders = 60;
+
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
@@ -368,6 +372,57 @@ class PushNotificationService {
       }
     } catch (e) {
       debugPrint('Due reminder scheduling failed: $e');
+    }
+  }
+
+  /// Replaces every scheduled recurring-bill reminder with [reminders] (Android).
+  /// Each fires at 9:00 AM on its scheduled date; past dates are skipped.
+  Future<void> scheduleRecurringBillReminders(
+    List<({DateTime date, String title, String body})> reminders,
+  ) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await _ensureLocalNotificationsReady();
+    try {
+      if (!_tzReady) {
+        tz_data.initializeTimeZones();
+        _tzReady = true;
+      }
+      for (int i = 0; i < kMaxRecurringBillReminders; i++) {
+        await _localNotifications.cancel(id: kRecurringBillReminderBaseId + i);
+      }
+      final DateTime now = DateTime.now();
+      int slot = 0;
+      for (final ({DateTime date, String title, String body}) r in reminders) {
+        if (slot >= kMaxRecurringBillReminders) {
+          break;
+        }
+        final DateTime at = DateTime(r.date.year, r.date.month, r.date.day, 9);
+        if (!at.isAfter(now)) {
+          continue;
+        }
+        await _localNotifications.zonedSchedule(
+          id: kRecurringBillReminderBaseId + slot,
+          title: r.title,
+          body: r.body,
+          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              kAndroidPushChannelId,
+              'Family Finance Alerts',
+              channelDescription:
+                  'Push announcements, updates, and daily expense reminders.',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+        slot++;
+      }
+    } catch (e) {
+      debugPrint('Recurring bill reminder scheduling failed: $e');
     }
   }
 

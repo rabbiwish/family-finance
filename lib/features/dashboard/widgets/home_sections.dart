@@ -23,6 +23,9 @@ import '../../loans/loan_repository.dart';
 import '../../loans/loans_screen.dart';
 import '../../planning/planning_hub_screen.dart';
 import '../../reconciliation/daily_cash_reconciliation_screen.dart';
+import '../../recurring/recurring_bill_models.dart';
+import '../../recurring/recurring_bill_repository.dart';
+import '../../recurring/recurring_bills_screen.dart';
 import '../../reports/reports_screen.dart';
 
 /// Pushes [path] with go_router when available, otherwise [fallback] with a
@@ -157,6 +160,19 @@ class HomeFeatureGrid extends ConsumerWidget {
         label: bn ? 'ধার-দেনা' : 'Dues',
         onTap: () =>
             openAppRoute(context, '/dues', (_) => const DuesScreen()),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_recurring_bills',
+        icon: Icons.event_repeat_rounded,
+        bg: const Color(0xFFE0F2FE),
+        fg: const Color(0xFF0369A1),
+        label: bn ? 'রেকারিং বিল' : 'Bills',
+        onTap: () => openAppRoute(
+          context,
+          '/recurring-bills',
+          (_) => const RecurringBillsScreen(),
+        ),
       ),
     ];
 
@@ -297,6 +313,8 @@ class HomeTodoCard extends ConsumerWidget {
     final InvestmentsData? investments = ref.watch(investmentsProvider).value;
     final LoansData? loans = ref.watch(loansProvider).value;
     final DuesSummary? dues = ref.watch(duesProvider).value;
+    final List<RecurringBill> recurringBills =
+        ref.watch(recurringBillsProvider).value ?? const <RecurringBill>[];
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
@@ -312,6 +330,38 @@ class HomeTodoCard extends ConsumerWidget {
         PaisaFormatter.toLocalizedDigits(n.toString(), locale);
 
     final List<_TodoItem> items = <_TodoItem>[];
+    for (final RecurringBill bill in recurringBills) {
+      if (!bill.isActive) {
+        continue;
+      }
+      final RecurringBillStatus status =
+          computeRecurringBillStatus(bill, today);
+      if (!status.shouldHighlightOnHome(bill.remindDaysBefore)) {
+        continue;
+      }
+      final String when = status.isOverdue
+          ? (bn ? 'তারিখ পেরিয়ে গেছে' : 'overdue')
+          : (status.daysUntilDue == 0
+                ? (bn ? 'আজই শেষ দিন' : 'due today')
+                : (bn
+                      ? '${digits(status.daysUntilDue)} দিন বাকি'
+                      : '${status.daysUntilDue} days left'));
+      items.add(
+        _TodoItem(
+          icon: Icons.event_repeat_rounded,
+          urgent: status.isOverdue || status.daysUntilDue == 0,
+          title: '${bill.title} — $when',
+          subtitle: bn
+              ? 'বিল ${money(bill.amountPaisa)} · ১-ট্যাপে পে করুন'
+              : 'Bill ${money(bill.amountPaisa)} · Tap to pay',
+          onTap: () => openAppRoute(
+            context,
+            '/recurring-bills',
+            (_) => const RecurringBillsScreen(),
+          ),
+        ),
+      );
+    }
     for (final CreditCard card in cards?.cards ?? const <CreditCard>[]) {
       final CardStatus status = computeCardStatus(
         card,

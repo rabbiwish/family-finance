@@ -12,6 +12,7 @@ import '../admin_control/app_control_repository.dart';
 import '../admin_control/remote_control_gate.dart';
 import '../notifications/notifications_screen.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../recurring/recurring_bill_repository.dart';
 import '../reports/reports_repository.dart';
 import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
@@ -62,6 +63,7 @@ class DashboardScreen extends ConsumerWidget {
         ref.invalidate(transactionsListProvider);
         ref.invalidate(monthlyReportProvider);
         ref.invalidate(periodReportProvider);
+        ref.invalidate(recurringBillsProvider);
         return ref.refresh(dashboardSummaryProvider(selectedYearMonth).future);
       },
       child: SingleChildScrollView(
