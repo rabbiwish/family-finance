@@ -45,6 +45,48 @@ void main() {
       expect(resolveAccountCardColor(bracCustom), const Color(0xFF4F46E5));
     });
 
+    test('sortAccountsBankMfsCash orders Bank -> MFS -> Cash -> Credit Card',
+        () {
+      final List<FamilyAccount> unsorted = const <FamilyAccount>[
+        FamilyAccount(
+          id: 'c1',
+          name: 'Cash- Rabbi',
+          accountType: AccountType.asset,
+          subtype: AccountSubtype.cash,
+        ),
+        FamilyAccount(
+          id: 'cc1',
+          name: 'UCB Card',
+          accountType: AccountType.liability,
+          subtype: AccountSubtype.creditCard,
+        ),
+        FamilyAccount(
+          id: 'm1',
+          name: 'Bkash Mim',
+          accountType: AccountType.asset,
+          subtype: AccountSubtype.mfs,
+        ),
+        FamilyAccount(
+          id: 'b2',
+          name: 'Pubali Bank',
+          accountType: AccountType.asset,
+          subtype: AccountSubtype.bank,
+        ),
+        FamilyAccount(
+          id: 'b1',
+          name: 'Brac Bank',
+          accountType: AccountType.asset,
+          subtype: AccountSubtype.bank,
+        ),
+      ];
+
+      final List<FamilyAccount> sorted = sortAccountsBankMfsCash(unsorted);
+      expect(
+        sorted.map((FamilyAccount a) => a.id).toList(),
+        <String>['b1', 'b2', 'm1', 'c1', 'cc1'],
+      );
+    });
+
     test('DemoLedgerStore persists custom cardColor on create, edit, and reset',
         () async {
       final DemoLedgerStore store = DemoLedgerStore();

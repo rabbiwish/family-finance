@@ -17,6 +17,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
 import '../../core/widgets/split_payment_selector.dart';
 import '../dues/dues_sheets.dart';
+import '../assets/account_card_colors.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
@@ -3025,25 +3026,62 @@ class _AccountSelectorBlock extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
           )
         else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: accounts.map((FamilyAccount acc) {
-              return _ChoicePill(
-                key: Key('account_pill_${acc.id}'),
-                label: acc.name,
-                sublabel: showBalance
-                    ? PaisaFormatter.format(
-                        acc.balancePaisa,
-                        symbol: symbol,
-                        locale: locale,
-                      )
-                    : null,
-                selected: acc.id == selectedId,
-                isDefault: acc.id == defaultId,
-                onTap: () => onSelect(acc.id),
-              );
-            }).toList(),
+          Builder(
+            builder: (BuildContext context) {
+              final List<FamilyAccount> ordered = sortAccountsBankMfsCash(accounts);
+              final List<Widget> rows = <Widget>[];
+              for (int i = 0; i < ordered.length; i += 2) {
+                final FamilyAccount left = ordered[i];
+                final FamilyAccount? right = i + 1 < ordered.length ? ordered[i + 1] : null;
+                rows.add(
+                  Padding(
+                    padding: EdgeInsets.only(bottom: i + 2 < ordered.length ? 8 : 0),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _ChoicePill(
+                            key: Key('account_pill_${left.id}'),
+                            label: left.name,
+                            sublabel: showBalance
+                                ? PaisaFormatter.format(
+                                    left.balancePaisa,
+                                    symbol: symbol,
+                                    locale: locale,
+                                  )
+                                : null,
+                            accentColor: resolveAccountCardColor(left),
+                            selected: left.id == selectedId,
+                            isDefault: left.id == defaultId,
+                            onTap: () => onSelect(left.id),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: right != null
+                              ? _ChoicePill(
+                                  key: Key('account_pill_${right.id}'),
+                                  label: right.name,
+                                  sublabel: showBalance
+                                      ? PaisaFormatter.format(
+                                          right.balancePaisa,
+                                          symbol: symbol,
+                                          locale: locale,
+                                        )
+                                      : null,
+                                  accentColor: resolveAccountCardColor(right),
+                                  selected: right.id == selectedId,
+                                  isDefault: right.id == defaultId,
+                                  onTap: () => onSelect(right.id),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Column(children: rows);
+            },
           ),
         if (canSetDefault)
           Padding(
@@ -3090,70 +3128,123 @@ class _ChoicePill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.accentColor = AppColors.indigoStart,
     this.sublabel,
     this.isDefault = false,
   });
 
   final String label;
   final String? sublabel;
+  final Color accentColor;
   final bool selected;
   final bool isDefault;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final Color darkAccent = darkenAccountColor(accentColor, 0.72);
     final Color fg = selected ? Colors.white : AppColors.textPrimary;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : AppColors.canvasTop,
+          color: selected ? null : accentColor.withValues(alpha: 0.06),
+          gradient: selected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[accentColor, darkAccent],
+                )
+              : null,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+            color: selected
+                ? accentColor
+                : accentColor.withValues(alpha: 0.30),
+            width: selected ? 1.5 : 1,
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (isDefault) ...<Widget>[
-                  Icon(
-                    Icons.star_rounded,
-                    size: 15,
-                    color: selected ? Colors.white : const Color(0xFFF59E0B),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: fg,
-                    ),
-                  ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (!selected)
+                Container(
+                  width: 4,
+                  color: accentColor,
                 ),
-              ],
-            ),
-            if (sublabel != null)
-              Text(
-                sublabel!,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.85)
-                      : AppColors.textSecondary,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          if (isDefault) ...<Widget>[
+                            Icon(
+                              Icons.star_rounded,
+                              size: 14,
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFFF59E0B),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: fg,
+                              ),
+                            ),
+                          ),
+                          if (selected) ...<Widget>[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (sublabel != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            sublabel!,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: selected
+                                  ? Colors.white.withValues(alpha: 0.90)
+                                  : accentColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

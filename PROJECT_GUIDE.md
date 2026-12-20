@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.1.5** (build 16), https://github.com/rabbiwish/family-finance/releases/tag/v1.1.5 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.1.5/family-finance-1.1.5.apk).
+Latest built APK: **1.1.6** (build 17), https://github.com/rabbiwish/family-finance/releases/tag/v1.1.6 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.1.6/family-finance-1.1.6.apk).
 
 **Google Login (Android + iPhone/Web):** Enabled end-to-end via Firebase project `family-finance-app-bd` (`external_google_enabled = true`, `external_google_skip_nonce_check = true`, `site_url = https://rabbiwish.github.io/family-finance/`). Web Client ID `1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com` is the built-in default in `lib/core/supabase/supabase_client_provider.dart` (`kDefaultGoogleWebClientId`), and Android SHA-1/SHA-256 certificates are synced in `android/app/google-services.json`. New users authenticate directly via Google (email sign-up removed); existing email users retain an optional collapsible email/password sign-in section.
 
@@ -530,3 +530,12 @@ Template for new entries:
 - **QuickEntrySheet Option 1 UI (`quick_entry_sheet.dart`):** Automatically selects the #1 most frequent category for new Expense/Income entries (respecting manual taps and edit mode), orders the 7 tiles in the 4×2 grid by live transaction frequency + `More` button, and displays a subtle top-right localized usage count badge (`২২×` / `22×`) on each tile.
 - **Release (`1.1.5+16`):** Bumped version to `1.1.5+16`, built Web PWA & `family-finance-1.1.5.apk`, published GitHub Release `v1.1.5`, synced live `app_remote_config` (`1.1.5`, build 16), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 197/197 passing (including 2 new tests in `test/features/transactions/frequent_categories_test.dart`); live RPC verified returning top 7 frequent categories; Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Colored Uniform 2-Column Accounts in Quick Entry & Bank → MFS → Cash Ordering Everywhere + Release v1.1.6
+**Prompt (summary):** Add each account's custom color to the Quick Entry account selector, enforce a uniform 2-column grid instead of uneven pills, and order accounts consistently everywhere as **Bank → MFS → Cash** (then Credit Card/others).
+**What was done:**
+- **Shared Sorter (`account_card_colors.dart`):** Added `sortAccountsBankMfsCash` ordering `BANK → MFS → CASH → CREDIT_CARD → SAVINGS → FIXED_ASSET → LOAN → OTHER` (alphabetical within each group).
+- **Quick Entry Uniform 2-Column Colored Grid (`quick_entry_sheet.dart`):** Replaced uneven `Wrap` pills in `_AccountSelectorBlock` with a uniform 2-column `Row`/`Expanded` grid using each account's resolved custom color (4px colored left accent bar + soft tint when unselected, full custom gradient + white check when selected).
+- **App-Wide Consistency:** Applied `sortAccountsBankMfsCash` across `QuickEntrySheet`, `AssetsScreen`, and `TransactionsScreen` account filter chips.
+- **Release (`1.1.6+17`):** Bumped version to `1.1.6+17`, built Web PWA & `family-finance-1.1.6.apk`, published GitHub Release `v1.1.6`, synced live `app_remote_config` (`1.1.6`, build 17), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 198/198 passing (including new `sortAccountsBankMfsCash` test in `account_card_design_test.dart`); Web & Android APK builds both exited 0.

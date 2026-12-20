@@ -7,6 +7,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../assets/account_card_colors.dart';
 import '../assets/account_statement_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -115,26 +116,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         metadataAsync.value?.members ?? const <FamilyMember>[];
     final List<FamilyAccount> accounts =
         metadataAsync.value?.accounts ?? const <FamilyAccount>[];
-    final List<FamilyAccount> filterableAccounts = accounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isSystem &&
-              (a.accountType == AccountType.asset ||
-                  a.accountType == AccountType.liability) &&
-              (!a.isArchived || a.balancePaisa != 0),
-        )
-        .toList()
-      ..sort((FamilyAccount a, FamilyAccount b) {
-        int rank(FamilyAccount acc) {
-          if (acc.isLiquid) return 0;
-          if (acc.subtype == AccountSubtype.creditCard) return 1;
-          if (acc.accountType == AccountType.asset) return 2;
-          return 3;
-        }
-
-        final int r = rank(a).compareTo(rank(b));
-        return r != 0 ? r : a.name.compareTo(b.name);
-      });
+    final List<FamilyAccount> filterableAccounts = sortAccountsBankMfsCash(
+      accounts.where(
+        (FamilyAccount a) =>
+            !a.isSystem &&
+            (a.accountType == AccountType.asset ||
+                a.accountType == AccountType.liability) &&
+            (!a.isArchived || a.balancePaisa != 0),
+      ),
+    );
     final FamilyAccount? selectedAccount = filter.accountId == null
         ? null
         : filterableAccounts.cast<FamilyAccount?>().firstWhere(

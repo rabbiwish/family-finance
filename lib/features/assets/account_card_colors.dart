@@ -102,3 +102,42 @@ Color darkenAccountColor(Color base, [double factor = 0.72]) {
     blue: (base.b * factor).clamp(0.0, 1.0),
   );
 }
+
+/// Consistent display ordering across the entire app:
+/// Bank -> MFS -> Cash -> Credit Card -> Savings -> Fixed Asset -> Loan -> Other.
+int accountDisplayOrderRank(AccountSubtype subtype) {
+  switch (subtype) {
+    case AccountSubtype.bank:
+      return 0;
+    case AccountSubtype.mfs:
+      return 1;
+    case AccountSubtype.cash:
+      return 2;
+    case AccountSubtype.creditCard:
+      return 3;
+    case AccountSubtype.savings:
+      return 4;
+    case AccountSubtype.fixedAsset:
+      return 5;
+    case AccountSubtype.loan:
+      return 6;
+    case AccountSubtype.receivable:
+    case AccountSubtype.payable:
+    case AccountSubtype.depositHeld:
+    case AccountSubtype.systemEquity:
+    case AccountSubtype.category:
+      return 7;
+  }
+}
+
+/// Returns a new list sorted consistently: Bank -> MFS -> Cash -> Credit Card -> others.
+List<FamilyAccount> sortAccountsBankMfsCash(Iterable<FamilyAccount> accounts) {
+  final List<FamilyAccount> sorted = accounts.toList();
+  sorted.sort((FamilyAccount a, FamilyAccount b) {
+    final int r = accountDisplayOrderRank(a.subtype)
+        .compareTo(accountDisplayOrderRank(b.subtype));
+    if (r != 0) return r;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+  return sorted;
+}

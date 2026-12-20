@@ -124,31 +124,31 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           )
           .toList();
 
-      final List<FamilyAccount> liquidAccounts = visibleAccounts
-          .where(
-            (FamilyAccount a) =>
-                a.accountType == AccountType.asset &&
-                (a.subtype == AccountSubtype.cash ||
-                    a.subtype == AccountSubtype.bank ||
-                    a.subtype == AccountSubtype.mfs),
-          )
-          .toList();
-      final List<FamilyAccount> savingsAndFixedAccounts = visibleAccounts
-          .where(
-            (FamilyAccount a) =>
-                a.accountType == AccountType.asset &&
-                (a.subtype == AccountSubtype.savings ||
-                    a.subtype == AccountSubtype.fixedAsset),
-          )
-          .toList();
-      final List<FamilyAccount> liabilityAccounts = visibleAccounts
-          .where(
-            (FamilyAccount a) =>
-                a.accountType == AccountType.liability &&
-                (a.subtype == AccountSubtype.loan ||
-                    a.subtype == AccountSubtype.creditCard),
-          )
-          .toList();
+      final List<FamilyAccount> liquidAccounts = sortAccountsBankMfsCash(
+        visibleAccounts.where(
+          (FamilyAccount a) =>
+              a.accountType == AccountType.asset &&
+              (a.subtype == AccountSubtype.cash ||
+                  a.subtype == AccountSubtype.bank ||
+                  a.subtype == AccountSubtype.mfs),
+        ),
+      );
+      final List<FamilyAccount> savingsAndFixedAccounts = sortAccountsBankMfsCash(
+        visibleAccounts.where(
+          (FamilyAccount a) =>
+              a.accountType == AccountType.asset &&
+              (a.subtype == AccountSubtype.savings ||
+                  a.subtype == AccountSubtype.fixedAsset),
+        ),
+      );
+      final List<FamilyAccount> liabilityAccounts = sortAccountsBankMfsCash(
+        visibleAccounts.where(
+          (FamilyAccount a) =>
+              a.accountType == AccountType.liability &&
+              (a.subtype == AccountSubtype.loan ||
+                  a.subtype == AccountSubtype.creditCard),
+        ),
+      );
 
       return <Widget>[
         _NetWorthRatioCard(
