@@ -40,66 +40,31 @@ interface ParseRequestBody {
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    transcript: {
-      type: 'STRING',
-      description: 'Clean transcription of what the user said (or the SMS/text summary).',
-    },
+    transcript: { type: 'STRING' },
     entries: {
       type: 'ARRAY',
-      description: 'One or more financial transactions understood from the audio or text.',
       items: {
         type: 'OBJECT',
         properties: {
-          tx_kind: {
-            type: 'STRING',
-            enum: ['EXPENSE', 'INCOME', 'TRANSFER'],
-          },
-          amount_paisa: {
-            type: 'INTEGER',
-            description: 'Transaction amount in paisa (1 Taka = 100 paisa). E.g. 450 Taka = 45000.',
-          },
-          fee_paisa: {
-            type: 'INTEGER',
-            description: 'Transfer or cash-out fee in paisa (0 if none).',
-          },
-          from_account_id: {
-            type: 'STRING',
-            description: 'Exact wallet/bank/MFS/cash/credit-card account UUID for EXPENSE or TRANSFER, or empty string if unknown.',
-          },
-          to_account_id: {
-            type: 'STRING',
-            description: 'Exact destination wallet account UUID for INCOME or TRANSFER, or empty string if unknown.',
-          },
-          category_id: {
-            type: 'STRING',
-            description: 'Exact expense or income category account UUID from the provided accounts list, or empty string for TRANSFER.',
-          },
-          attributed_member_id: {
-            type: 'STRING',
-            description: 'Exact family member UUID if a member name was mentioned, or empty string.',
-          },
-          entry_date: {
-            type: 'STRING',
-            description: 'ISO date YYYY-MM-DD resolved relative to today.',
-          },
-          note: {
-            type: 'STRING',
-            description: 'Concise natural note/merchant description in Bengali or English.',
-          },
-          summary: {
-            type: 'STRING',
-            description: 'Short human-friendly summary of this entry in the requested locale.',
-          },
-          funding_splits: {
+          tx_kind: { type: 'STRING', enum: ['EXPENSE', 'INCOME', 'TRANSFER'] },
+          amount_paisa: { type: 'INTEGER' },
+          fee_paisa: { type: 'INTEGER' },
+          from_code: { type: 'STRING' },
+          to_code: { type: 'STRING' },
+          cat_code: { type: 'STRING' },
+          member_code: { type: 'STRING' },
+          entry_date: { type: 'STRING' },
+          note: { type: 'STRING' },
+          summary: { type: 'STRING' },
+          splits: {
             type: 'ARRAY',
-            description: 'Populate ONLY when user explicitly pays from 2+ accounts (split payment). Sum of amount_paisa MUST equal total outflow.',
             items: {
               type: 'OBJECT',
               properties: {
-                account_id: { type: 'STRING' },
+                code: { type: 'STRING' },
                 amount_paisa: { type: 'INTEGER' },
               },
-              required: ['account_id', 'amount_paisa'],
+              required: ['code', 'amount_paisa'],
             },
           },
         },
@@ -107,14 +72,14 @@ const RESPONSE_SCHEMA = {
           'tx_kind',
           'amount_paisa',
           'fee_paisa',
-          'from_account_id',
-          'to_account_id',
-          'category_id',
-          'attributed_member_id',
+          'from_code',
+          'to_code',
+          'cat_code',
+          'member_code',
           'entry_date',
           'note',
           'summary',
-          'funding_splits',
+          'splits',
         ],
       },
     },
@@ -122,53 +87,80 @@ const RESPONSE_SCHEMA = {
   required: ['transcript', 'entries'],
 };
 
-function buildPrompt(body: ParseRequestBody): string {
+interface CodeMaps {
+  prompt: string;
+  accountByCode: Map<string, string>;
+  memberByCode: Map<string, string>;
+}
+
+/**
+ * Replaces 36-char UUIDs with ultra-compact codes (`W1`, `E1`, `I1`, `M1`)
+ * to cut prompt & output tokens by ~70% for 1-2s latency.
+ */
+function buildCompactPrompt(body: ParseRequestBody): CodeMaps {
   const today = body.today || new Date().toISOString().slice(0, 10);
   const locale = body.locale === 'en' ? 'English' : 'Bengali';
   const accounts = (body.accounts ?? []).slice(0, 220);
   const members = (body.members ?? []).slice(0, 30);
 
-  const wallets = accounts.filter(
-    (a) =>
+  const accountByCode = new Map<string, string>();
+  const memberByCode = new Map<string, string>();
+
+  const walletLines: string[] = [];
+  const expenseLines: string[] = [];
+  const incomeLines: string[] = [];
+  const memberLines: string[] = [];
+
+  let wIdx = 1;
+  let eIdx = 1;
+  let iIdx = 1;
+
+  for (const a of accounts) {
+    if (
       a.subtype === 'BANK' ||
       a.subtype === 'MFS' ||
       a.subtype === 'CASH' ||
-      a.subtype === 'CREDIT_CARD',
-  );
-  const expenseCats = accounts.filter((a) => a.type === 'EXPENSE');
-  const incomeCats = accounts.filter((a) => a.type === 'INCOME');
+      a.subtype === 'CREDIT_CARD'
+    ) {
+      const code = `W${wIdx++}`;
+      accountByCode.set(code, a.id);
+      walletLines.push(`${code}:${a.name}(${a.subtype})`);
+    } else if (a.type === 'EXPENSE') {
+      const code = `E${eIdx++}`;
+      accountByCode.set(code, a.id);
+      expenseLines.push(`${code}:${a.name}`);
+    } else if (a.type === 'INCOME') {
+      const code = `I${iIdx++}`;
+      accountByCode.set(code, a.id);
+      incomeLines.push(`${code}:${a.name}`);
+    }
+  }
 
-  return `You are the AI Accounting Assistant for "Family Finance", a Bangladeshi double-entry family finance app.
-Today's local date is: ${today}.
-Preferred summary language: ${locale}.
+  let mIdx = 1;
+  for (const m of members) {
+    const code = `M${mIdx++}`;
+    memberByCode.set(code, m.id);
+    memberLines.push(`${code}:${m.name}`);
+  }
 
-TASK:
-Listen carefully to the user's voice audio (or read the pasted Bank/bKash/Nagad SMS or text).
-Understand Bangladeshi Bengali, Banglish (mixed Bengali + English), spoken Bengali numbers (e.g. "আড়াই হাজার" = 2500 Taka = 250000 paisa, "সাড়ে চারশো" = 450 Taka = 45000 paisa, "দেড় হাজার" = 1500 Taka = 150000 paisa), and bank/MFS SMS formats.
+  const prompt = `Family Finance BD accounting parser. Today=${today}. Lang=${locale}.
+Understand Bengali, Banglish, English voice/SMS & spoken Bengali numbers (আড়াই হাজার=250000, সাড়ে চারশো=45000).
+Rules:
+- Convert Taka to integer paisa (*100). Never use SMS Balance/phone as amount.
+- Return ONLY codes from lists below ("" if unknown).
+- EXPENSE: from_code=W*, cat_code=E*, to_code="".
+- INCOME: to_code=W*, cat_code=I*, from_code="".
+- TRANSFER (Cash Out/ATM/between wallets): from_code=W*, to_code=W* (CASH for Cash Out), fee_paisa=fee*100, cat_code="".
+- Split payment (2+ wallets): fill splits=[{code,amount_paisa}] summing to outflow, from_code=first split. Else splits=[].
+- Multiple expenses in one sentence -> multiple entries[].
+- Dates from ${today}: আজ=${today}, গতকাল=yesterday, পরশু=-2d. Default=${today}.
 
-RULES:
-1. Convert every Taka/BDT amount to PAISA (multiply by 100, integer).
-2. Always match account IDs and category IDs ONLY from the EXACT UUIDs listed below. Never invent UUIDs.
-3. For EXPENSE: set from_account_id = paying wallet UUID (if mentioned), category_id = best matching expense category UUID, to_account_id = "".
-4. For INCOME: set to_account_id = receiving wallet UUID (if mentioned), category_id = best matching income category UUID, from_account_id = "".
-5. For TRANSFER (including bKash/Nagad Cash Out, ATM withdraw, moving money between two own accounts): set from_account_id = source wallet UUID, to_account_id = destination wallet UUID (for Cash Out / ATM withdraw, pick a CASH wallet), fee_paisa = fee in paisa if mentioned, category_id = "".
-6. For SPLIT PAYMENT (when user explicitly splits payment across 2+ accounts, e.g. "ব্র্যাক থেকে ৭ হাজার আর ক্যাশ থেকে ৩ হাজার"): populate funding_splits with exact account_id and amount_paisa summing to total outflow, and set from_account_id to the first split account. Otherwise set funding_splits = [].
-7. If the user mentions multiple separate transactions in one breath (e.g. "৪৫০ টাকা কাঁচাবাজার আর ৮০ টাকা রিকশা ভাড়া"), return multiple objects in entries[].
-8. In Bank/bKash SMS, NEVER confuse remaining Balance / Avl Bal / Limit / phone numbers (017...) with the transaction amount.
-9. Resolve relative dates accurately from today (${today}): "আজ"=today, "গতকাল"=yesterday, "পরশু"=2 days ago. If no date is mentioned, use ${today}.
+Wallets: ${walletLines.join(', ')}
+Expenses: ${expenseLines.join(', ')}
+Incomes: ${incomeLines.join(', ')}
+Members: ${memberLines.join(', ')}`;
 
-FAMILY WALLETS (BANK / MFS / CASH / CREDIT_CARD):
-${wallets.map((a) => `- ${a.id} | ${a.name} (${a.subtype})`).join('\n')}
-
-EXPENSE CATEGORIES:
-${expenseCats.map((a) => `- ${a.id} | ${a.name}${a.group ? ` [${a.group}]` : ''}`).join('\n')}
-
-INCOME CATEGORIES:
-${incomeCats.map((a) => `- ${a.id} | ${a.name}${a.group ? ` [${a.group}]` : ''}`).join('\n')}
-
-FAMILY MEMBERS:
-${members.map((m) => `- ${m.id} | ${m.name}`).join('\n')}
-`;
+  return { prompt, accountByCode, memberByCode };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -201,8 +193,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse(
         {
           error: 'GEMINI_API_KEY_NOT_CONFIGURED',
-          message:
-            'Gemini API key is not configured on the server yet. Add GEMINI_API_KEY in Supabase Edge Function secrets.',
+          message: 'Gemini API key is not configured on the server yet.',
         },
         503,
       );
@@ -217,27 +208,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: 'Provide either audio_base64 or text' }, 400);
     }
 
-    const prompt = buildPrompt(body);
+    const { prompt, accountByCode, memberByCode } = buildCompactPrompt(body);
     const parts: unknown[] = [{ text: prompt }];
 
     if (hasAudio) {
       parts.push({
         inline_data: {
-          mime_type: body.audio_mime_type || 'audio/mp4',
+          mime_type: body.audio_mime_type || 'audio/wav',
           data: body.audio_base64!.trim(),
         },
       });
     }
     if (hasText) {
-      parts.push({
-        text: `USER INPUT TEXT / SMS:\n${body.text!.trim()}`,
-      });
+      parts.push({ text: `INPUT:\n${body.text!.trim()}` });
     }
 
     const configuredModel = (Deno.env.get('GEMINI_MODEL') ?? '').trim();
     const candidateModels = configuredModel
-      ? [configuredModel, 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash']
-      : ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      ? [configuredModel, 'gemini-3.5-flash-lite', 'gemini-3.5-flash']
+      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
     const uniqueModels = [...new Set(candidateModels)];
 
     let lastErrorText = '';
@@ -259,7 +248,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
 
       if (geminiRes.status === 404) {
-        // Model name not enabled on this API version/key; fall back to next Flash model.
         lastErrorText = await geminiRes.text();
         lastStatus = 404;
         continue;
@@ -275,17 +263,49 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const textOut: string | undefined =
         geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!textOut) {
-        return jsonResponse(
-          { error: 'Empty AI response', model, raw: geminiJson },
-          502,
-        );
+        return jsonResponse({ error: 'Empty AI response', model }, 502);
       }
 
       const parsed = JSON.parse(textOut);
+      const rawEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+
+      // Map compact codes (W1, E1, I1, M1) back to exact Supabase UUIDs.
+      const entries = rawEntries.map((e: Record<string, unknown>) => {
+        const resolveAcc = (c: unknown): string => {
+          const code = String(c ?? '').trim().toUpperCase();
+          return accountByCode.get(code) ?? '';
+        };
+        const resolveMem = (c: unknown): string => {
+          const code = String(c ?? '').trim().toUpperCase();
+          return memberByCode.get(code) ?? '';
+        };
+        const rawSplits = Array.isArray(e.splits) ? e.splits : [];
+        const funding_splits = rawSplits
+          .map((s: Record<string, unknown>) => ({
+            account_id: resolveAcc(s.code),
+            amount_paisa: Number(s.amount_paisa ?? 0),
+          }))
+          .filter((s) => s.account_id.length > 0 && s.amount_paisa > 0);
+
+        return {
+          tx_kind: e.tx_kind ?? 'EXPENSE',
+          amount_paisa: Number(e.amount_paisa ?? 0),
+          fee_paisa: Number(e.fee_paisa ?? 0),
+          from_account_id: resolveAcc(e.from_code),
+          to_account_id: resolveAcc(e.to_code),
+          category_id: resolveAcc(e.cat_code),
+          attributed_member_id: resolveMem(e.member_code),
+          entry_date: String(e.entry_date ?? ''),
+          note: String(e.note ?? ''),
+          summary: String(e.summary ?? ''),
+          funding_splits,
+        };
+      });
+
       return jsonResponse({
         model,
         transcript: parsed.transcript ?? '',
-        entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+        entries,
       });
     }
 

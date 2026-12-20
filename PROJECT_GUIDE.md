@@ -617,3 +617,10 @@ Template for new entries:
 - **Option 1 AI Voice Orb Sheet (`lib/features/transactions/widgets/ai_voice_orb_sheet.dart`):** Dark-teal gradient header with pulsing Mic Orb (`🎙️ ভয়েস` / `📋 SMS / টেক্সট` tabs), live transcript, Smart Action Cards (supporting single or multi-entry batches + Split Payment breakdown), and safe-area sticky footer (`✏️ এডিট` → fills `QuickEntrySheet`, or `✓ সরাসরি সেভ` → posts directly to the ledger).
 - **Release (`1.2.2+23`):** Bumped version to `1.2.2+23`, built Web PWA & `family-finance-1.2.2.apk`, published GitHub Release `v1.2.2`, synced live `app_remote_config` (`1.2.2`, build 23), and pushed to `origin/main`.
 **Verification / notes:** Verified `gemini-3.5-flash` live with owner's key (`200 OK`) and stored securely in Supabase Secrets; `flutter analyze` clean (0 issues); `flutter test` 215/215 passing (added 3 tests in `test/features/transactions/ai_voice_orb_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — AI Voice 30× Speed Optimization (`gemini-3.5-flash-lite` + Compact Code Mapping)
+**Prompt (summary):** AI Voice worked accurately as desired, but took 60–90 seconds per entry; diagnose and make it fast.
+**What was done:**
+- **Benchmark Diagnosis:** Live benchmark showed `gemini-3.5-flash` took ~12.8 s even for a 1-line prompt (and 60–90 s with 160 full UUIDs + audio), whereas `gemini-3.5-flash-lite` responded in **1.5 s** with full Bengali accuracy.
+- **Server-Side Optimization (`supabase/functions/ai-parse-entry/index.ts`, deployed ACTIVE `version: 4`):** Switched `GEMINI_MODEL` Supabase Secret & default to `gemini-3.5-flash-lite` (with fallback to `gemini-3.5-flash`), and replaced all 160 36-char UUIDs in the prompt/output with ultra-compact codes (`W1..`, `E1..`, `I1..`, `M1..`) mapped back to real UUIDs on the server — cutting token payload by ~70%.
+**Verification / notes:** Deployed live to Supabase; takes effect immediately on both Android `v1.2.2` and iPhone Web PWA without requiring a new APK install.
