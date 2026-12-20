@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-/// Current compiled app binary version. Must match `pubspec.yaml` (`1.2.5+26`).
-const String kAppVersionName = '1.2.5';
-const int kAppBuildNumber = 26;
+/// Current compiled app binary version. Must match `pubspec.yaml` (`1.2.6+27`).
+const String kAppVersionName = '1.2.6';
+const int kAppBuildNumber = 27;
 
 /// Supported announcement visual severity levels.
 enum AnnouncementType {

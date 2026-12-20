@@ -30,6 +30,7 @@ import '../../recurring/recurring_bill_models.dart';
 import '../../recurring/recurring_bill_repository.dart';
 import '../../recurring/recurring_bills_screen.dart';
 import '../../reports/reports_screen.dart';
+import '../../zakat/zakat_calculator_screen.dart';
 
 /// Pushes [path] with go_router when available, otherwise [fallback] with a
 /// plain [Navigator] (widget tests mount screens without a router).
@@ -188,6 +189,19 @@ class HomeFeatureGrid extends ConsumerWidget {
           context,
           '/receipts',
           (_) => const ReceiptVaultScreen(),
+        ),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_zakat',
+        icon: Icons.mosque_rounded,
+        bg: const Color(0xFFECFDF5),
+        fg: const Color(0xFF047857),
+        label: bn ? 'যাকাত' : 'Zakat',
+        onTap: () => openAppRoute(
+          context,
+          '/zakat',
+          (_) => const ZakatCalculatorScreen(),
         ),
       ),
     ];

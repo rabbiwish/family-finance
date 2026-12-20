@@ -39,6 +39,7 @@ import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
 import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
+import 'features/zakat/zakat_calculator_screen.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
@@ -184,6 +185,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/receipts',
         builder: (BuildContext context, GoRouterState state) =>
             const ReceiptVaultScreen(),
+      ),
+      GoRoute(
+        path: '/zakat',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ZakatCalculatorScreen(),
       ),
       GoRoute(
         path: '/credit-cards',
