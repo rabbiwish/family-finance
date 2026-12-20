@@ -6,6 +6,8 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/grouped_category_picker.dart';
+import '../assets/account_card_colors.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/transactions_repository.dart';
 import 'sms_automation_models.dart';
@@ -203,9 +205,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
     final List<FamilyAccount> allAccounts =
         meta?.accounts ?? const <FamilyAccount>[];
 
-    final List<FamilyAccount> wallets = filterAllowedSourceAccounts(
-      allAccounts,
-      membership.member,
+    final List<FamilyAccount> wallets = sortAccountsBankMfsCash(
+      filterAllowedSourceAccounts(allAccounts, membership.member),
     );
     final List<FamilyAccount> expenseCats = allAccounts
         .where(
@@ -223,6 +224,13 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
               a.accountType == AccountType.income,
         )
         .toList();
+
+    final List<CategoryUsageStat> freqExpense =
+        ref.read(frequentCategoriesProvider(TxKind.expense)).value ??
+            const <CategoryUsageStat>[];
+    final List<CategoryUsageStat> freqIncome =
+        ref.read(frequentCategoriesProvider(TxKind.income)).value ??
+            const <CategoryUsageStat>[];
 
     TxKind kind = entry.txKind;
     final TextEditingController amountCtrl = TextEditingController(
@@ -256,7 +264,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardWhite,
+      backgroundColor: AppColors.canvasTop,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -270,227 +278,635 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                 18;
             final List<FamilyAccount> activeCats =
                 kind == TxKind.income ? incomeCats : expenseCats;
+            final FamilyAccount? selectedCat = activeCats
+                .where((FamilyAccount c) => c.id == selectedCategoryId)
+                .cast<FamilyAccount?>()
+                .firstOrNull;
+            final int liveAmountPaisa =
+                PaisaFormatter.parseToPaisa(amountCtrl.text) ?? 0;
+
+            // Top 4 frequent suggestions excluding currently selected category.
+            final List<CategoryUsageStat> stats =
+                kind == TxKind.income ? freqIncome : freqExpense;
+            final List<FamilyAccount> quickChips = <FamilyAccount>[];
+            for (final CategoryUsageStat s in stats) {
+              if (s.accountId == selectedCategoryId) continue;
+              final FamilyAccount? match = activeCats
+                  .where((FamilyAccount c) => c.id == s.accountId)
+                  .cast<FamilyAccount?>()
+                  .firstOrNull;
+              if (match != null) quickChips.add(match);
+              if (quickChips.length >= 4) break;
+            }
+            if (quickChips.length < 4) {
+              for (final FamilyAccount c in activeCats) {
+                if (c.id == selectedCategoryId ||
+                    quickChips.any((FamilyAccount q) => q.id == c.id)) {
+                  continue;
+                }
+                quickChips.add(c);
+                if (quickChips.length >= 4) break;
+              }
+            }
+
+            final Color selCatColor = selectedCat == null
+                ? AppColors.indigoStart
+                : colorForCategoryGroup(selectedCat.categoryGroup);
+            final IconData selCatIcon = selectedCat == null
+                ? Icons.category_rounded
+                : iconForSubCategory(
+                    name: selectedCat.name,
+                    group: selectedCat.categoryGroup,
+                    accountType: selectedCat.accountType,
+                  );
 
             return SafeArea(
               top: false,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.borderSubtle,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      bn ? '✏️ SMS এন্ট্রি এডিট করুন' : '✏️ Edit SMS Entry',
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.borderSubtle),
-                      ),
-                      child: Text(
-                        entry.rawMessage,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: ChoiceChip(
-                            label: Text(bn ? 'খরচ' : 'Expense'),
-                            selected: kind == TxKind.expense,
-                            onSelected: (_) => setModalState(() {
-                              kind = TxKind.expense;
-                              selectedCategoryId =
-                                  pickCategory(kind, selectedCategoryId);
-                            }),
+              child: ClipRRect(
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // Option 1: Premium Emerald Header with live Amount & SMS Quote
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 14, 16),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xFF064E3B),
+                              Color(0xFF0B6E5F),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ChoiceChip(
-                            label: Text(bn ? 'আয়' : 'Income'),
-                            selected: kind == TxKind.income,
-                            onSelected: (_) => setModalState(() {
-                              kind = TxKind.income;
-                              selectedCategoryId =
-                                  pickCategory(kind, selectedCategoryId);
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const Key('cloud_sms_edit_amount_input'),
-                      controller: amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: bn ? 'পরিমাণ ($symbol)' : 'Amount ($symbol)',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (wallets.isNotEmpty)
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedWalletId,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: bn ? 'অ্যাকাউন্ট' : 'Account',
-                        ),
-                        items: wallets
-                            .map(
-                              (FamilyAccount a) => DropdownMenuItem<String>(
-                                value: a.id,
-                                child: Text(
-                                  a.name,
-                                  overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Center(
+                              child: Container(
+                                width: 38,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (String? v) =>
-                            setModalState(() => selectedWalletId = v),
-                      ),
-                    const SizedBox(height: 10),
-                    if (activeCats.isNotEmpty)
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedCategoryId,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: bn ? 'খাত (ক্যাটাগরি)' : 'Category',
-                        ),
-                        items: activeCats
-                            .map(
-                              (FamilyAccount c) => DropdownMenuItem<String>(
-                                value: c.id,
-                                child: Text(
-                                  c.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (String? v) =>
-                            setModalState(() => selectedCategoryId = v),
-                      ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: descCtrl,
-                      decoration: InputDecoration(
-                        labelText: bn ? 'বিবরণ / নোট' : 'Description / Note',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      key: const Key('cloud_sms_edit_save_btn'),
-                      onPressed: isSaving
-                          ? null
-                          : () async {
-                              final int? paisa =
-                                  PaisaFormatter.parseToPaisa(amountCtrl.text);
-                              if (paisa == null ||
-                                  paisa <= 0 ||
-                                  selectedWalletId == null ||
-                                  selectedCategoryId == null) {
-                                return;
-                              }
-                              setModalState(() => isSaving = true);
-                              try {
-                                final PendingSmsEntry edited = PendingSmsEntry(
-                                  id: entry.id,
-                                  familyId: entry.familyId,
-                                  sender: entry.sender,
-                                  rawMessage: entry.rawMessage,
-                                  txKind: kind,
-                                  amountPaisa: paisa,
-                                  fromAccountId: kind == TxKind.income
-                                      ? selectedCategoryId
-                                      : selectedWalletId,
-                                  toAccountId: kind == TxKind.income
-                                      ? selectedWalletId
-                                      : selectedCategoryId,
-                                  description: descCtrl.text.trim(),
-                                  entryDate: entry.entryDate,
-                                );
-                                await approvePendingCloudSms(
-                                  ref,
-                                  entry: edited,
-                                  membership: membership,
-                                  fromAccountId: edited.fromAccountId!,
-                                  toAccountId: edited.toAccountId!,
-                                );
-                                if (ctx.mounted) Navigator.of(ctx).pop();
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        bn
-                                            ? '✓ এডিট করে লেজারে সেভ হয়েছে!'
-                                            : '✓ Saved to ledger!',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                setModalState(() => isSaving = false);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(e.toString())),
-                                  );
-                                }
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: isSaving
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              bn ? '✓ সেভ ও লেজারে অ্যাড' : '✓ Save & Add to Ledger',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                    ),
-                  ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    bn
+                                        ? '✨ SMS এন্ট্রি এডিট'
+                                        : '✨ Edit SMS Entry',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  PaisaFormatter.format(
+                                    liveAmountPaisa,
+                                    symbol: symbol,
+                                    locale: locale,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFDE68A),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: () => Navigator.of(ctx).pop(),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 20,
+                                      color:
+                                          Colors.white.withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Text(
+                                '📩 ${entry.rawMessage}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.white,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 14, 16, bottomInset),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            // Segmented Expense / Income Switcher
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE2E8F0),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => setModalState(() {
+                                        kind = TxKind.expense;
+                                        selectedCategoryId = pickCategory(
+                                          kind,
+                                          selectedCategoryId,
+                                        );
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: kind == TxKind.expense
+                                              ? AppColors.expenseRed
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                        ),
+                                        child: Text(
+                                          bn ? 'খরচ' : 'Expense',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: kind == TxKind.expense
+                                                ? Colors.white
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => setModalState(() {
+                                        kind = TxKind.income;
+                                        selectedCategoryId = pickCategory(
+                                          kind,
+                                          selectedCategoryId,
+                                        );
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: kind == TxKind.income
+                                              ? AppColors.incomeGreen
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                        ),
+                                        child: Text(
+                                          bn ? 'আয়' : 'Income',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: kind == TxKind.income
+                                                ? Colors.white
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Amount Input
+                            TextField(
+                              key: const Key('cloud_sms_edit_amount_input'),
+                              controller: amountCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              onChanged: (_) => setModalState(() {}),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: AppColors.cardWhite,
+                                prefixText: '$symbol ',
+                                labelText:
+                                    bn ? 'পরিমাণ ($symbol)' : 'Amount ($symbol)',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Colored Account Pills (Bank -> MFS -> Cash)
+                            if (wallets.isNotEmpty) ...<Widget>[
+                              Text(
+                                bn ? 'অ্যাকাউন্ট' : 'Account',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: wallets.map((FamilyAccount acc) {
+                                    final bool sel = acc.id == selectedWalletId;
+                                    final Color accColor =
+                                        resolveAccountCardColor(acc);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: GestureDetector(
+                                        onTap: () => setModalState(
+                                          () => selectedWalletId = acc.id,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: sel
+                                                ? accColor
+                                                : AppColors.cardWhite,
+                                            borderRadius:
+                                                BorderRadius.circular(11),
+                                            border: Border.all(
+                                              color: sel
+                                                  ? accColor
+                                                  : AppColors.borderSubtle,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              if (sel) ...<Widget>[
+                                                const Icon(
+                                                  Icons.check_rounded,
+                                                  size: 14,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 4),
+                                              ] else ...<Widget>[
+                                                Container(
+                                                  width: 8,
+                                                  height: 8,
+                                                  decoration: BoxDecoration(
+                                                    color: accColor,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                              ],
+                                              Text(
+                                                acc.name,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: sel
+                                                      ? Colors.white
+                                                      : AppColors.textPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+
+                            // Option 1: Searchable Grouped Category Selector Card
+                            if (activeCats.isNotEmpty) ...<Widget>[
+                              Text(
+                                bn ? 'খাত (ক্যাটাগরি)' : 'Category',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              InkWell(
+                                key: const Key('cloud_sms_category_picker_btn'),
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () async {
+                                  final FamilyAccount? picked =
+                                      await showGroupedCategoryPicker(
+                                    ctx,
+                                    categories: activeCats,
+                                    selectedCategoryId: selectedCategoryId,
+                                    locale: locale,
+                                    accountType: kind == TxKind.income
+                                        ? AccountType.income
+                                        : AccountType.expense,
+                                  );
+                                  if (picked != null) {
+                                    setModalState(
+                                      () => selectedCategoryId = picked.id,
+                                    );
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cardWhite,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: AppColors.indigoStart,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: selCatColor.withValues(
+                                            alpha: 0.14,
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          selCatIcon,
+                                          color: selCatColor,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            if (selectedCat?.categoryGroup !=
+                                                null)
+                                              Text(
+                                                selectedCat!.categoryGroup!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            Text(
+                                              selectedCat?.name ??
+                                                  (bn
+                                                      ? 'খাত নির্বাচন করুন'
+                                                      : 'Select category'),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE3F2EF),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            const Icon(
+                                              Icons.search_rounded,
+                                              size: 14,
+                                              color: AppColors.indigoStart,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              bn ? 'খুঁজুন' : 'Search',
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.indigoStart,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+
+                              // Quick Frequent Suggestion Chips
+                              if (quickChips.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 8),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: quickChips.map((FamilyAccount c) {
+                                      final Color cc =
+                                          colorForCategoryGroup(c.categoryGroup);
+                                      final IconData ci = iconForSubCategory(
+                                        name: c.name,
+                                        group: c.categoryGroup,
+                                        accountType: c.accountType,
+                                      );
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 6),
+                                        child: ActionChip(
+                                          avatar: Icon(ci, size: 15, color: cc),
+                                          label: Text(
+                                            c.name,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          backgroundColor: AppColors.cardWhite,
+                                          side: const BorderSide(
+                                            color: AppColors.borderSubtle,
+                                          ),
+                                          onPressed: () => setModalState(
+                                            () => selectedCategoryId = c.id,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                            ],
+
+                            // Description / Note Field
+                            TextField(
+                              controller: descCtrl,
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: AppColors.cardWhite,
+                                labelText:
+                                    bn ? 'বিবরণ / নোট' : 'Description / Note',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Primary Save CTA
+                            ElevatedButton(
+                              key: const Key('cloud_sms_edit_save_btn'),
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final int? paisa =
+                                          PaisaFormatter.parseToPaisa(
+                                        amountCtrl.text,
+                                      );
+                                      if (paisa == null ||
+                                          paisa <= 0 ||
+                                          selectedWalletId == null ||
+                                          selectedCategoryId == null) {
+                                        return;
+                                      }
+                                      setModalState(() => isSaving = true);
+                                      try {
+                                        final PendingSmsEntry edited =
+                                            PendingSmsEntry(
+                                          id: entry.id,
+                                          familyId: entry.familyId,
+                                          sender: entry.sender,
+                                          rawMessage: entry.rawMessage,
+                                          txKind: kind,
+                                          amountPaisa: paisa,
+                                          fromAccountId: kind == TxKind.income
+                                              ? selectedCategoryId
+                                              : selectedWalletId,
+                                          toAccountId: kind == TxKind.income
+                                              ? selectedWalletId
+                                              : selectedCategoryId,
+                                          description: descCtrl.text.trim(),
+                                          entryDate: entry.entryDate,
+                                        );
+                                        await approvePendingCloudSms(
+                                          ref,
+                                          entry: edited,
+                                          membership: membership,
+                                          fromAccountId: edited.fromAccountId!,
+                                          toAccountId: edited.toAccountId!,
+                                        );
+                                        if (ctx.mounted) {
+                                          Navigator.of(ctx).pop();
+                                        }
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                bn
+                                                    ? '✓ এডিট করে লেজারে সেভ হয়েছে!'
+                                                    : '✓ Saved to ledger!',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        setModalState(() => isSaving = false);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(e.toString()),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.indigoStart,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: isSaving
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      bn
+                                          ? '✓ সেভ ও লেজারে অ্যাড করুন'
+                                          : '✓ Save & Add to Ledger',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
