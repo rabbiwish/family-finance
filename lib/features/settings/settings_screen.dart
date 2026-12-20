@@ -17,6 +17,7 @@ import '../assets/assets_repository.dart';
 import '../assets/head_account_sheets.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
+import '../auto_inbox/bank_notification_service.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../dashboard/widgets/home_sections.dart';
 import '../notifications/notifications_screen.dart';
@@ -743,6 +744,90 @@ class SettingsScreen extends ConsumerWidget {
                                   ),
                                 ],
                               ),
+                            ),
+                            const Divider(height: 1),
+                            Builder(
+                              builder: (BuildContext _) {
+                                final bool listenerOn = ref
+                                        .watch(bankListenerEnabledProvider)
+                                        .value ??
+                                    false;
+                                final bool bn = strings.isBengali;
+                                return Material(
+                                  type: MaterialType.transparency,
+                                  child: ListTile(
+                                    key: const Key('settings_auto_bank_tile'),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 4,
+                                    ),
+                                    leading: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: listenerOn
+                                            ? const Color(0xFFDCFCE7)
+                                            : const Color(0xFFE0F2FE),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(
+                                        Icons.bolt_rounded,
+                                        color: listenerOn
+                                            ? AppColors.incomeGreen
+                                            : const Color(0xFF0369A1),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      bn
+                                          ? 'অটো ব্যাংক ও বিকাশ ডিটেক্টর'
+                                          : 'Auto Bank & bKash Detector',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      listenerOn
+                                          ? (bn
+                                                ? 'চালু আছে · ১০০% অফলাইন ও প্রাইভেট'
+                                                : 'Active · 100% offline & private')
+                                          : (bn
+                                                ? 'বিকাশ/ব্যাংক SMS এলে হোমে ১-ট্যাপ অ্যালার্ট পাবেন'
+                                                : 'Detect bKash/bank alerts for 1-tap posting'),
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    trailing: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: listenerOn
+                                            ? const Color(0xFFDCFCE7)
+                                            : AppColors.indigoStart,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        listenerOn
+                                            ? (bn ? 'চালু ✓' : 'On ✓')
+                                            : (bn ? 'চালু করুন' : 'Enable'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: listenerOn
+                                              ? AppColors.incomeGreen
+                                              : Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    onTap: () async {
+                                      await ref
+                                          .read(bankNotificationServiceProvider)
+                                          .openListenerSettings();
+                                      ref.invalidate(bankListenerEnabledProvider);
+                                    },
+                                  ),
+                                );
+                              },
                             ),
                           ],
                       ],

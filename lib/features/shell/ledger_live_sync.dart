@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client_provider.dart';
+import '../auto_inbox/bank_notification_service.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../receipts/receipt_repository.dart';
@@ -23,6 +24,8 @@ void invalidateAllLedgerViews(WidgetRef ref) {
   ref.invalidate(periodReportProvider);
   ref.invalidate(recurringBillsProvider);
   ref.invalidate(familyReceiptsProvider);
+  ref.invalidate(pendingBankNotificationsProvider);
+  ref.invalidate(bankListenerEnabledProvider);
 }
 
 /// Observes Supabase Realtime (`journal_entries` & `accounts`) and app

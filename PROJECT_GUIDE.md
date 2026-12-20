@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.2.4** (build 25), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.4 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.4/family-finance-1.2.4.apk).
+Latest built APK: **1.2.5** (build 26), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.5 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.5/family-finance-1.2.5.apk).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -643,3 +643,14 @@ Template for new entries:
 - **Option 5 Integration:** Added 3rd tab `📷 রিসিট` (Camera/Gallery via `image_picker: ^1.2.4` + Warranty Tracker chips `নেই/৬ মাস/১ বছর/২ বছর/৩ বছর`) in `AiVoiceOrbSheet`, 3-pill AI bar (`AI ভয়েস | রিসিট | SMS`) in `QuickEntrySheet`, attached receipt viewer card in `TransactionDetailSheet`, `রিসিট ভল্ট` tile in `HomeFeatureGrid`, and expiring warranty alerts in `HomeTodoCard`.
 - **Release (`1.2.4+25`):** Bumped version to `1.2.4+25`, built Web PWA & `family-finance-1.2.4.apk`, published GitHub Release `v1.2.4`, synced live `app_remote_config` (`1.2.4`, build 25), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 219/219 passing (including 2 new tests in `test/features/receipts/receipt_vault_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Phase 4: Android Auto Bank & bKash Notification Parser (Option 1) + Release v1.2.5
+**Prompt (summary):** After reviewing 6 designs for Phase 4 (**Android Auto Bank/bKash Notification Parser**, 100% private/offline and Play-Store friendly), owner selected **Option 1 — Home Dashboard Auto-Capture Banner + Pending Review Sheet**.
+**What was done:**
+- **Native Android `BankNotificationListenerService` (`android/.../BankNotificationListenerService.kt`, `MainActivity.kt`, `AndroidManifest.xml`):** Play-Store friendly `NotificationListenerService` capturing Bangladeshi Bank/MFS transaction alerts (`bKash`, `Nagad`, `Rocket`, `Brac Bank`, `Pubali`, `UCB`, `City`, `DBBL`, `EBL`, etc.) strictly offline in local `SharedPreferences` (filters out OTP/PIN/verification codes, de-duplicates within 5 minutes, exposes `com.familyfinance/bank_notifications` `MethodChannel`).
+- **Option 1 Dashboard Banner & Review Sheet (`lib/features/auto_inbox/`):**
+  - `bank_notification_service.dart`: Safe cross-platform `MethodChannel` bridge + `bankListenerEnabledProvider` & `pendingBankNotificationsProvider`.
+  - `auto_inbox_banner_and_sheet.dart`: `AutoBankInboxBanner` (shown on Home only when pending items exist) opening `AutoBankReviewSheet` with 0ms offline parsing via `SmartEntryParser`, source badges (`bKash`/`UCB`/etc.), fee display, and 1-tap `✓ লেজারে অ্যাড` / `✏️ এডিট` / `✕` dismiss actions.
+- **Settings & Sync Integration:** Added 1-tap `অটো ব্যাংক ও বিকাশ ডিটেক্টর` Notification Access enable tile in `SettingsScreen` (Android) and wired `pendingBankNotificationsProvider` into pull-to-refresh & `LedgerLiveSyncHost`.
+- **Release (`1.2.5+26`):** Bumped version to `1.2.5+26`, built Web PWA & `family-finance-1.2.5.apk`, published GitHub Release `v1.2.5`, synced live `app_remote_config` (`1.2.5`, build 26), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 220/220 passing (including 360px widget test in `test/features/auto_inbox/auto_bank_inbox_test.dart`); Web & Android APK builds both exited 0.

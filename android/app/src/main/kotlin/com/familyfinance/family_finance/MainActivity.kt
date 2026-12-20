@@ -12,9 +12,48 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val updaterChannel = "com.familyfinance/app_updater"
+    private val bankNotifChannel = "com.familyfinance/bank_notifications"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bankNotifChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isListenerEnabled" -> {
+                        val enabled = Settings.Secure.getString(
+                            contentResolver,
+                            "enabled_notification_listeners"
+                        ) ?: ""
+                        result.success(enabled.contains(packageName))
+                    }
+                    "openListenerSettings" -> {
+                        try {
+                            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SETTINGS_ERROR", e.message, null)
+                        }
+                    }
+                    "getPendingNotifications" -> {
+                        result.success(BankNotificationListenerService.getPendingJson(applicationContext))
+                    }
+                    "removeNotification" -> {
+                        val id = call.argument<String>("id")
+                        if (!id.isNullOrBlank()) {
+                            BankNotificationListenerService.removeById(applicationContext, id)
+                        }
+                        result.success(true)
+                    }
+                    "clearAll" -> {
+                        BankNotificationListenerService.clearAll(applicationContext)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
