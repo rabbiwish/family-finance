@@ -188,6 +188,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     DateTime? openingDate,
     String? clientTxId,
     String? categoryGroup,
+    String? cardColor,
   }) async =>
       'acc-new';
 
@@ -232,6 +233,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required String name,
     required bool isArchived,
     String? categoryGroup,
+    String? cardColor,
   }) async {}
 
   @override

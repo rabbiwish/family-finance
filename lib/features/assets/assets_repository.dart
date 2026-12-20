@@ -109,6 +109,7 @@ abstract class AssetsAndSettingsRepository {
     DateTime? openingDate,
     String? clientTxId,
     String? categoryGroup,
+    String? cardColor,
   });
 
   Future<void> updateAccount({
@@ -116,6 +117,7 @@ abstract class AssetsAndSettingsRepository {
     required String name,
     required bool isArchived,
     String? categoryGroup,
+    String? cardColor,
   });
 
   Future<String> revalueAsset({
@@ -182,6 +184,7 @@ class SupabaseAssetsAndSettingsRepository
     DateTime? openingDate,
     String? clientTxId,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     final SupabaseClient client = _requireClient();
     final dynamic result = await client.rpc(
@@ -197,6 +200,7 @@ class SupabaseAssetsAndSettingsRepository
             openingDate != null ? formatSqlDate(openingDate) : null,
         'p_client_tx_id': clientTxId,
         'p_category_group': categoryGroup,
+        'p_card_color': cardColor,
       },
     );
     return result as String;
@@ -208,6 +212,7 @@ class SupabaseAssetsAndSettingsRepository
     required String name,
     required bool isArchived,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     final SupabaseClient client = _requireClient();
     await client.rpc(
@@ -217,6 +222,7 @@ class SupabaseAssetsAndSettingsRepository
         'p_name': name.trim(),
         'p_is_archived': isArchived,
         'p_category_group': categoryGroup,
+        'p_card_color': cardColor,
       },
     );
   }

@@ -309,6 +309,7 @@ class FamilyAccount {
     this.isSystem = false,
     this.isArchived = false,
     this.balancePaisa = 0,
+    this.cardColor,
   });
 
   final String id;
@@ -322,6 +323,7 @@ class FamilyAccount {
   final bool isSystem;
   final bool isArchived;
   final int balancePaisa;
+  final String? cardColor;
 
   bool get isJoint => ownerMemberId == null;
 
@@ -344,6 +346,7 @@ class FamilyAccount {
       isSystem: (json['is_system'] as bool?) ?? false,
       isArchived: (json['is_archived'] as bool?) ?? false,
       balancePaisa: _asInt(json['balance_paisa']),
+      cardColor: json['card_color'] as String?,
     );
   }
 
@@ -359,6 +362,7 @@ class FamilyAccount {
         'is_system': isSystem,
         'is_archived': isArchived,
         'balance_paisa': balancePaisa,
+        'card_color': cardColor,
       };
 
   @override
@@ -376,7 +380,8 @@ class FamilyAccount {
           ownerIsActive == other.ownerIsActive &&
           isSystem == other.isSystem &&
           isArchived == other.isArchived &&
-          balancePaisa == other.balancePaisa;
+          balancePaisa == other.balancePaisa &&
+          cardColor == other.cardColor;
 
   @override
   int get hashCode => Object.hash(
@@ -391,6 +396,7 @@ class FamilyAccount {
         isSystem,
         isArchived,
         balancePaisa,
+        cardColor,
       );
 }
 

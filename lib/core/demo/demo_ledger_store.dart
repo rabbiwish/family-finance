@@ -64,6 +64,7 @@ class _DemoAccountRecord {
     this.ownerMemberId,
     this.isSystem = false,
     this.sortOrder = 0,
+    this.cardColor,
   });
 
   final String id;
@@ -75,6 +76,7 @@ class _DemoAccountRecord {
   final bool isSystem;
   bool isArchived = false;
   final int sortOrder;
+  String? cardColor;
 }
 
 /// Fully interactive, strictly balanced in-memory double-entry ledger used when
@@ -705,6 +707,7 @@ class DemoLedgerStore
       isSystem: a.isSystem,
       isArchived: a.isArchived,
       balancePaisa: _accountBalanceAsOf(a.id, asOf),
+      cardColor: a.cardColor,
     );
   }
 
@@ -1318,9 +1321,11 @@ class DemoLedgerStore
     DateTime? openingDate,
     String? clientTxId,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     final String id = _uuid.v4();
     final String? trimmedGroup = categoryGroup?.trim();
+    final String? trimmedColor = cardColor?.trim();
     _accounts.add(
       _DemoAccountRecord(
         id: id,
@@ -1332,6 +1337,9 @@ class DemoLedgerStore
             : trimmedGroup,
         ownerMemberId: ownerMemberId,
         sortOrder: _accounts.length + 1,
+        cardColor: (trimmedColor == null || trimmedColor.isEmpty)
+            ? null
+            : trimmedColor.toUpperCase(),
       ),
     );
     if (openingBalancePaisa > 0) {
@@ -1367,6 +1375,7 @@ class DemoLedgerStore
     required String name,
     required bool isArchived,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     final _DemoAccountRecord acc = _accById(accountId);
     acc.name = name.trim();
@@ -1374,6 +1383,11 @@ class DemoLedgerStore
     if (categoryGroup != null) {
       final String trimmedGroup = categoryGroup.trim();
       acc.categoryGroup = trimmedGroup.isEmpty ? null : trimmedGroup;
+    }
+    if (cardColor != null) {
+      final String trimmedColor = cardColor.trim();
+      acc.cardColor =
+          trimmedColor.isEmpty ? null : trimmedColor.toUpperCase();
     }
   }
 

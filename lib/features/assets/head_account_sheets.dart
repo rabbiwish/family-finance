@@ -14,6 +14,7 @@ import '../onboarding/onboarding_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'account_card_colors.dart';
 import 'assets_repository.dart';
 
 /// Maps Supabase RPC error codes for account, asset, member, and lock actions
@@ -182,6 +183,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
 
   _SubtypeOption _selected = _options[1]; // BANK default
   String? _ownerMemberId; // null => Joint
+  String? _selectedColorHex; // null => auto default
   DateTime _openingDate = DateTime.now();
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -310,6 +312,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             openingBalancePaisa: openingBalancePaisa,
             openingDate: openingBalancePaisa > 0 ? _openingDate : null,
             clientTxId: _clientTxId,
+            cardColor: _selectedColorHex,
           );
       invalidateAfterAccountMutation(ref);
       if (mounted) {
@@ -452,6 +455,13 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
                       '${strings.dateLabel}: ${_formatDate(_openingDate, strings, locale)}',
                     ),
                   ),
+                ),
+                const SizedBox(height: 14),
+                _AccountColorPickerSection(
+                  selectedHex: _selectedColorHex,
+                  strings: strings,
+                  onSelected: (String? hex) =>
+                      setState(() => _selectedColorHex = hex),
                 ),
                 if (_errorMessage != null) ...<Widget>[
                   const SizedBox(height: 12),
@@ -767,6 +777,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   late final TextEditingController _nameController;
   late bool _isArchived;
   late final TextEditingController _balanceController;
+  String? _selectedColorHex;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -775,6 +786,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
     super.initState();
     _nameController = TextEditingController(text: widget.account.name);
     _isArchived = widget.account.isArchived;
+    _selectedColorHex = widget.account.cardColor;
     _balanceController = TextEditingController(
       text: _plainAmount(widget.account.balancePaisa),
     );
@@ -838,6 +850,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
             accountId: widget.account.id,
             name: name,
             isArchived: _isArchived,
+            cardColor: _selectedColorHex ?? '',
           );
       invalidateAfterAccountMutation(ref);
       if (mounted) {
@@ -956,6 +969,13 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
               ),
             ),
           ],
+          const SizedBox(height: 14),
+          _AccountColorPickerSection(
+            selectedHex: _selectedColorHex,
+            strings: strings,
+            onSelected: (String? hex) =>
+                setState(() => _selectedColorHex = hex),
+          ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1145,4 +1165,118 @@ String _formatDate(DateTime date, AppStrings strings, AppLocale locale) {
     locale,
   );
   return '$day ${strings.monthName(date.month)} $year';
+}
+
+
+class _AccountColorPickerSection extends StatelessWidget {
+  const _AccountColorPickerSection({
+    required this.selectedHex,
+    required this.strings,
+    required this.onSelected,
+  });
+
+  final String? selectedHex;
+  final AppStrings strings;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? normalized = selectedHex?.trim().toUpperCase();
+    return Container(
+      key: const Key('account_color_picker_section'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.canvasTop,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.palette_outlined,
+                size: 16,
+                color: AppColors.indigoStart,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  strings.isBengali ? 'কার্ডের রঙ বাছুন' : 'Card Color',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+              if (normalized != null && normalized.isNotEmpty)
+                InkWell(
+                  key: const Key('account_color_reset_auto'),
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => onSelected(null),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      strings.isBengali ? 'ডিফল্ট' : 'Auto',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.indigoStart,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: kAccountColorPresets.map((AccountColorPreset preset) {
+              final bool isSelected = normalized == preset.hex.toUpperCase();
+              return Tooltip(
+                message: strings.isBengali ? preset.labelBn : preset.labelEn,
+                child: InkWell(
+                  key: Key('account_color_swatch_${preset.hex.substring(1)}'),
+                  customBorder: const CircleBorder(),
+                  onTap: () => onSelected(preset.hex),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: preset.color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.textPrimary
+                            : Colors.white,
+                        width: isSelected ? 2.5 : 1.5,
+                      ),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: preset.color.withValues(alpha: 0.30),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: isSelected
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 17,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
 }

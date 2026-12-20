@@ -198,6 +198,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     DateTime? openingDate,
     String? clientTxId,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     createAccountCalls++;
     lastCreatedAccountName = name;
@@ -273,6 +274,7 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required String name,
     required bool isArchived,
     String? categoryGroup,
+    String? cardColor,
   }) async {
     updateAccountCalls++;
     lastUpdatedAccountId = accountId;

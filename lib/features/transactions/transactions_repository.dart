@@ -432,7 +432,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         .from('accounts')
         .select(
           'id, name, account_type, subtype, category_group, '
-          'owner_member_id, is_system, is_archived, sort_order',
+          'owner_member_id, is_system, is_archived, sort_order, card_color',
         )
         .eq('family_id', familyId)
         .order('sort_order', ascending: true)
@@ -504,6 +504,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
         isSystem: (row['is_system'] as bool?) ?? false,
         isArchived: (row['is_archived'] as bool?) ?? false,
         balancePaisa: balancePaisa,
+        cardColor: row['card_color'] as String?,
       );
     }).toList();
 
