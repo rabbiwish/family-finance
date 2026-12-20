@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.2.9** (build 30), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.9 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.9/family-finance-1.2.9.apk).
+Latest built APK: **1.3.0** (build 31), https://github.com/rabbiwish/family-finance/releases/tag/v1.3.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.3.0/family-finance-1.3.0.apk).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -691,3 +691,12 @@ Template for new entries:
 - **Option 1 UI & Home Banner (`lib/features/sms_automation/`):** Added `IphoneShortcutScreen` (`/iphone-shortcut`, reachable from Settings `🍎 iPhone SMS শর্টকাট অটোমেশন`), 1-tap copyable webhook URL & BD bank sender chips, hands-free auto-save toggle, live `🧪 টেস্ট SMS` verifier, and `CloudSmsInboxBanner` on `DashboardScreen`.
 - **Release (`1.2.9+30`):** Bumped version to `1.2.9+30`, built Web PWA & `family-finance-1.2.9.apk`, published GitHub Release `v1.2.9`, synced live `app_remote_config` (`1.2.9`, build 30), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 232/232 passing (including 2 new unit + 360px widget tests in `test/iphone_shortcut_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Android Banking App Push Notification Upgrade + Home SMS Edit Sheet (Option 1) + Recurring Next-Month Start + Release v1.3.0
+**Prompt (summary):** Upgraded Android NotificationListener to capture push notifications from all major Bangladeshi banking/MFS apps (bKash, Nagad, Rocket, Pubali PI Banking, BRAC Astha, UCB Unet/Upay, Citytouch, DBBL NexusPay, EBL Skybanking, Islami Bank CellFin) with 1-tap Gemini AI category matching, moved iPhone SMS review & Option 1 searchable Edit Sheet onto Home, improved AI category matching for BD bank SMS, and added "Start from next month" / 1-tap "Move to next month" for Recurring Bills.
+**What was done:**
+- **Android Push Notification Upgrade (`BankNotificationListenerService.kt`, `auto_inbox_banner_and_sheet.dart`):** Added package-level detection for 17+ Bangladeshi banking/MFS apps (including Pubali PI Banking, BRAC Astha, UCB, Citytouch, NexusPay, Skybanking, CellFin, bKash, Nagad) and 1-tap `✨ AI খাত` Gemini AI matching inside `AutoBankReviewSheet`.
+- **Home SMS Review & Option 1 Searchable Edit Sheet (`cloud_sms_inbox_banner.dart`, `iphone-sms-webhook/index.ts`):** Moved pending SMS review directly onto Home with an Emerald fintech Edit Sheet, colored account pills, frequent suggestion chips, and `showGroupedCategoryPicker` search; added BD banking SMS rules + phone owner matching in `iphone-sms-webhook`.
+- **Recurring Bills Next-Cycle Support (`recurring_bill_repository.dart`, `recurring_bills_screen.dart`):** Added `সামনের মাস থেকে চালু করুন` toggle on bill creation (auto-enabled when dueDay < today) and 1-tap `সামনের মাসে` button on unpaid/overdue cards.
+- **Release (`1.3.0+31`):** Bumped version to `1.3.0+31`, built Web PWA & `family-finance-1.3.0.apk`, published GitHub Release `v1.3.0`, synced live `app_remote_config` (`1.3.0`, build 31), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 233/233 passing; Web & Android APK builds both exited 0.

@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../reports/reports_repository.dart';
+import '../transactions/ai_voice_service.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/smart_entry_parser.dart';
 import '../transactions/transactions_repository.dart';
@@ -137,7 +138,67 @@ class AutoBankReviewSheet extends ConsumerStatefulWidget {
 class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
   static const Uuid _uuid = Uuid();
   final Set<String> _busyIds = <String>{};
+  final Set<String> _aiBusyIds = <String>{};
+  final Map<String, SmartParsedEntry> _aiParsedCache =
+      <String, SmartParsedEntry>{};
   String? _error;
+
+  Future<void> _enrichWithAi(
+    CapturedBankNotification item,
+    FamilyLedgerMetadata meta,
+    AppLocale locale,
+  ) async {
+    if (_aiBusyIds.contains(item.id)) return;
+    setState(() {
+      _aiBusyIds.add(item.id);
+      _error = null;
+    });
+    try {
+      final AiParseResult res = await ref
+          .read(aiVoiceRepositoryProvider)
+          .parseWithAi(
+            text: '${item.source}: ${item.title} ${item.text}',
+            accounts: meta.accounts,
+            members: meta.members,
+            locale: locale,
+          );
+      if (res.entries.isNotEmpty) {
+        final AiParsedEntryItem first = res.entries.first;
+        final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
+          for (final FamilyAccount a in meta.accounts) a.id: a,
+        };
+        final FamilyAccount? src = first.fromAccountId != null
+            ? byId[first.fromAccountId!]
+            : null;
+        final FamilyAccount? dst = first.toAccountId != null
+            ? byId[first.toAccountId!]
+            : null;
+        final FamilyAccount? cat = first.categoryId != null
+            ? byId[first.categoryId!]
+            : null;
+        if (mounted) {
+          setState(() {
+            _aiParsedCache[item.id] = SmartParsedEntry(
+              rawText: item.text,
+              isSms: true,
+              txKind: first.txKind,
+              amountPaisa: first.amountPaisa,
+              feePaisa: first.feePaisa > 0 ? first.feePaisa : null,
+              fromAccount: src,
+              toAccount: dst,
+              category: cat,
+              note: first.note.isNotEmpty ? first.note : first.summary,
+              entryDate: first.entryDate,
+            );
+          });
+        }
+      }
+    } catch (_) {
+      // Keep offline parsed entry on transient AI errors.
+    } finally {
+      if (mounted) setState(() => _aiBusyIds.remove(item.id));
+    }
+  }
 
   Future<void> _dismiss(String id) async {
     await ref.read(bankNotificationServiceProvider).removeNotification(id);
@@ -390,18 +451,28 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                           const SizedBox(height: 10),
                       itemBuilder: (BuildContext context, int index) {
                         final CapturedBankNotification item = items[index];
-                        final SmartParsedEntry parsed = SmartEntryParser.parse(
-                          '${item.source} ${item.title} ${item.text}',
-                          accounts: meta?.accounts ?? const <FamilyAccount>[],
-                          now: item.timestamp,
-                        );
+                        final SmartParsedEntry parsed = _aiParsedCache[item.id] ??
+                            SmartEntryParser.parse(
+                              '${item.source} ${item.title} ${item.text}',
+                              accounts:
+                                  meta?.accounts ?? const <FamilyAccount>[],
+                              now: item.timestamp,
+                            );
                         final bool busy = _busyIds.contains(item.id);
+                        final bool aiBusy = _aiBusyIds.contains(item.id);
+                        final bool aiMatched =
+                            _aiParsedCache.containsKey(item.id);
                         return _PendingBankCard(
                           item: item,
                           parsed: parsed,
                           symbol: symbol,
                           locale: locale,
                           busy: busy,
+                          aiBusy: aiBusy,
+                          aiMatched: aiMatched,
+                          onAiMatch: meta == null
+                              ? null
+                              : () => _enrichWithAi(item, meta, locale),
                           onDismiss: () => _dismiss(item.id),
                           onEdit: () => _openInQuickEntry(item, parsed),
                           onApprove: membership == null || meta == null
@@ -430,6 +501,9 @@ class _PendingBankCard extends StatelessWidget {
     required this.symbol,
     required this.locale,
     required this.busy,
+    this.aiBusy = false,
+    this.aiMatched = false,
+    this.onAiMatch,
     required this.onDismiss,
     required this.onEdit,
     required this.onApprove,
@@ -440,6 +514,9 @@ class _PendingBankCard extends StatelessWidget {
   final String symbol;
   final AppLocale locale;
   final bool busy;
+  final bool aiBusy;
+  final bool aiMatched;
+  final VoidCallback? onAiMatch;
   final VoidCallback onDismiss;
   final VoidCallback onEdit;
   final VoidCallback? onApprove;
@@ -492,27 +569,64 @@ class _PendingBankCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isMfs
-                            ? const Color(0xFFFCE7F3)
-                            : const Color(0xFFE0F2FE),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        item.source,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: isMfs
-                              ? const Color(0xFFBE185D)
-                              : const Color(0xFF0369A1),
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMfs
+                                ? const Color(0xFFFCE7F3)
+                                : const Color(0xFFE0F2FE),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            item.source,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: isMfs
+                                  ? const Color(0xFFBE185D)
+                                  : const Color(0xFF0369A1),
+                            ),
+                          ),
                         ),
-                      ),
+                        if (onAiMatch != null) ...<Widget>[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: aiBusy ? null : onAiMatch,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: aiMatched
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFEDE9FE),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                aiBusy
+                                    ? '...'
+                                    : (aiMatched
+                                        ? (bn ? '✨ AI মিলেছে' : '✨ AI Matched')
+                                        : (bn ? '✨ AI খাত' : '✨ AI Match')),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: aiMatched
+                                      ? const Color(0xFF166534)
+                                      : const Color(0xFF6D28D9),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 5),
                     Text(

@@ -22,13 +22,33 @@ class BankNotificationListenerService : NotificationListenerService() {
         const val KEY_ITEMS = "pending_items_json"
         private const val MAX_ITEMS = 30
 
+        private val KNOWN_FINANCE_PACKAGES = setOf(
+            "com.bKash.customerapp",
+            "com.konasl.nagad",
+            "com.dbbl.mbs.apps.main",
+            "com.dbbl.nexus.pay",
+            "com.ucb.upay",
+            "com.ucb.unet",
+            "bd.com.ucb.unet",
+            "com.bracbank.astha",
+            "com.pubalibank.pibanking",
+            "bd.com.pubalibank.pi",
+            "com.thecitybank.citytouch",
+            "com.ebl.skybanking",
+            "com.ibbl.cellfin",
+            "com.mtb.smartbanking",
+            "com.primebank.myprime",
+            "com.bankasia.smartapp",
+            "com.trustbank.tap",
+        )
+
         private val OTP_REGEX = Regex(
-            """\b(otp|pin|verification\s*code|one[\s-]*time|secret\s*code|do\s*not\s*share|login\s*code)\b|ওটিপি|পিন|ভেরিফিকেশন""",
+            """\b(otp|pin|verification\s*code|one[\s-]*time|secret\s*code|do\s*not\s*share|login\s*code|passcode)\b|ওটিপি|পিন|ভেরিফিকেশন""",
             RegexOption.IGNORE_CASE
         )
 
         private val BRAND_OR_TX_REGEX = Regex(
-            """\b(bkash|nagad|rocket|upay|brac\s*bank|pubali|ucb|city\s*bank|dbbl|dutch[\s-]*bangla|ebl|eastern\s*bank|islami\s*bank|ibbl|mtb|scb|hsbc|cash\s*out|cash\s*in|send\s*money|payment\s*of|debited|credited|spent\s*bdt|spent\s*tk|atm\s*withdraw|pos\s*purchase|received\s*tk|received\s*bdt)\b|বিকাশ|নগদ|রকেট|ব্র্যাক|পূবালী|ইউসিবি""",
+            """\b(bkash|nagad|rocket|upay|brac\s*bank|bbl|astha|pubali|pi\s*banking|ucb|unet|city\s*bank|citytouch|dbbl|nexus\s*pay|dutch[\s-]*bangla|ebl|skybanking|eastern\s*bank|islami\s*bank|ibbl|cellfin|mtb|scb|hsbc|cash\s*out|cash\s*in|send\s*money|payment|paid|debited|credited|spent|atm\s*withdraw|withdrawn|purchase|received|recharge|top[\s-]*up|transfer)\b|বিকাশ|নগদ|রকেট|ব্র্যাক|পূবালী|ইউসিবি|পেমেন্ট|রিচার্জ|ক্যাশ\s*আউট""",
             RegexOption.IGNORE_CASE
         )
 
@@ -44,12 +64,13 @@ class BankNotificationListenerService : NotificationListenerService() {
                 combined.contains("nagad") || combined.contains("নগদ") -> "Nagad"
                 combined.contains("rocket") || combined.contains("রকেট") -> "Rocket"
                 combined.contains("upay") -> "Upay"
-                combined.contains("brac") || combined.contains("ব্র্যাক") -> "Brac Bank"
-                combined.contains("pubali") || combined.contains("পূবালী") -> "Pubali Bank"
-                combined.contains("ucb") || combined.contains("ইউসিবি") -> "UCB"
-                combined.contains("city") -> "City Bank"
-                combined.contains("dbbl") || combined.contains("dutch") -> "DBBL"
-                combined.contains("ebl") || combined.contains("eastern") -> "EBL"
+                combined.contains("astha") || combined.contains("brac") || combined.contains("bbl") || combined.contains("ব্র্যাক") -> "Brac Bank"
+                combined.contains("pibanking") || combined.contains("pi banking") || combined.contains("pubali") || combined.contains("পূবালী") -> "Pubali PI Banking"
+                combined.contains("ucb") || combined.contains("unet") || combined.contains("ইউসিবি") -> "UCB"
+                combined.contains("citytouch") || combined.contains("city") -> "City Bank"
+                combined.contains("nexus") || combined.contains("dbbl") || combined.contains("dutch") -> "DBBL"
+                combined.contains("skybanking") || combined.contains("ebl") || combined.contains("eastern") -> "EBL"
+                combined.contains("cellfin") || combined.contains("ibbl") || combined.contains("islami") -> "Islami Bank"
                 title.isNotBlank() -> title.take(24)
                 else -> "Bank / MFS"
             }
@@ -96,9 +117,20 @@ class BankNotificationListenerService : NotificationListenerService() {
         // Strictly ignore OTP / PIN / verification notifications.
         if (OTP_REGEX.containsMatchIn(combined)) return
 
-        // Require BOTH a financial brand/tx keyword AND a currency amount.
-        if (!BRAND_OR_TX_REGEX.containsMatchIn(combined)) return
+        // Always require a currency amount.
         if (!AMOUNT_REGEX.containsMatchIn(combined)) return
+
+        // Accept if from a known Bangladeshi banking/MFS app OR contains a financial keyword.
+        val isKnownFinanceApp = KNOWN_FINANCE_PACKAGES.any { pkg.equals(it, ignoreCase = true) } ||
+            pkg.contains("bkash", ignoreCase = true) ||
+            pkg.contains("nagad", ignoreCase = true) ||
+            pkg.contains("pubali", ignoreCase = true) ||
+            pkg.contains("bracbank", ignoreCase = true) ||
+            pkg.contains("ucb", ignoreCase = true) ||
+            pkg.contains("citybank", ignoreCase = true) ||
+            pkg.contains("dbbl", ignoreCase = true) ||
+            pkg.contains("ebl", ignoreCase = true)
+        if (!isKnownFinanceApp && !BRAND_OR_TX_REGEX.containsMatchIn(combined)) return
 
         val nowMs = System.currentTimeMillis()
         val source = detectSourceLabel(title, body, pkg)
