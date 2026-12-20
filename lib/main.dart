@@ -60,6 +60,9 @@ Future<void> main() async {
           onboardingRepositoryProvider.overrideWithValue(demoStore),
           dashboardRepositoryProvider.overrideWithValue(demoStore),
           transactionsRepositoryProvider.overrideWithValue(demoStore),
+          frequentCategoriesRepositoryProvider.overrideWithValue(
+            DemoFrequentCategoriesRepository(demoStore),
+          ),
           assetsAndSettingsRepositoryProvider.overrideWithValue(demoStore),
           accountStatementRepositoryProvider.overrideWithValue(
             DemoAccountStatementRepository(demoStore),

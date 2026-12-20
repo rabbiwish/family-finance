@@ -1169,6 +1169,70 @@ class DemoLedgerStore
     );
   }
 
+  /// Computes frequent categories ranked by `COUNT DESC, lastDate DESC, lastCreatedAt DESC`.
+  List<CategoryUsageStat> getFrequentCategories({
+    required TxKind txKind,
+    int limit = 12,
+  }) {
+    final AccountType targetType =
+        txKind == TxKind.income ? AccountType.income : AccountType.expense;
+    final Map<String, ({int count, DateTime lastDate, DateTime lastCreated})>
+        stats = <String, ({int count, DateTime lastDate, DateTime lastCreated})>{};
+
+    for (final _DemoEntry e in _entries) {
+      if (e.status != EntryStatus.posted || e.txKind != txKind) continue;
+      for (final _DemoLine l in e.lines) {
+        final _DemoAccountRecord acc = _accById(l.accountId);
+        if (acc.accountType != targetType || acc.isArchived || acc.isSystem) {
+          continue;
+        }
+        final bool relevant = (targetType == AccountType.expense && l.debitPaisa > 0) ||
+            (targetType == AccountType.income && l.creditPaisa > 0);
+        if (!relevant) continue;
+
+        final prev = stats[acc.id];
+        if (prev == null) {
+          stats[acc.id] = (
+            count: 1,
+            lastDate: e.entryDate,
+            lastCreated: e.createdAt,
+          );
+        } else {
+          final DateTime maxDate =
+              e.entryDate.isAfter(prev.lastDate) ? e.entryDate : prev.lastDate;
+          final DateTime maxCreated = e.createdAt.isAfter(prev.lastCreated)
+              ? e.createdAt
+              : prev.lastCreated;
+          stats[acc.id] = (
+            count: prev.count + 1,
+            lastDate: maxDate,
+            lastCreated: maxCreated,
+          );
+        }
+      }
+    }
+
+    final List<MapEntry<String, ({int count, DateTime lastDate, DateTime lastCreated})>>
+        sorted = stats.entries.toList()
+          ..sort((a, b) {
+            final int c = b.value.count.compareTo(a.value.count);
+            if (c != 0) return c;
+            final int d = b.value.lastDate.compareTo(a.value.lastDate);
+            if (d != 0) return d;
+            return b.value.lastCreated.compareTo(a.value.lastCreated);
+          });
+
+    return sorted
+        .take(limit)
+        .map(
+          (e) => CategoryUsageStat(
+            accountId: e.key,
+            usageCount: e.value.count,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   @override
   Future<String> postTransaction(PostTransactionRequest request) async {
     for (final _DemoEntry existing in _entries) {

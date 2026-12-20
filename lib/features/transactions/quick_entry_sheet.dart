@@ -128,6 +128,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _interestExpenseAccountId;
   String? _feeExpenseAccountId;
   bool _feeCategoryManuallyChosen = false;
+  bool _userPickedExpenseCategory = false;
+  bool _userPickedIncomeCategory = false;
   String? _attributedMemberId;
   String? _selectedProjectId;
   String? _selectedProjectTaskId;
@@ -328,11 +330,21 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             _pickDefaultLiquidAccount(expenseSources, me)?.id;
         _toAccountId =
             _findByName(expenseCats, editing?.primaryAccountName)?.id ??
+            _pickTopFrequentCategoryId(
+              expenseCats,
+              ref.read(frequentCategoriesProvider(TxKind.expense)).value,
+              _recentExpenseCategoryIds,
+            ) ??
             expenseCats.firstOrNull?.id;
 
       case TxKind.income:
         _fromAccountId =
             _findByName(incomeCats, editing?.primaryAccountName)?.id ??
+            _pickTopFrequentCategoryId(
+              incomeCats,
+              ref.read(frequentCategoriesProvider(TxKind.income)).value,
+              _recentIncomeCategoryIds,
+            ) ??
             incomeCats.firstOrNull?.id;
         _toAccountId =
             _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
@@ -403,6 +415,26 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _splitController.prefill(editing.fundingSplits);
       _fromAccountId = editing.fundingSplits.first.accountId;
     }
+  }
+
+  String? _pickTopFrequentCategoryId(
+    List<FamilyAccount> categories,
+    List<CategoryUsageStat>? frequent,
+    List<String> recentIds,
+  ) {
+    if (frequent != null) {
+      for (final CategoryUsageStat stat in frequent) {
+        if (categories.any((FamilyAccount a) => a.id == stat.accountId)) {
+          return stat.accountId;
+        }
+      }
+    }
+    for (final String id in recentIds) {
+      if (categories.any((FamilyAccount a) => a.id == id)) {
+        return id;
+      }
+    }
+    return null;
   }
 
   void _ensureSelectionsValid({
@@ -1265,6 +1297,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(transactionsListProvider);
+      ref.invalidate(frequentCategoriesProvider(TxKind.expense));
+      ref.invalidate(frequentCategoriesProvider(TxKind.income));
       ref.invalidate(familyLedgerMetadataProvider);
       ref.invalidate(monthlyReportProvider);
       ref.invalidate(periodReportProvider);
@@ -1496,7 +1530,46 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final FamilyMember me = membership.member;
     final String symbol = membership.family.currencySymbol;
 
+    final List<CategoryUsageStat> frequentExpense =
+        ref.watch(frequentCategoriesProvider(TxKind.expense)).value ??
+            const <CategoryUsageStat>[];
+    final List<CategoryUsageStat> frequentIncome =
+        ref.watch(frequentCategoriesProvider(TxKind.income)).value ??
+            const <CategoryUsageStat>[];
     _syncDefaultsIfNeeded(metadata, me);
+    if (widget.editingEntry == null) {
+      if (_txKind == TxKind.expense &&
+          !_userPickedExpenseCategory &&
+          frequentExpense.isNotEmpty) {
+        final List<FamilyAccount> expCats = _activeCategories(
+          metadata.accounts,
+          AccountType.expense,
+        );
+        final String? topId = _pickTopFrequentCategoryId(
+          expCats,
+          frequentExpense,
+          _recentExpenseCategoryIds,
+        );
+        if (topId != null && _toAccountId != topId) {
+          _toAccountId = topId;
+        }
+      } else if (_txKind == TxKind.income &&
+          !_userPickedIncomeCategory &&
+          frequentIncome.isNotEmpty) {
+        final List<FamilyAccount> incCats = _activeCategories(
+          metadata.accounts,
+          AccountType.income,
+        );
+        final String? topId = _pickTopFrequentCategoryId(
+          incCats,
+          frequentIncome,
+          _recentIncomeCategoryIds,
+        );
+        if (topId != null && _fromAccountId != topId) {
+          _fromAccountId = topId;
+        }
+      }
+    }
 
     final List<FamilyAccount> fromList = _fromCandidates(metadata.accounts, me);
     final List<FamilyAccount> toList = _toCandidates(
@@ -1575,6 +1648,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           fromList: fromList,
           toList: toList,
           expenseCats: expenseCats,
+          frequentExpense: frequentExpense,
+          frequentIncome: frequentIncome,
         ),
         if (me.isHead) ...<Widget>[
           const SizedBox(height: 10),
@@ -2120,6 +2195,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required List<FamilyAccount> fromList,
     required List<FamilyAccount> toList,
     required List<FamilyAccount> expenseCats,
+    List<CategoryUsageStat> frequentExpense = const <CategoryUsageStat>[],
+    List<CategoryUsageStat> frequentIncome = const <CategoryUsageStat>[],
   }) {
     switch (_txKind) {
       case TxKind.expense:
@@ -2144,13 +2221,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             selectedCategory: selectedCategory,
             locale: locale,
             recentIds: _recentExpenseCategoryIds,
-            onSelect: (String id) => setState(() => _toAccountId = id),
+            frequentStats: frequentExpense,
+            onSelect: (String id) => setState(() {
+              _userPickedExpenseCategory = true;
+              _toAccountId = id;
+            }),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: toList,
               selectedId: _toAccountId,
               locale: locale,
               accountType: AccountType.expense,
-              onSelected: (String id) => _toAccountId = id,
+              onSelected: (String id) {
+                _userPickedExpenseCategory = true;
+                _toAccountId = id;
+              },
             ),
           ),
         ];
@@ -2169,13 +2253,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             selectedCategory: selectedIncomeCategory,
             locale: locale,
             recentIds: _recentIncomeCategoryIds,
-            onSelect: (String id) => setState(() => _fromAccountId = id),
+            frequentStats: frequentIncome,
+            onSelect: (String id) => setState(() {
+              _userPickedIncomeCategory = true;
+              _fromAccountId = id;
+            }),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: fromList,
               selectedId: _fromAccountId,
               locale: locale,
               accountType: AccountType.income,
-              onSelected: (String id) => _fromAccountId = id,
+              onSelected: (String id) {
+                _userPickedIncomeCategory = true;
+                _fromAccountId = id;
+              },
             ),
           ),
           const SizedBox(height: 10),
@@ -2570,6 +2661,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
     required this.selectedCategory,
     required this.locale,
     required this.recentIds,
+    this.frequentStats = const <CategoryUsageStat>[],
     required this.onSelect,
     required this.onOpenAllPicker,
   });
@@ -2587,6 +2679,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
   /// Most recently used category ids (newest first); shown before the
   /// everyday defaults so the usual choices are one tap away.
   final List<String> recentIds;
+  final List<CategoryUsageStat> frequentStats;
   final ValueChanged<String> onSelect;
   final VoidCallback onOpenAllPicker;
 
@@ -2604,6 +2697,13 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
       }
     }
 
+    for (final CategoryUsageStat stat in frequentStats) {
+      add(
+        categories
+            .where((FamilyAccount c) => c.id == stat.accountId)
+            .firstOrNull,
+      );
+    }
     for (final String id in recentIds) {
       add(categories.where((FamilyAccount c) => c.id == id).firstOrNull);
     }
@@ -2633,6 +2733,10 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
     final bool bn = locale == AppLocale.bn;
     final FamilyAccount? selected = selectedCategory;
     final String? group = selected?.categoryGroup;
+    final Map<String, int> usageByAccountId = <String, int>{
+      for (final CategoryUsageStat stat in frequentStats)
+        stat.accountId: stat.usageCount,
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2682,6 +2786,9 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
                         ),
                         accent: accentColor,
                         selected: cat.id == selected?.id,
+                        usageCount: usageByAccountId[cat.id] ?? 0,
+                        usageCountKey: Key('category_tile_count_${cat.id}'),
+                        locale: locale,
                         onTap: () => onSelect(cat.id),
                       ),
                     ),
@@ -2735,6 +2842,9 @@ class _CategoryTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.dashed = false,
+    this.usageCount = 0,
+    this.usageCountKey,
+    this.locale = AppLocale.en,
   });
 
   final String label;
@@ -2744,6 +2854,9 @@ class _CategoryTile extends StatelessWidget {
   final Color accent;
   final bool selected;
   final bool dashed;
+  final int usageCount;
+  final Key? usageCountKey;
+  final AppLocale locale;
   final VoidCallback onTap;
 
   @override
@@ -2766,7 +2879,37 @@ class _CategoryTile extends StatelessWidget {
               width: selected ? 1.6 : 1,
             ),
           ),
-          child: Column(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              if (usageCount > 0)
+                Positioned(
+                  top: -3,
+                  right: 0,
+                  child: Container(
+                    key: usageCountKey,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? accent
+                          : color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${PaisaFormatter.toLocalizedDigits(usageCount.toString(), locale)}×',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? Colors.white : color,
+                      ),
+                    ),
+                  ),
+                ),
+              Center(
+                child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Stack(
@@ -2805,6 +2948,9 @@ class _CategoryTile extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: AppColors.textPrimary,
                 ),
+              ),
+            ],
+          ),
               ),
             ],
           ),

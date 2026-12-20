@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/demo/demo_ledger_store.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
@@ -1096,3 +1097,120 @@ final FutureProvider<List<JournalEntrySummary>> transactionsListProvider =
   },
   retry: (int _, Object _) => null,
 );
+
+/// Usage count metadata for a category account returned by `get_frequent_categories`.
+@immutable
+class CategoryUsageStat {
+  const CategoryUsageStat({
+    required this.accountId,
+    required this.usageCount,
+  });
+
+  factory CategoryUsageStat.fromJson(Map<String, dynamic> json) {
+    final dynamic rawCount = json['usage_count'];
+    final int count = rawCount is int
+        ? rawCount
+        : (rawCount is num
+            ? rawCount.toInt()
+            : int.tryParse(rawCount?.toString() ?? '') ?? 0);
+    return CategoryUsageStat(
+      accountId: (json['account_id'] as String?) ?? '',
+      usageCount: count,
+    );
+  }
+
+  final String accountId;
+  final int usageCount;
+}
+
+/// Fetches most-frequently used expense/income categories from transaction history.
+abstract class FrequentCategoriesRepository {
+  Future<List<CategoryUsageStat>> fetchFrequentCategories({
+    required String familyId,
+    required TxKind txKind,
+    int limit = 12,
+  });
+}
+
+class SupabaseFrequentCategoriesRepository
+    implements FrequentCategoriesRepository {
+  SupabaseFrequentCategoriesRepository(this._client);
+
+  final SupabaseClient? _client;
+
+  @override
+  Future<List<CategoryUsageStat>> fetchFrequentCategories({
+    required String familyId,
+    required TxKind txKind,
+    int limit = 12,
+  }) async {
+    final SupabaseClient? client = _client;
+    if (client == null) {
+      return const <CategoryUsageStat>[];
+    }
+    try {
+      final dynamic raw = await client.rpc(
+        'get_frequent_categories',
+        params: <String, dynamic>{
+          'p_family_id': familyId,
+          'p_tx_kind': txKind.dbValue,
+          'p_limit': limit,
+        },
+      );
+      if (raw is! List) {
+        return const <CategoryUsageStat>[];
+      }
+      return raw
+          .whereType<Map>()
+          .map(
+            (Map row) => CategoryUsageStat.fromJson(
+              Map<String, dynamic>.from(row),
+            ),
+          )
+          .where((CategoryUsageStat s) => s.accountId.isNotEmpty)
+          .toList(growable: false);
+    } catch (_) {
+      return const <CategoryUsageStat>[];
+    }
+  }
+}
+
+class DemoFrequentCategoriesRepository implements FrequentCategoriesRepository {
+  DemoFrequentCategoriesRepository(this._store);
+
+  final DemoLedgerStore _store;
+
+  @override
+  Future<List<CategoryUsageStat>> fetchFrequentCategories({
+    required String familyId,
+    required TxKind txKind,
+    int limit = 12,
+  }) async {
+    return _store.getFrequentCategories(txKind: txKind, limit: limit);
+  }
+}
+
+final Provider<FrequentCategoriesRepository>
+    frequentCategoriesRepositoryProvider =
+    Provider<FrequentCategoriesRepository>(
+  (Ref ref) => SupabaseFrequentCategoriesRepository(
+    ref.watch(supabaseClientProvider),
+  ),
+);
+
+/// Top frequently used categories for [TxKind.expense] or [TxKind.income].
+final frequentCategoriesProvider =
+    FutureProvider.family<List<CategoryUsageStat>, TxKind>((
+  Ref ref,
+  TxKind txKind,
+) async {
+  final ActiveFamilyContext? membership =
+      await ref.watch(currentMembershipProvider.future);
+  if (membership == null) {
+    return const <CategoryUsageStat>[];
+  }
+  return ref.watch(frequentCategoriesRepositoryProvider).fetchFrequentCategories(
+        familyId: membership.family.id,
+        txKind: txKind,
+      );
+}, retry: (int _, Object _) => null);
