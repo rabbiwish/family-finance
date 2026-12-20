@@ -1,0 +1,1123 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:record/record.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/models/accounting_models.dart';
+import '../../../core/money/paisa_formatter.dart';
+import '../../../core/supabase/supabase_client_provider.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/category_icon_resolver.dart';
+import '../../dashboard/dashboard_provider.dart';
+import '../../onboarding/onboarding_repository.dart';
+import '../../reports/reports_repository.dart';
+import '../ai_voice_service.dart';
+import '../quick_entry_sheet.dart';
+import '../transactions_repository.dart';
+
+enum AiInputMode { voice, sms }
+
+@immutable
+class AiVoiceSheetOutcome {
+  const AiVoiceSheetOutcome.saved(this.savedCount) : editEntry = null;
+  const AiVoiceSheetOutcome.edit(this.editEntry) : savedCount = 0;
+
+  final int savedCount;
+  final AiParsedEntryItem? editEntry;
+}
+
+/// Opens the Option 1 Gemini AI Voice Orb & Smart Action Card bottom sheet.
+Future<AiVoiceSheetOutcome?> showAiVoiceOrbSheet(
+  BuildContext context, {
+  required FamilyLedgerMetadata metadata,
+  required ActiveFamilyContext membership,
+  AiInputMode initialMode = AiInputMode.voice,
+}) {
+  return showBlurredModalSheet<AiVoiceSheetOutcome>(
+    context,
+    child: AiVoiceOrbSheet(
+      metadata: metadata,
+      membership: membership,
+      initialMode: initialMode,
+    ),
+  );
+}
+
+class AiVoiceOrbSheet extends ConsumerStatefulWidget {
+  const AiVoiceOrbSheet({
+    super.key,
+    required this.metadata,
+    required this.membership,
+    this.initialMode = AiInputMode.voice,
+  });
+
+  final FamilyLedgerMetadata metadata;
+  final ActiveFamilyContext membership;
+  final AiInputMode initialMode;
+
+  @override
+  ConsumerState<AiVoiceOrbSheet> createState() => _AiVoiceOrbSheetState();
+}
+
+class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
+    with SingleTickerProviderStateMixin {
+  static const Uuid _uuid = Uuid();
+
+  final AudioRecorder _recorder = AudioRecorder();
+  final TextEditingController _textController = TextEditingController();
+  late final AnimationController _pulseController;
+
+  late AiInputMode _mode;
+  bool _isRecording = false;
+  bool _isAnalyzing = false;
+  bool _isSaving = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+  StreamSubscription<Uint8List>? _audioSub;
+  BytesBuilder? _pcmBuffer;
+
+  AiParseResult? _result;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initialMode;
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    );
+  }
+
+  @override
+  void dispose() {
+    _recordTimer?.cancel();
+    unawaited(_audioSub?.cancel());
+    unawaited(_recorder.dispose());
+    _pulseController.dispose();
+    _textController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    if (_isAnalyzing || _isSaving) return;
+
+    if (_isRecording) {
+      await _stopRecordingAndAnalyze();
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+      _result = null;
+    });
+
+    try {
+      final bool hasPerm = await _recorder.hasPermission();
+      if (!hasPerm) {
+        if (mounted) {
+          setState(() {
+            _errorText = bn
+                ? 'মাইক্রোফোন পারমিশন অনুমতি দিন, তারপর আবার চেষ্টা করুন।'
+                : 'Please allow microphone permission and try again.';
+          });
+        }
+        return;
+      }
+
+      _pcmBuffer = BytesBuilder(copy: false);
+      final Stream<Uint8List> stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+      );
+
+      _audioSub = stream.listen(
+        (Uint8List chunk) => _pcmBuffer?.add(chunk),
+        onError: (_) {},
+      );
+
+      _recordSeconds = 0;
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (Timer t) {
+        if (!mounted) {
+          t.cancel();
+          return;
+        }
+        setState(() => _recordSeconds++);
+        if (_recordSeconds >= 25) {
+          unawaited(_stopRecordingAndAnalyze());
+        }
+      });
+
+      _pulseController.repeat(reverse: true);
+      if (mounted) {
+        setState(() => _isRecording = true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isRecording = false;
+          _errorText = bn
+              ? 'মাইক্রোফোন চালু করা যায়নি ($e)। নিচের SMS/টেক্সট ট্যাবে লিখে চেষ্টা করুন।'
+              : 'Could not start microphone ($e). Try the SMS / Text tab.';
+        });
+      }
+    }
+  }
+
+  Future<void> _stopRecordingAndAnalyze() async {
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    _recordTimer?.cancel();
+    _pulseController.stop();
+    _pulseController.reset();
+
+    try {
+      await _recorder.stop();
+    } catch (_) {}
+    await _audioSub?.cancel();
+    _audioSub = null;
+
+    final Uint8List pcmBytes = _pcmBuffer?.takeBytes() ?? Uint8List(0);
+    _pcmBuffer = null;
+
+    if (!mounted) return;
+    setState(() => _isRecording = false);
+
+    if (pcmBytes.length < 3200) {
+      setState(() {
+        _errorText = bn
+            ? 'খুব ছোট অডিও — একটু স্পষ্ট করে ১–২ সেকেন্ড বলুন।'
+            : 'Audio too short — please speak clearly for at least 1–2 seconds.';
+      });
+      return;
+    }
+
+    final Uint8List wavBytes = wrapPcm16AsWav(pcmBytes);
+    await _runAiParse(audioWavBytes: wavBytes);
+  }
+
+  Future<void> _pasteAndAnalyzeSms() async {
+    String? clip;
+    try {
+      final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain)
+          .timeout(const Duration(milliseconds: 500));
+      clip = data?.text?.trim();
+    } catch (_) {
+      clip = null;
+    }
+    if (clip != null && clip.isNotEmpty) {
+      _textController.text = clip;
+      await _runAiParse(text: clip);
+    }
+  }
+
+  Future<void> _runAiParse({Uint8List? audioWavBytes, String? text}) async {
+    final AppLocale locale = ref.read(appLocaleProvider);
+    final bool bn = locale == AppLocale.bn;
+
+    setState(() {
+      _isAnalyzing = true;
+      _errorText = null;
+      _result = null;
+    });
+
+    try {
+      final AiParseResult res =
+          await ref.read(aiVoiceRepositoryProvider).parseWithAi(
+                audioWavBytes: audioWavBytes,
+                text: text,
+                accounts: widget.metadata.accounts,
+                members: widget.metadata.members,
+                locale: locale,
+              );
+      if (!mounted) return;
+      if (res.entries.isEmpty) {
+        setState(() {
+          _isAnalyzing = false;
+          _result = res;
+          _errorText = bn
+              ? 'কোনো লেনদেন শনাক্ত করা যায়নি। অ্যামাউন্ট ও খাতের নাম স্পষ্ট করে আবার বলুন।'
+              : 'No transaction detected. Please mention the amount and category clearly.';
+        });
+        return;
+      }
+      setState(() {
+        _isAnalyzing = false;
+        _result = res;
+      });
+    } on AiVoiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAnalyzing = false;
+        if (e.code == 'GEMINI_API_KEY_NOT_CONFIGURED') {
+          _errorText = bn
+              ? 'সার্ভারে এখনো Gemini API Key সেট করা হয়নি।'
+              : 'Gemini API key is not configured on the server yet.';
+        } else {
+          _errorText = bn
+              ? 'AI বিশ্লেষণ ব্যর্থ হয়েছে: ${e.message}'
+              : 'AI analysis failed: ${e.message}';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAnalyzing = false;
+        _errorText = bn
+            ? 'AI-এর সাথে সংযোগ করা যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।'
+            : 'Could not reach AI service. Check internet and try again.';
+      });
+    }
+  }
+
+  Future<void> _directSaveAll() async {
+    final List<AiParsedEntryItem> entries =
+        _result?.entries ?? const <AiParsedEntryItem>[];
+    if (entries.isEmpty || _isSaving) return;
+
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    final List<FamilyAccount> allAccounts = widget.metadata.accounts;
+    final FamilyAccount? defaultWallet = allAccounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived &&
+              a.accountType == AccountType.asset &&
+              (a.subtype == AccountSubtype.cash ||
+                  a.subtype == AccountSubtype.bank ||
+                  a.subtype == AccountSubtype.mfs),
+        )
+        .firstOrNull;
+    final FamilyAccount? defaultExpenseCat = allAccounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived && a.accountType == AccountType.expense,
+        )
+        .firstOrNull;
+    final FamilyAccount? defaultIncomeCat = allAccounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived && a.accountType == AccountType.income,
+        )
+        .firstOrNull;
+
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+
+    try {
+      final TransactionsRepository txRepo =
+          ref.read(transactionsRepositoryProvider);
+      int posted = 0;
+
+      for (final AiParsedEntryItem item in entries) {
+        String? fromId;
+        String? toId;
+        if (item.txKind == TxKind.expense) {
+          fromId = item.fromAccountId ??
+              (item.isSplit ? item.fundingSplits.first.accountId : null) ??
+              defaultWallet?.id;
+          toId = item.categoryId ?? defaultExpenseCat?.id;
+        } else if (item.txKind == TxKind.income) {
+          fromId = item.categoryId ?? defaultIncomeCat?.id;
+          toId = item.toAccountId ?? defaultWallet?.id;
+        } else {
+          fromId = item.fromAccountId ?? defaultWallet?.id;
+          toId = item.toAccountId;
+        }
+
+        if (fromId == null || toId == null || fromId == toId) {
+          throw StateError(
+            bn
+                ? 'অ্যাকাউন্ট বা ক্যাটাগরি অসম্পূর্ণ — "এডিট" চেপে একবার চেক করে সেভ করুন।'
+                : 'Missing account or category — tap Edit to complete before saving.',
+          );
+        }
+
+        String? feeCatId;
+        if (item.txKind == TxKind.transfer && item.feePaisa > 0) {
+          feeCatId = allAccounts
+                  .where(
+                    (FamilyAccount a) =>
+                        !a.isArchived &&
+                        a.accountType == AccountType.expense &&
+                        (a.name.contains('চার্জ') ||
+                            a.name.toLowerCase().contains('charge') ||
+                            a.name.toLowerCase().contains('fee')),
+                  )
+                  .firstOrNull
+                  ?.id ??
+              defaultExpenseCat?.id;
+        }
+
+        await txRepo.postTransaction(
+          PostTransactionRequest(
+            familyId: widget.membership.family.id,
+            clientTxId: _uuid.v4(),
+            txKind: item.txKind,
+            amountPaisa: item.amountPaisa,
+            fromAccountId: fromId,
+            toAccountId: toId,
+            entryDate: item.entryDate,
+            attributedMemberId:
+                item.attributedMemberId ?? widget.membership.member.id,
+            description:
+                item.note.isNotEmpty ? item.note : item.summary,
+            fundingSplits: item.isSplit ? item.fundingSplits : null,
+            feePaisa: item.txKind == TxKind.transfer ? item.feePaisa : 0,
+            feeExpenseAccountId: feeCatId,
+          ),
+        );
+        posted++;
+      }
+
+      ref.invalidate(familyLedgerMetadataProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(transactionsListProvider);
+      ref.invalidate(monthlyReportProvider);
+      ref.invalidate(periodReportProvider);
+
+      if (mounted) {
+        Navigator.of(context).pop(AiVoiceSheetOutcome.saved(posted));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _errorText = e.toString().replaceFirst('Bad state: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final bool bn = locale == AppLocale.bn;
+    final String symbol = widget.membership.family.currencySymbol;
+    final double keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final double navInset = MediaQuery.of(context).viewPadding.bottom;
+    final double bottomPad =
+        (keyboardInset > 0 ? keyboardInset : navInset) + 18;
+
+    final Map<String, FamilyAccount> accountById = <String, FamilyAccount>{
+      for (final FamilyAccount a in widget.metadata.accounts) a.id: a,
+    };
+    final Map<String, FamilyMember> memberById = <String, FamilyMember>{
+      for (final FamilyMember m in widget.metadata.members) m.id: m,
+    };
+
+    final List<AiParsedEntryItem> entries =
+        _result?.entries ?? const <AiParsedEntryItem>[];
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
+      ),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.canvasTop,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // Option 1 Dark-Teal AI Header + Pulsing Mic Orb
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[Color(0xFF0A3D35), AppColors.indigoStart],
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+              child: Column(
+                children: <Widget>[
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          bn ? 'AI ভয়েস ও SMS অ্যাসিস্ট্যান্ট' : 'AI Voice & SMS Assistant',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Gemini AI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  // 2-mode pill toggle
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _ModeTab(
+                            label: bn ? '🎙️ ভয়েস এন্ট্রি' : '🎙️ Voice',
+                            selected: _mode == AiInputMode.voice,
+                            onTap: () =>
+                                setState(() => _mode = AiInputMode.voice),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ModeTab(
+                            label: bn ? '📋 SMS / টেক্সট' : '📋 SMS / Text',
+                            selected: _mode == AiInputMode.sms,
+                            onTap: () =>
+                                setState(() => _mode = AiInputMode.sms),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_mode == AiInputMode.voice)
+                    _buildVoiceOrbSection(bn)
+                  else
+                    _buildSmsInputSection(bn),
+                ],
+              ),
+            ),
+
+            // Lower area: AI Transcript + Smart Action Cards
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (_isAnalyzing) ...<Widget>[
+                      const SizedBox(height: 16),
+                      const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.indigoStart,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        bn
+                            ? '✨ Gemini AI আপনার কথা বুঝে এন্ট্রি সাজাচ্ছে…'
+                            : '✨ Gemini AI is understanding your entry…',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.indigoStart,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (_errorText != null) ...<Widget>[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Text(
+                          _errorText!,
+                          style: const TextStyle(
+                            color: AppColors.expenseRed,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (_result != null &&
+                        _result!.transcript.isNotEmpty) ...<Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.cardWhite,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
+                        child: Text(
+                          '“${_result!.transcript}”',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontStyle: FontStyle.italic,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    for (final AiParsedEntryItem entry in entries) ...<Widget>[
+                      _SmartActionCard(
+                        entry: entry,
+                        accountById: accountById,
+                        memberById: memberById,
+                        symbol: symbol,
+                        locale: locale,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (!_isAnalyzing && entries.isEmpty && _errorText == null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          bn
+                              ? 'উদাহরণ: “ব্র্যাক ব্যাংক থেকে ২ হাজার ৪৫০ টাকা বিদ্যুৎ বিল দিয়েছি গতকাল” বা “বিকাশ থেকে ৫ হাজার ক্যাশ আউট করলাম ৯২ টাকা ৫০ পয়সা ফি”'
+                              : 'Example: "Paid 2,450 electricity bill from Brac Bank yesterday" or "Cash out 5,000 from bKash with 92.50 fee"',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Sticky safe-area footer when AI has produced action card(s)
+            if (entries.isNotEmpty)
+              Container(
+                padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
+                decoration: const BoxDecoration(
+                  color: AppColors.cardWhite,
+                  border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    if (entries.length == 1) ...<Widget>[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('ai_voice_edit_btn'),
+                          onPressed: _isSaving
+                              ? null
+                              : () => Navigator.of(context).pop(
+                                    AiVoiceSheetOutcome.edit(entries.first),
+                                  ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            side: const BorderSide(color: AppColors.borderSubtle),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: Text(
+                            bn ? 'এডিট' : 'Edit',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        key: const Key('ai_voice_direct_save_btn'),
+                        onPressed: _isSaving ? null : _directSaveAll,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.indigoStart,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: _isSaving
+                            ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_rounded, size: 18),
+                        label: Text(
+                          entries.length > 1
+                              ? (bn
+                                    ? 'সবগুলো সেভ করুন (${PaisaFormatter.toLocalizedDigits(entries.length.toString(), locale)})'
+                                    : 'Save all (${entries.length})')
+                              : (bn ? 'সরাসরি সেভ করুন' : 'Save directly'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              SizedBox(height: bottomPad - 10),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVoiceOrbSection(bool bn) {
+    final String timerText =
+        '0:${_recordSeconds.toString().padLeft(2, '0')}';
+
+    return Column(
+      children: <Widget>[
+        GestureDetector(
+          key: const Key('ai_voice_mic_orb'),
+          onTap: _toggleRecording,
+          child: AnimatedBuilder(
+            animation: _pulseController,
+            builder: (BuildContext context, Widget? child) {
+              final double spread =
+                  _isRecording ? 8 + (_pulseController.value * 14) : 6;
+              return Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _isRecording ? AppColors.expenseRed : Colors.white,
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: (_isRecording ? AppColors.expenseRed : Colors.white)
+                          .withValues(alpha: 0.28),
+                      blurRadius: spread,
+                      spreadRadius: spread * 0.6,
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 36,
+                  color: _isRecording ? Colors.white : AppColors.indigoStart,
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _isRecording
+              ? (bn
+                    ? '🔴 শুনছি ($timerText) — শেষ হলে আবার ট্যাপ করুন'
+                    : '🔴 Listening ($timerText) — tap again when done')
+              : (bn
+                    ? 'মাইকে ট্যাপ করে স্বাভাবিকভাবে বাংলায় বলুন'
+                    : 'Tap the mic and speak naturally'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.94),
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSmsInputSection(bool bn) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: TextField(
+            key: const Key('ai_sms_input_field'),
+            controller: _textController,
+            maxLines: 3,
+            minLines: 2,
+            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              hintText: bn
+                  ? 'ব্যাংক/বিকাশ SMS পেস্ট করুন অথবা বাংলায় লিখুন…'
+                  : 'Paste bank/bKash SMS or type a sentence…',
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('ai_sms_clipboard_btn'),
+                onPressed: _isAnalyzing ? null : _pasteAndAnalyzeSms,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.content_paste_rounded, size: 16),
+                label: Text(
+                  bn ? 'পেস্ট করুন' : 'Paste',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: FilledButton.icon(
+                key: const Key('ai_sms_analyze_btn'),
+                onPressed: _isAnalyzing
+                    ? null
+                    : () {
+                        if (_textController.text.trim().isNotEmpty) {
+                          _runAiParse(text: _textController.text.trim());
+                        }
+                      },
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.indigoStart,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                label: Text(
+                  bn ? 'AI বিশ্লেষণ করুন' : 'Analyze with AI',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ModeTab extends StatelessWidget {
+  const _ModeTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.indigoStart : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SmartActionCard extends StatelessWidget {
+  const _SmartActionCard({
+    required this.entry,
+    required this.accountById,
+    required this.memberById,
+    required this.symbol,
+    required this.locale,
+  });
+
+  final AiParsedEntryItem entry;
+  final Map<String, FamilyAccount> accountById;
+  final Map<String, FamilyMember> memberById;
+  final String symbol;
+  final AppLocale locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool bn = locale == AppLocale.bn;
+    final FamilyAccount? category =
+        entry.categoryId != null ? accountById[entry.categoryId] : null;
+    final FamilyAccount? fromAcc =
+        entry.fromAccountId != null ? accountById[entry.fromAccountId] : null;
+    final FamilyAccount? toAcc =
+        entry.toAccountId != null ? accountById[entry.toAccountId] : null;
+    final FamilyMember? member = entry.attributedMemberId != null
+        ? memberById[entry.attributedMemberId]
+        : null;
+
+    final String title;
+    final IconData icon;
+    final Color iconColor;
+    final Color amountColor;
+    final String amountPrefix;
+
+    if (entry.txKind == TxKind.transfer) {
+      title =
+          '${fromAcc?.name ?? (bn ? 'উৎস' : 'From')} → ${toAcc?.name ?? (bn ? 'গন্তব্য' : 'To')}';
+      icon = Icons.swap_horiz_rounded;
+      iconColor = AppColors.transferBlue;
+      amountColor = AppColors.indigoStart;
+      amountPrefix = '⇄ ';
+    } else if (entry.txKind == TxKind.income) {
+      title = category?.name ?? (bn ? 'আয়' : 'Income');
+      icon = iconForSubCategory(
+        name: title,
+        group: category?.categoryGroup,
+        accountType: AccountType.income,
+      );
+      iconColor = colorForSubCategory(
+        name: title,
+        group: category?.categoryGroup,
+        accountType: AccountType.income,
+      );
+      amountColor = AppColors.incomeGreen;
+      amountPrefix = '+';
+    } else {
+      title = category?.name ?? (bn ? 'খরচ' : 'Expense');
+      icon = iconForSubCategory(
+        name: title,
+        group: category?.categoryGroup,
+        accountType: AccountType.expense,
+      );
+      iconColor = colorForSubCategory(
+        name: title,
+        group: category?.categoryGroup,
+        accountType: AccountType.expense,
+      );
+      amountColor = AppColors.expenseRed;
+      amountPrefix = '-';
+    }
+
+    final String amountText =
+        '$amountPrefix${PaisaFormatter.format(entry.amountPaisa, symbol: symbol, locale: locale)}';
+    final String dateStr = PaisaFormatter.toLocalizedDigits(
+      '${entry.entryDate.day}/${entry.entryDate.month}/${entry.entryDate.year}',
+      locale,
+    );
+
+    final List<String> chips = <String>[
+      entry.txKind == TxKind.expense
+          ? (bn ? 'খরচ' : 'Expense')
+          : (entry.txKind == TxKind.income
+                ? (bn ? 'আয়' : 'Income')
+                : (bn ? 'ট্রান্সফার' : 'Transfer')),
+      dateStr,
+      if (entry.txKind == TxKind.expense && fromAcc != null && !entry.isSplit)
+        fromAcc.name,
+      if (entry.txKind == TxKind.income && toAcc != null) toAcc.name,
+      if (entry.feePaisa > 0)
+        '${bn ? 'ফি' : 'Fee'}: ${PaisaFormatter.format(entry.feePaisa, symbol: symbol, locale: locale)}',
+      if (member != null) member.displayName,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.indigoStart.withValues(alpha: 0.25)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.navyHeader.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (entry.note.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.note,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                amountText,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: amountColor,
+                ),
+              ),
+            ],
+          ),
+          if (entry.isSplit) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    bn ? 'স্প্লিট পেমেন্ট:' : 'Split payment:',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.indigoStart,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  for (final FundingSplitInput s in entry.fundingSplits)
+                    Text(
+                      '• ${accountById[s.accountId]?.name ?? s.accountId}: ${PaisaFormatter.format(s.amountPaisa, symbol: symbol, locale: locale)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: chips
+                .map(
+                  (String c) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE3F2EF),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      c,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.indigoStart,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}

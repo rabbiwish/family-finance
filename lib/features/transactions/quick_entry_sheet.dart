@@ -23,9 +23,9 @@ import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
 import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
-import 'smart_entry_parser.dart';
+import 'ai_voice_service.dart';
 import 'transactions_repository.dart';
-import 'widgets/smart_entry_pill_bar.dart';
+import 'widgets/ai_voice_orb_sheet.dart';
 
 /// Presents [child] inside a dimmed, Gaussian-blurred (`sigma=6`) bottom sheet.
 Future<T?> showBlurredModalSheet<T>(
@@ -768,15 +768,36 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     });
   }
 
-  void _applySmartParsedEntry(
-    SmartParsedEntry parsed,
+  Future<void> _openAiVoiceAssistant(
+    AiInputMode mode,
+    FamilyLedgerMetadata metadata,
+    ActiveFamilyContext membership,
+  ) async {
+    final AiVoiceSheetOutcome? outcome = await showAiVoiceOrbSheet(
+      context,
+      metadata: metadata,
+      membership: membership,
+      initialMode: mode,
+    );
+    if (!mounted || outcome == null) return;
+    if (outcome.savedCount > 0) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final AiParsedEntryItem? editItem = outcome.editEntry;
+    if (editItem != null) {
+      _applyAiParsedEntry(editItem, metadata, membership.member);
+    }
+  }
+
+  void _applyAiParsedEntry(
+    AiParsedEntryItem item,
     FamilyLedgerMetadata metadata,
     FamilyMember me,
   ) {
-    final TxKind targetKind = parsed.txKind ?? _txKind;
     setState(() {
-      if (targetKind != _txKind) {
-        _txKind = targetKind;
+      if (item.txKind != _txKind) {
+        _txKind = item.txKind;
         _fromAccountId = null;
         _toAccountId = null;
         _feeController.text = '0';
@@ -786,46 +807,63 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       }
       _errorMessage = null;
 
-      if (parsed.amountPaisa != null && parsed.amountPaisa! > 0) {
-        _amountController.text = _formatEditableAmount(parsed.amountPaisa!);
+      if (item.amountPaisa > 0) {
+        _amountController.text = _formatEditableAmount(item.amountPaisa);
       }
-      if (_txKind == TxKind.transfer &&
-          parsed.feePaisa != null &&
-          parsed.feePaisa! > 0) {
-        _feeController.text = _formatEditableAmount(parsed.feePaisa!);
+      if (_txKind == TxKind.transfer && item.feePaisa > 0) {
+        _feeController.text = _formatEditableAmount(item.feePaisa);
       }
 
       if (_txKind == TxKind.expense) {
-        if (parsed.fromAccount != null) {
-          _fromAccountId = parsed.fromAccount!.id;
+        if (item.fromAccountId != null) {
+          _fromAccountId = item.fromAccountId;
         }
-        if (parsed.category != null) {
-          _toAccountId = parsed.category!.id;
+        if (item.categoryId != null) {
+          _toAccountId = item.categoryId;
           _userPickedExpenseCategory = true;
         }
       } else if (_txKind == TxKind.income) {
-        if (parsed.category != null) {
-          _fromAccountId = parsed.category!.id;
+        if (item.categoryId != null) {
+          _fromAccountId = item.categoryId;
           _userPickedIncomeCategory = true;
         }
-        if (parsed.toAccount != null) {
-          _toAccountId = parsed.toAccount!.id;
+        if (item.toAccountId != null) {
+          _toAccountId = item.toAccountId;
         }
       } else if (_txKind == TxKind.transfer) {
-        if (parsed.fromAccount != null) {
-          _fromAccountId = parsed.fromAccount!.id;
+        if (item.fromAccountId != null) {
+          _fromAccountId = item.fromAccountId;
         }
-        if (parsed.toAccount != null &&
-            parsed.toAccount!.id != _fromAccountId) {
-          _toAccountId = parsed.toAccount!.id;
+        if (item.toAccountId != null && item.toAccountId != _fromAccountId) {
+          _toAccountId = item.toAccountId;
         }
       }
 
-      if (parsed.entryDate != null) {
-        _entryDate = parsed.entryDate!;
+      _entryDate = item.entryDate;
+      if (item.attributedMemberId != null) {
+        _attributedMemberId = item.attributedMemberId;
       }
-      if (parsed.note != null && parsed.note!.trim().isNotEmpty) {
-        _noteController.text = parsed.note!.trim();
+      if (item.note.isNotEmpty) {
+        _noteController.text = item.note;
+      }
+
+      if (item.isSplit && _supportsSplitPayment) {
+        final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
+          for (final FamilyAccount a in metadata.accounts) a.id: a,
+        };
+        _splitController.prefill(
+          item.fundingSplits
+              .map(
+                (FundingSplitInput s) => FundingSplitDetail(
+                  accountId: s.accountId,
+                  accountName: byId[s.accountId]?.name ?? '',
+                  amountPaisa: s.amountPaisa,
+                ),
+              )
+              .toList(),
+        );
+      } else {
+        _splitController.disable();
       }
 
       _applySelectionDefaults(metadata: metadata, me: me);
@@ -1687,12 +1725,106 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _buildHeadLoanSwitch(strings, metadata, me),
         if (widget.editingEntry == null) ...<Widget>[
           const SizedBox(height: 8),
-          SmartEntryPillBar(
-            accounts: metadata.accounts,
-            locale: locale,
-            currencySymbol: symbol,
-            onParsed: (SmartParsedEntry parsed) =>
-                _applySmartParsedEntry(parsed, metadata, me),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Material(
+                  color: const Color(0xFFE3F2EF),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const Key('open_ai_voice_orb_btn'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _openAiVoiceAssistant(
+                      AiInputMode.voice,
+                      metadata,
+                      membership,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF99F6E4)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 16,
+                            color: AppColors.indigoStart,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              strings.isBengali ? 'AI ভয়েস' : 'AI Voice',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.indigoStart,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Material(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const Key('open_ai_sms_orb_btn'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _openAiVoiceAssistant(
+                      AiInputMode.sms,
+                      metadata,
+                      membership,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.content_paste_go_rounded,
+                            size: 16,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              strings.isBengali ? 'AI SMS পেস্ট' : 'AI SMS Paste',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1D4ED8),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
         const SizedBox(height: 10),
