@@ -139,18 +139,18 @@ void main() {
         find.byKey(const Key('breakdown_all_categories_card')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('breakdown_selected_tx_card')),
-        findsOneWidget,
-      );
 
-      // Tap #2 podium card to switch drill-down transactions
-      await tester.tap(find.byKey(const Key('podium_card_1')));
+      // Tap #1 podium card -> opens dedicated CategoryTransactionsScreen (Option 2)
+      await tester.tap(find.byKey(const Key('podium_card_0')));
       await tester.pumpAndSettle();
+
       expect(
-        find.byKey(const Key('breakdown_selected_tx_card')),
+        find.byKey(const Key('category_transactions_screen')),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('cat_detail_summary_card')), findsOneWidget);
+      expect(find.byKey(const Key('cat_detail_acc_pill_all')), findsOneWidget);
+      expect(find.byKey(const Key('cat_detail_timeline')), findsOneWidget);
     });
   });
 }

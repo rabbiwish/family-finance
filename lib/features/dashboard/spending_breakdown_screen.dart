@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -9,8 +10,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/category_icon_resolver.dart';
 import '../assets/account_card_colors.dart';
 import '../onboarding/onboarding_repository.dart';
-import '../transactions/transaction_detail_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'category_transactions_screen.dart';
 import 'dashboard_provider.dart';
 
 /// A single expense item inside a category bucket (either an EXPENSE entry or
@@ -174,7 +175,6 @@ class _SpendingBreakdownScreenState
     extends ConsumerState<SpendingBreakdownScreen> {
   late int _year;
   late int _month;
-  String? _selectedCategoryName;
 
   @override
   void initState() {
@@ -199,8 +199,24 @@ class _SpendingBreakdownScreenState
     setState(() {
       _year = shifted.year;
       _month = shifted.month;
-      _selectedCategoryName = null;
     });
+  }
+
+  void _openCategoryTransactions(String categoryName) {
+    final GoRouter? router = GoRouter.maybeOf(context);
+    if (router != null) {
+      final String encoded = Uri.encodeQueryComponent(categoryName);
+      router.push('/spending-breakdown/category?month=$_yearMonth&name=$encoded');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CategoryTransactionsScreen(
+            yearMonth: _yearMonth,
+            categoryName: categoryName,
+          ),
+        ),
+      );
+    }
   }
 
   static String _shortName(String name) {
@@ -215,12 +231,6 @@ class _SpendingBreakdownScreenState
             ? pct.round().toString()
             : pct.toStringAsFixed(1));
     return '${PaisaFormatter.toLocalizedDigits(raw, locale)}%';
-  }
-
-  String _formatShortDate(DateTime d, AppStrings strings, AppLocale locale) {
-    final String day =
-        PaisaFormatter.toLocalizedDigits(d.day.toString(), locale);
-    return '$day ${strings.monthName(d.month)}';
   }
 
   @override
@@ -378,14 +388,7 @@ class _SpendingBreakdownScreenState
                     (int sum, SpendingCategoryBucket b) =>
                         sum + b.items.length,
                   );
-                  final SpendingCategoryBucket selectedBucket = buckets
-                          .cast<SpendingCategoryBucket?>()
-                          .firstWhere(
-                            (SpendingCategoryBucket? b) =>
-                                b?.categoryName == _selectedCategoryName,
-                            orElse: () => null,
-                          ) ??
-                      buckets.first;
+
                   final List<SpendingCategoryBucket> topThree =
                       buckets.take(3).toList();
 
@@ -478,8 +481,6 @@ class _SpendingBreakdownScreenState
                         key: const Key('breakdown_top3_podium'),
                         children: List<Widget>.generate(topThree.length, (int i) {
                           final SpendingCategoryBucket b = topThree[i];
-                          final bool isSel =
-                              b.categoryName == selectedBucket.categoryName;
                           final Color darkColor = darkenAccountColor(b.color, 0.66);
                           return Expanded(
                             child: Padding(
@@ -490,11 +491,8 @@ class _SpendingBreakdownScreenState
                               child: InkWell(
                                 key: Key('podium_card_$i'),
                                 borderRadius: BorderRadius.circular(16),
-                                onTap: () => setState(
-                                  () => _selectedCategoryName = b.categoryName,
-                                ),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 140),
+                                onTap: () => _openCategoryTransactions(b.categoryName),
+                                child: Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -503,12 +501,6 @@ class _SpendingBreakdownScreenState
                                       colors: <Color>[b.color, darkColor],
                                     ),
                                     borderRadius: BorderRadius.circular(16),
-                                    border: isSel
-                                        ? Border.all(
-                                            color: AppColors.textPrimary,
-                                            width: 2,
-                                          )
-                                        : null,
                                     boxShadow: <BoxShadow>[
                                       BoxShadow(
                                         color: b.color.withValues(alpha: 0.22),
@@ -610,31 +602,16 @@ class _SpendingBreakdownScreenState
                         child: Column(
                           children: List<Widget>.generate(buckets.length, (int i) {
                             final SpendingCategoryBucket b = buckets[i];
-                            final bool isSel =
-                                b.categoryName == selectedBucket.categoryName;
                             final double barFrac =
                                 (b.sharePercent / 100.0).clamp(0.03, 1.0);
                             return InkWell(
                               key: Key('breakdown_cat_row_${b.categoryName}'),
                               borderRadius: BorderRadius.circular(14),
-                              onTap: () => setState(
-                                () => _selectedCategoryName = b.categoryName,
-                              ),
+                              onTap: () => _openCategoryTransactions(b.categoryName),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
-                                  vertical: 9,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSel
-                                      ? b.color.withValues(alpha: 0.10)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: isSel
-                                      ? Border.all(
-                                          color: b.color.withValues(alpha: 0.35),
-                                        )
-                                      : null,
+                                  vertical: 10,
                                 ),
                                 child: Column(
                                   children: <Widget>[
@@ -663,11 +640,9 @@ class _SpendingBreakdownScreenState
                                                 b.categoryName,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
+                                                style: const TextStyle(
                                                   fontSize: 13.5,
-                                                  fontWeight: isSel
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w600,
+                                                  fontWeight: FontWeight.w600,
                                                   color: AppColors.textPrimary,
                                                 ),
                                               ),
@@ -711,6 +686,12 @@ class _SpendingBreakdownScreenState
                                             ),
                                           ],
                                         ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 6),
@@ -732,197 +713,6 @@ class _SpendingBreakdownScreenState
                               ),
                             );
                           }),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Section 3: Selected Category Drill-Down Transactions
-                      Container(
-                        key: const Key('breakdown_selected_tx_card'),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.cardWhite,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: selectedBucket.color.withValues(alpha: 0.35),
-                          ),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color:
-                                  selectedBucket.color.withValues(alpha: 0.08),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: selectedBucket.color
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(
-                                    selectedBucket.icon,
-                                    size: 18,
-                                    color: selectedBucket.color,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        selectedBucket.categoryName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: selectedBucket.color,
-                                        ),
-                                      ),
-                                      Text(
-                                        bn
-                                            ? '${PaisaFormatter.toLocalizedDigits(selectedBucket.items.length.toString(), locale)}টি লেনদেন · মোট খরচের ${_formatPct(selectedBucket.sharePercent, locale)}'
-                                            : '${selectedBucket.items.length} entries · ${_formatPct(selectedBucket.sharePercent, locale)} of total',
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  PaisaFormatter.format(
-                                    selectedBucket.totalPaisa,
-                                    symbol: currencySymbol,
-                                    locale: locale,
-                                    hideAmount: hideBalances,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: selectedBucket.color,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 10),
-                              child: Divider(height: 1),
-                            ),
-                            ...List<Widget>.generate(selectedBucket.items.length,
-                                (int idx) {
-                              final SpendingCategoryTxItem tx =
-                                  selectedBucket.items[idx];
-                              final String note =
-                                  tx.entry.description.trim().isNotEmpty
-                                      ? tx.entry.description.trim()
-                                      : (tx.isTransferFee
-                                          ? (bn ? 'ট্রান্সফার ফি' : 'Transfer Fee')
-                                          : selectedBucket.categoryName);
-                              final String meta = <String>[
-                                _formatShortDate(
-                                  tx.entry.entryDate,
-                                  strings,
-                                  locale,
-                                ),
-                                if (tx.accountLabel.trim().isNotEmpty)
-                                  tx.accountLabel.trim(),
-                                if (tx.entry.attributedMemberName
-                                    .trim()
-                                    .isNotEmpty)
-                                  tx.entry.attributedMemberName.trim(),
-                              ].join(' · ');
-
-                              return Column(
-                                children: <Widget>[
-                                  InkWell(
-                                    key: Key('breakdown_tx_${tx.entry.id}'),
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: () async {
-                                      await showTransactionDetailSheet(
-                                        context,
-                                        entry: tx.entry,
-                                      );
-                                      if (mounted) {
-                                        ref.invalidate(
-                                          spendingBreakdownEntriesProvider(
-                                            _yearMonth,
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 9,
-                                      ),
-                                      child: Row(
-                                        children: <Widget>[
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: <Widget>[
-                                                Text(
-                                                  note,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color:
-                                                        AppColors.textPrimary,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  meta,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 11.5,
-                                                    color:
-                                                        AppColors.textSecondary,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            hideBalances
-                                                ? '••••'
-                                                : '-${PaisaFormatter.format(tx.amountPaisa, symbol: currencySymbol, locale: locale)}',
-                                            style: const TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.expenseRed,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  if (idx < selectedBucket.items.length - 1)
-                                    const Divider(height: 1),
-                                ],
-                              );
-                            }),
-                          ],
                         ),
                       ),
                     ],

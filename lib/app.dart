@@ -15,6 +15,7 @@ import 'features/assets/account_statement_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
+import 'features/dashboard/category_transactions_screen.dart';
 import 'features/dashboard/spending_breakdown_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
@@ -143,6 +144,16 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             SpendingBreakdownScreen(
           initialYearMonth: state.uri.queryParameters['month'],
         ),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'category',
+            builder: (BuildContext context, GoRouterState state) =>
+                CategoryTransactionsScreen(
+              yearMonth: state.uri.queryParameters['month'] ?? '',
+              categoryName: state.uri.queryParameters['name'] ?? '',
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/accounts/:id/statement',
