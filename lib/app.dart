@@ -40,6 +40,7 @@ import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/goals/dream_goals_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
+import 'features/sms_automation/iphone_shortcut_screen.dart';
 import 'features/wealth/wealth_vault_screen.dart';
 import 'features/zakat/zakat_calculator_screen.dart';
 
@@ -197,6 +198,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/goals',
         builder: (BuildContext context, GoRouterState state) =>
             const DreamGoalsScreen(),
+      ),
+      GoRoute(
+        path: '/iphone-shortcut',
+        builder: (BuildContext context, GoRouterState state) =>
+            const IphoneShortcutScreen(),
       ),
       GoRoute(
         path: '/wealth',

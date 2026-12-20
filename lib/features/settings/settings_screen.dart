@@ -18,6 +18,7 @@ import '../assets/head_account_sheets.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../auto_inbox/bank_notification_service.dart';
+import '../sms_automation/iphone_shortcut_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../dashboard/widgets/home_sections.dart';
 import '../notifications/notifications_screen.dart';
@@ -830,6 +831,40 @@ class SettingsScreen extends ConsumerWidget {
                               },
                             ),
                           ],
+                          const Divider(height: 1),
+                          Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              key: const Key('settings_iphone_shortcut_tile'),
+                              leading: const Icon(
+                                Icons.bolt_rounded,
+                                color: AppColors.indigoStart,
+                              ),
+                              title: Text(
+                                strings.isBengali
+                                    ? '🍎 iPhone SMS শর্টকাট অটোমেশন'
+                                    : '🍎 iPhone SMS Shortcut Automation',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                strings.isBengali
+                                    ? 'কপি-পেস্ট ছাড়াই ব্যাংক/বিকাশ SMS থেকে অটো এন্ট্রি'
+                                    : 'Auto-capture bank & bKash SMS via Apple Shortcuts',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () {
+                                Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const IphoneShortcutScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                       ],
                     ),
                   ),

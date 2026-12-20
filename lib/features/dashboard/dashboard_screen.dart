@@ -11,6 +11,8 @@ import '../admin_control/app_control_models.dart';
 import '../admin_control/app_control_repository.dart';
 import '../admin_control/remote_control_gate.dart';
 import '../auto_inbox/auto_inbox_banner_and_sheet.dart';
+import '../sms_automation/cloud_sms_inbox_banner.dart';
+import '../sms_automation/sms_automation_repository.dart';
 import '../auto_inbox/bank_notification_service.dart';
 import '../notifications/notifications_screen.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -70,6 +72,7 @@ class DashboardScreen extends ConsumerWidget {
         ref.invalidate(familyReceiptsProvider);
         ref.invalidate(pendingBankNotificationsProvider);
         ref.invalidate(bankListenerEnabledProvider);
+        ref.invalidate(pendingCloudSmsProvider);
         return ref.refresh(dashboardSummaryProvider(selectedYearMonth).future);
       },
       child: SingleChildScrollView(
@@ -199,6 +202,7 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 14),
         ],
         const AutoBankInboxBanner(),
+        const CloudSmsInboxBanner(),
         HomeTodoCard(
           accounts: summary.accounts,
           strings: strings,
