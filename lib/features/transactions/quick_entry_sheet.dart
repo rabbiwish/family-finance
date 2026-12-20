@@ -23,7 +23,9 @@ import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_models.dart';
 import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
+import 'smart_entry_parser.dart';
 import 'transactions_repository.dart';
+import 'widgets/smart_entry_pill_bar.dart';
 
 /// Presents [child] inside a dimmed, Gaussian-blurred (`sigma=6`) bottom sheet.
 Future<T?> showBlurredModalSheet<T>(
@@ -762,6 +764,70 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _feeCategoryManuallyChosen = false;
       _feeExpenseAccountId = null;
       _splitController.disable();
+      _applySelectionDefaults(metadata: metadata, me: me);
+    });
+  }
+
+  void _applySmartParsedEntry(
+    SmartParsedEntry parsed,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    final TxKind targetKind = parsed.txKind ?? _txKind;
+    setState(() {
+      if (targetKind != _txKind) {
+        _txKind = targetKind;
+        _fromAccountId = null;
+        _toAccountId = null;
+        _feeController.text = '0';
+        _feeCategoryManuallyChosen = false;
+        _feeExpenseAccountId = null;
+        _splitController.disable();
+      }
+      _errorMessage = null;
+
+      if (parsed.amountPaisa != null && parsed.amountPaisa! > 0) {
+        _amountController.text = _formatEditableAmount(parsed.amountPaisa!);
+      }
+      if (_txKind == TxKind.transfer &&
+          parsed.feePaisa != null &&
+          parsed.feePaisa! > 0) {
+        _feeController.text = _formatEditableAmount(parsed.feePaisa!);
+      }
+
+      if (_txKind == TxKind.expense) {
+        if (parsed.fromAccount != null) {
+          _fromAccountId = parsed.fromAccount!.id;
+        }
+        if (parsed.category != null) {
+          _toAccountId = parsed.category!.id;
+          _userPickedExpenseCategory = true;
+        }
+      } else if (_txKind == TxKind.income) {
+        if (parsed.category != null) {
+          _fromAccountId = parsed.category!.id;
+          _userPickedIncomeCategory = true;
+        }
+        if (parsed.toAccount != null) {
+          _toAccountId = parsed.toAccount!.id;
+        }
+      } else if (_txKind == TxKind.transfer) {
+        if (parsed.fromAccount != null) {
+          _fromAccountId = parsed.fromAccount!.id;
+        }
+        if (parsed.toAccount != null &&
+            parsed.toAccount!.id != _fromAccountId) {
+          _toAccountId = parsed.toAccount!.id;
+        }
+      }
+
+      if (parsed.entryDate != null) {
+        _entryDate = parsed.entryDate!;
+      }
+      if (parsed.note != null && parsed.note!.trim().isNotEmpty) {
+        _noteController.text = parsed.note!.trim();
+      }
+
       _applySelectionDefaults(metadata: metadata, me: me);
     });
   }
@@ -1619,6 +1685,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _buildPrimaryKindSwitch(strings, metadata, me),
         const SizedBox(height: 6),
         _buildHeadLoanSwitch(strings, metadata, me),
+        if (widget.editingEntry == null) ...<Widget>[
+          const SizedBox(height: 8),
+          SmartEntryPillBar(
+            accounts: metadata.accounts,
+            locale: locale,
+            currencySymbol: symbol,
+            onParsed: (SmartParsedEntry parsed) =>
+                _applySmartParsedEntry(parsed, metadata, me),
+          ),
+        ],
         const SizedBox(height: 10),
         _buildAmountHeroInput(strings, locale, symbol),
         const SizedBox(height: 8),
