@@ -1756,14 +1756,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                             size: 16,
                             color: AppColors.indigoStart,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                           Flexible(
                             child: Text(
                               strings.isBengali ? 'AI ভয়েস' : 'AI Voice',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.indigoStart,
                               ),
@@ -1775,7 +1775,56 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Material(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const Key('open_ai_receipt_orb_btn'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _openAiVoiceAssistant(
+                      AiInputMode.receipt,
+                      metadata,
+                      membership,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.document_scanner_rounded,
+                            size: 16,
+                            color: Color(0xFFB45309),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              strings.isBengali ? 'রিসিট' : 'Receipt',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Material(
                   color: const Color(0xFFEFF6FF),
@@ -1790,7 +1839,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 8,
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
@@ -1805,14 +1854,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                             size: 16,
                             color: Color(0xFF1D4ED8),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              strings.isBengali ? 'AI SMS পেস্ট' : 'AI SMS Paste',
+                              strings.isBengali ? 'SMS' : 'SMS',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFF1D4ED8),
                               ),

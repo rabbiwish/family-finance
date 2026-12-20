@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
@@ -15,12 +16,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/category_icon_resolver.dart';
 import '../../dashboard/dashboard_provider.dart';
 import '../../onboarding/onboarding_repository.dart';
+import '../../receipts/receipt_repository.dart';
 import '../../reports/reports_repository.dart';
 import '../ai_voice_service.dart';
 import '../quick_entry_sheet.dart';
 import '../transactions_repository.dart';
 
-enum AiInputMode { voice, sms }
+enum AiInputMode { voice, receipt, sms }
 
 @immutable
 class AiVoiceSheetOutcome {
@@ -69,6 +71,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
   static const Uuid _uuid = Uuid();
 
   final AudioRecorder _recorder = AudioRecorder();
+  final ImagePicker _imagePicker = ImagePicker();
   final TextEditingController _textController = TextEditingController();
   late final AnimationController _pulseController;
 
@@ -80,6 +83,11 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
   Timer? _recordTimer;
   StreamSubscription<Uint8List>? _audioSub;
   BytesBuilder? _pcmBuffer;
+
+  // Phase 3 Option 5: Receipt image + Warranty tracker state
+  Uint8List? _receiptBytes;
+  bool _saveReceiptToVault = true;
+  int? _warrantyMonths;
 
   AiParseResult? _result;
   String? _errorText;
@@ -220,7 +228,41 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
     }
   }
 
-  Future<void> _runAiParse({Uint8List? audioWavBytes, String? text}) async {
+  Future<void> _pickReceiptImage(ImageSource source) async {
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    if (_isAnalyzing || _isSaving) return;
+
+    try {
+      final XFile? file = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 72,
+      );
+      if (file == null) return;
+      final Uint8List bytes = await file.readAsBytes();
+      if (!mounted || bytes.isEmpty) return;
+
+      setState(() {
+        _receiptBytes = bytes;
+        _errorText = null;
+      });
+      await _runAiParse(imageBytes: bytes);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorText = bn
+              ? 'ছবি নেওয়া যায়নি: $e'
+              : 'Could not pick receipt image: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> _runAiParse({
+    Uint8List? audioWavBytes,
+    Uint8List? imageBytes,
+    String? text,
+  }) async {
     final AppLocale locale = ref.read(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
 
@@ -234,6 +276,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
       final AiParseResult res =
           await ref.read(aiVoiceRepositoryProvider).parseWithAi(
                 audioWavBytes: audioWavBytes,
+                imageBytes: imageBytes,
                 text: text,
                 accounts: widget.metadata.accounts,
                 members: widget.metadata.members,
@@ -359,7 +402,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
               defaultExpenseCat?.id;
         }
 
-        await txRepo.postTransaction(
+        final String postedEntryId = await txRepo.postTransaction(
           PostTransactionRequest(
             familyId: widget.membership.family.id,
             clientTxId: _uuid.v4(),
@@ -377,6 +420,23 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
             feeExpenseAccountId: feeCatId,
           ),
         );
+        // If a receipt photo was scanned and vault saving is enabled, upload &
+        // attach to the first posted transaction with optional warranty expiry.
+        if (posted == 0 && _receiptBytes != null && _saveReceiptToVault) {
+          await ref.read(receiptRepositoryProvider).uploadAndSaveReceipt(
+                familyId: widget.membership.family.id,
+                entryId: postedEntryId,
+                imageBytes: _receiptBytes!,
+                merchantName: _result?.transcript.isNotEmpty == true
+                    ? _result!.transcript
+                    : item.note,
+                amountPaisa: item.amountPaisa,
+                entryDate: item.entryDate,
+                warrantyMonths: _warrantyMonths,
+                note: item.note.isNotEmpty ? item.note : item.summary,
+              );
+          ref.invalidate(familyReceiptsProvider);
+        }
         posted++;
       }
 
@@ -501,7 +561,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // 2-mode pill toggle
+                  // 3-mode pill toggle: Voice | Receipt | SMS
                   Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
@@ -512,7 +572,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                       children: <Widget>[
                         Expanded(
                           child: _ModeTab(
-                            label: bn ? '🎙️ ভয়েস এন্ট্রি' : '🎙️ Voice',
+                            label: bn ? '🎙️ ভয়েস' : '🎙️ Voice',
                             selected: _mode == AiInputMode.voice,
                             onTap: () =>
                                 setState(() => _mode = AiInputMode.voice),
@@ -520,7 +580,15 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                         ),
                         Expanded(
                           child: _ModeTab(
-                            label: bn ? '📋 SMS / টেক্সট' : '📋 SMS / Text',
+                            label: bn ? '📷 রিসিট' : '📷 Receipt',
+                            selected: _mode == AiInputMode.receipt,
+                            onTap: () =>
+                                setState(() => _mode = AiInputMode.receipt),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ModeTab(
+                            label: bn ? '📋 SMS' : '📋 SMS',
                             selected: _mode == AiInputMode.sms,
                             onTap: () =>
                                 setState(() => _mode = AiInputMode.sms),
@@ -532,6 +600,8 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                   const SizedBox(height: 16),
                   if (_mode == AiInputMode.voice)
                     _buildVoiceOrbSection(bn)
+                  else if (_mode == AiInputMode.receipt)
+                    _buildReceiptCaptureSection(bn)
                   else
                     _buildSmsInputSection(bn),
                 ],
@@ -618,6 +688,10 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                       ),
                       const SizedBox(height: 10),
                     ],
+                    if (_receiptBytes != null && entries.isNotEmpty) ...<Widget>[
+                      _buildWarrantyTrackerCard(bn, locale),
+                      const SizedBox(height: 10),
+                    ],
                     if (!_isAnalyzing && entries.isEmpty && _errorText == null)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -702,7 +776,15 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                               ? (bn
                                     ? 'সবগুলো সেভ করুন (${PaisaFormatter.toLocalizedDigits(entries.length.toString(), locale)})'
                                     : 'Save all (${entries.length})')
-                              : (bn ? 'সরাসরি সেভ করুন' : 'Save directly'),
+                              : (_receiptBytes != null && _saveReceiptToVault
+                                    ? (bn
+                                          ? (_warrantyMonths != null
+                                                ? 'রিসিট ও ওয়ারেন্টি সেভ'
+                                                : 'রিসিটসহ সেভ করুন')
+                                          : (_warrantyMonths != null
+                                                ? 'Save Receipt & Warranty'
+                                                : 'Save with Receipt'))
+                                    : (bn ? 'সরাসরি সেভ করুন' : 'Save directly')),
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
@@ -776,6 +858,194 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildReceiptCaptureSection(bool bn) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
+      ),
+      child: Column(
+        children: <Widget>[
+          if (_receiptBytes != null) ...<Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.memory(
+                _receiptBytes!,
+                height: 82,
+                width: 82,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else ...<Widget>[
+            const Icon(
+              Icons.receipt_long_rounded,
+              color: Colors.white,
+              size: 32,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              bn
+                  ? 'ক্যাশমেমো, বিল বা ওয়ারেন্টি স্লিপের ছবি দিন'
+                  : 'Capture or choose a cash memo or bill photo',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.94),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('ai_receipt_camera_btn'),
+                  onPressed: _isAnalyzing
+                      ? null
+                      : () => _pickReceiptImage(ImageSource.camera),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.indigoStart,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.camera_alt_rounded, size: 17),
+                  label: Text(
+                    bn ? 'ক্যামেরা' : 'Camera',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('ai_receipt_gallery_btn'),
+                  onPressed: _isAnalyzing
+                      ? null
+                      : () => _pickReceiptImage(ImageSource.gallery),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.45),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.photo_library_rounded, size: 17),
+                  label: Text(
+                    bn ? 'গ্যালারি' : 'Gallery',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWarrantyTrackerCard(bool bn, AppLocale locale) {
+    final List<({int? months, String bnLabel, String enLabel})> options =
+        <({int? months, String bnLabel, String enLabel})>[
+      (months: null, bnLabel: 'নেই', enLabel: 'None'),
+      (months: 6, bnLabel: '৬ মাস', enLabel: '6m'),
+      (months: 12, bnLabel: '১ বছর', enLabel: '1 yr'),
+      (months: 24, bnLabel: '২ বছর', enLabel: '2 yrs'),
+      (months: 36, bnLabel: '৩ বছর', enLabel: '3 yrs'),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.verified_user_rounded,
+                color: Color(0xFFB45309),
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  bn
+                      ? 'রিসিট ভল্ট ও ওয়ারেন্টি ট্র্যাকার'
+                      : 'Receipt Vault & Warranty Tracker',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+              Switch.adaptive(
+                value: _saveReceiptToVault,
+                activeThumbColor: AppColors.indigoStart,
+                onChanged: (bool v) => setState(() {
+                  _saveReceiptToVault = v;
+                  if (!v) _warrantyMonths = null;
+                }),
+              ),
+            ],
+          ),
+          if (_saveReceiptToVault) ...<Widget>[
+            Text(
+              bn
+                  ? 'ওয়ারেন্টি মেয়াদ (ঐচ্ছিক — শেষ হওয়ার ৩০ দিন আগে রিমাইন্ডার পাবেন):'
+                  : 'Warranty duration (optional — reminded 30 days before expiry):',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFF78350F),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: options.map((opt) {
+                final bool selected = _warrantyMonths == opt.months;
+                return ChoiceChip(
+                  label: Text(
+                    bn ? opt.bnLabel : opt.enLabel,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : const Color(0xFF92400E),
+                    ),
+                  ),
+                  selected: selected,
+                  selectedColor: AppColors.indigoStart,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: selected
+                        ? AppColors.indigoStart
+                        : const Color(0xFFFCD34D),
+                  ),
+                  onSelected: (_) => setState(() => _warrantyMonths = opt.months),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

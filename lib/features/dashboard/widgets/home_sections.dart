@@ -22,6 +22,9 @@ import '../../loans/loan_models.dart';
 import '../../loans/loan_repository.dart';
 import '../../loans/loans_screen.dart';
 import '../../planning/planning_hub_screen.dart';
+import '../../receipts/receipt_models.dart';
+import '../../receipts/receipt_repository.dart';
+import '../../receipts/receipt_vault_screen.dart';
 import '../../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../../recurring/recurring_bill_models.dart';
 import '../../recurring/recurring_bill_repository.dart';
@@ -174,6 +177,19 @@ class HomeFeatureGrid extends ConsumerWidget {
           (_) => const RecurringBillsScreen(),
         ),
       ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_receipts',
+        icon: Icons.verified_user_rounded,
+        bg: const Color(0xFFFFFBEB),
+        fg: const Color(0xFFB45309),
+        label: bn ? 'রিসিট ভল্ট' : 'Receipts',
+        onTap: () => openAppRoute(
+          context,
+          '/receipts',
+          (_) => const ReceiptVaultScreen(),
+        ),
+      ),
     ];
 
     final List<_Feature> features = allFeatures
@@ -315,6 +331,8 @@ class HomeTodoCard extends ConsumerWidget {
     final DuesSummary? dues = ref.watch(duesProvider).value;
     final List<RecurringBill> recurringBills =
         ref.watch(recurringBillsProvider).value ?? const <RecurringBill>[];
+    final List<EntryReceipt> receipts =
+        ref.watch(familyReceiptsProvider).value ?? const <EntryReceipt>[];
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final Map<String, FamilyAccount> byId = <String, FamilyAccount>{
@@ -362,6 +380,34 @@ class HomeTodoCard extends ConsumerWidget {
             context,
             '/recurring-bills',
             (_) => const RecurringBillsScreen(),
+          ),
+        ),
+      );
+    }
+    for (final EntryReceipt r in receipts) {
+      final WarrantyStatus? ws = r.warrantyStatus(today);
+      if (ws == null || !ws.isExpiringSoon) {
+        continue;
+      }
+      final String name = (r.merchantName?.trim().isNotEmpty == true)
+          ? r.merchantName!.trim()
+          : (r.note?.trim().isNotEmpty == true
+                ? r.note!.trim()
+                : (bn ? 'রিসিট' : 'Receipt'));
+      items.add(
+        _TodoItem(
+          icon: Icons.verified_user_rounded,
+          urgent: ws.daysRemaining <= 7,
+          title: bn
+              ? '$name — ওয়ারেন্টি ${digits(ws.daysRemaining)} দিন বাকি'
+              : '$name — warranty ${ws.daysRemaining}d left',
+          subtitle: bn
+              ? 'রিসিট ভল্টে ছবি সংরক্ষিত আছে'
+              : 'Receipt saved in your vault',
+          onTap: () => openAppRoute(
+            context,
+            '/receipts',
+            (_) => const ReceiptVaultScreen(),
           ),
         ),
       );

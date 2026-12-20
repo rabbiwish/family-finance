@@ -23,6 +23,10 @@ const int kMaxDueReminders = 60;
 const int kRecurringBillReminderBaseId = 9200;
 const int kMaxRecurringBillReminders = 60;
 
+/// Warranty expiry reminders use ids kWarrantyReminderBaseId .. +kMaxWarrantyReminders-1.
+const int kWarrantyReminderBaseId = 9300;
+const int kMaxWarrantyReminders = 60;
+
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
@@ -423,6 +427,56 @@ class PushNotificationService {
       }
     } catch (e) {
       debugPrint('Recurring bill reminder scheduling failed: $e');
+    }
+  }
+
+  /// Replaces every scheduled warranty expiry reminder with [reminders] (Android).
+  Future<void> scheduleWarrantyReminders(
+    List<({DateTime date, String title, String body})> reminders,
+  ) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await _ensureLocalNotificationsReady();
+    try {
+      if (!_tzReady) {
+        tz_data.initializeTimeZones();
+        _tzReady = true;
+      }
+      for (int i = 0; i < kMaxWarrantyReminders; i++) {
+        await _localNotifications.cancel(id: kWarrantyReminderBaseId + i);
+      }
+      final DateTime now = DateTime.now();
+      int slot = 0;
+      for (final ({DateTime date, String title, String body}) r in reminders) {
+        if (slot >= kMaxWarrantyReminders) {
+          break;
+        }
+        final DateTime at = DateTime(r.date.year, r.date.month, r.date.day, 9);
+        if (!at.isAfter(now)) {
+          continue;
+        }
+        await _localNotifications.zonedSchedule(
+          id: kWarrantyReminderBaseId + slot,
+          title: r.title,
+          body: r.body,
+          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              kAndroidPushChannelId,
+              'Family Finance Alerts',
+              channelDescription:
+                  'Push announcements, updates, and daily expense reminders.',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+        slot++;
+      }
+    } catch (e) {
+      debugPrint('Warranty reminder scheduling failed: $e');
     }
   }
 

@@ -30,6 +30,8 @@ interface MemberRef {
 interface ParseRequestBody {
   audio_base64?: string;
   audio_mime_type?: string;
+  image_base64?: string;
+  image_mime_type?: string;
   text?: string;
   today?: string;
   locale?: string;
@@ -144,9 +146,10 @@ function buildCompactPrompt(body: ParseRequestBody): CodeMaps {
   }
 
   const prompt = `Family Finance BD accounting parser. Today=${today}. Lang=${locale}.
-Understand Bengali, Banglish, English voice/SMS & spoken Bengali numbers (আড়াই হাজার=250000, সাড়ে চারশো=45000).
+Understand Bengali, Banglish, English voice/SMS/receipt photos & spoken Bengali numbers (আড়াই হাজার=250000, সাড়ে চারশো=45000).
 Rules:
-- Convert Taka to integer paisa (*100). Never use SMS Balance/phone as amount.
+- Convert Taka to integer paisa (*100). Never use SMS Balance/phone or receipt VAT/change/cash-tendered as amount; for receipts ALWAYS use the final Net Payable / Grand Total.
+- For receipt photos: set transcript to the shop/merchant name + short summary, note to "Merchant — key items", and pick the best matching Expense category code.
 - Return ONLY codes from lists below ("" if unknown).
 - EXPENSE: from_code=W*, cat_code=E*, to_code="".
 - INCOME: to_code=W*, cat_code=I*, from_code="".
@@ -250,10 +253,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const body = (await req.json()) as ParseRequestBody;
     const hasAudio =
       typeof body.audio_base64 === 'string' && body.audio_base64.trim().length > 0;
+    const hasImage =
+      typeof body.image_base64 === 'string' && body.image_base64.trim().length > 0;
     const hasText = typeof body.text === 'string' && body.text.trim().length > 0;
 
-    if (!hasAudio && !hasText) {
-      return jsonResponse({ error: 'Provide either audio_base64 or text' }, 400);
+    if (!hasAudio && !hasImage && !hasText) {
+      return jsonResponse({ error: 'Provide audio_base64, image_base64, or text' }, 400);
     }
 
     const { prompt, accountByCode, memberByCode } = buildCompactPrompt(body);
@@ -264,6 +269,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
         inline_data: {
           mime_type: body.audio_mime_type || 'audio/wav',
           data: body.audio_base64!.trim(),
+        },
+      });
+    }
+    if (hasImage) {
+      parts.push({
+        inline_data: {
+          mime_type: body.image_mime_type || 'image/jpeg',
+          data: body.image_base64!.trim(),
         },
       });
     }

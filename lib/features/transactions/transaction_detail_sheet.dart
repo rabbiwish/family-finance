@@ -13,6 +13,9 @@ import '../dues/dues_repository.dart';
 import '../dues/dues_sheets.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../receipts/receipt_models.dart';
+import '../receipts/receipt_repository.dart';
+import '../receipts/receipt_vault_screen.dart';
 import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import 'quick_entry_sheet.dart';
@@ -657,6 +660,94 @@ class _TransactionDetailSheetState
                     ),
                   ),
                 ],
+                Builder(
+                  builder: (BuildContext _) {
+                    final List<EntryReceipt> allReceipts =
+                        ref.watch(familyReceiptsProvider).value ??
+                            const <EntryReceipt>[];
+                    final EntryReceipt? linked = allReceipts
+                        .where((EntryReceipt r) => r.entryId == widget.entry.id)
+                        .firstOrNull;
+                    if (linked == null) return const SizedBox.shrink();
+                    final WarrantyStatus? ws =
+                        linked.warrantyStatus(DateTime.now());
+                    final bool bn = strings.isBengali;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Material(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => showReceiptImageViewer(
+                            context,
+                            ref,
+                            linked,
+                            locale: locale,
+                            symbol: symbol,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Icon(
+                                  linked.hasWarranty
+                                      ? Icons.verified_user_rounded
+                                      : Icons.receipt_long_rounded,
+                                  color: const Color(0xFFB45309),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        bn
+                                            ? 'সংযুক্ত রিসিট ছবি দেখুন'
+                                            : 'View Attached Receipt',
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF92400E),
+                                        ),
+                                      ),
+                                      if (ws != null)
+                                        Text(
+                                          ws.isExpired
+                                              ? (bn
+                                                    ? '🛡️ ওয়ারেন্টি মেয়াদ শেষ'
+                                                    : '🛡️ Warranty expired')
+                                              : (bn
+                                                    ? '🛡️ ওয়ারেন্টি ${PaisaFormatter.toLocalizedDigits(ws.daysRemaining.toString(), locale)} দিন বাকি'
+                                                    : '🛡️ Warranty ${ws.daysRemaining}d remaining'),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFFB45309),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.zoom_in_rounded,
+                                  color: Color(0xFFB45309),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 if (_errorMessage != null) ...<Widget>[
                   const SizedBox(height: 12),
                   Container(

@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.2.3** (build 24), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.3/family-finance-1.2.3.apk).
+Latest built APK: **1.2.4** (build 25), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.4 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.4/family-finance-1.2.4.apk).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -633,3 +633,13 @@ Template for new entries:
 - **Super Admin Option 3 UI (`lib/features/admin_control/ai_api_keys_widget.dart`, mounted in `super_admin_screen.dart` Control tab):** Top paste box (custom label + API key + 1-tap clipboard paste + `+ সিরিজে যোগ করুন`), bottom `ReorderableListView` with `≡` drag handles, `#1/#2/#3` priority badges, masked keys with 👁️ eye toggle, live usage count / error badge, delete button, and `✓ সিরিজ সেভ করুন`.
 - **Release (`1.2.3+24`):** Bumped version to `1.2.3+24`, built Web PWA & `family-finance-1.2.3.apk`, published GitHub Release `v1.2.3`, synced live `app_remote_config` (`1.2.3`, build 24), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 217/217 passing (including 2 new tests in `test/features/admin_control/ai_api_keys_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Phase 3: Camera Receipt Scanner & Warranty Vault (Option 5) + Release v1.2.4
+**Prompt (summary):** After reviewing 6 designs for Phase 3 (**Camera Receipt Scanner & Receipt Vault**), owner selected **Option 5 — Receipt Scanner + Warranty Expiry Tracker** (100% free via `gemini-3.5-flash-lite` + 1 GB free Supabase Storage).
+**What was done:**
+- **Supabase Storage & Migration (`202612030030_receipts_and_warranty_vault.sql`, appended to `setup_all_in_one.sql`, applied live):** Provisioned private `receipts` Storage bucket (5 MB limit, family-scoped RLS) and `public.entry_receipts` table (`warranty_months`, `warranty_expires_on`, RLS + `supabase_realtime`).
+- **Gemini Vision Upgrade (`supabase/functions/ai-parse-entry/index.ts`, deployed ACTIVE `version: 6`):** Added `image_base64`/`image_mime_type` support using the existing `gemini-3.5-flash-lite` Multi-Key Failover Pool (~2 s receipt parsing for Bengali/English cash memos).
+- **Receipt & Warranty Vault (`lib/features/receipts/`):** Added `EntryReceipt` & `computeWarrantyExpiry` (`receipt_models.dart`), `ReceiptRepository` & `familyReceiptsProvider` (`receipt_repository.dart`) with Android local warranty expiry notifications (30d + 1d before expiry, IDs `9300..9359`), and `ReceiptVaultScreen` (`/receipts`, filter tabs All/Warranty/Expiring, pinch-to-zoom full-screen viewer).
+- **Option 5 Integration:** Added 3rd tab `📷 রিসিট` (Camera/Gallery via `image_picker: ^1.2.4` + Warranty Tracker chips `নেই/৬ মাস/১ বছর/২ বছর/৩ বছর`) in `AiVoiceOrbSheet`, 3-pill AI bar (`AI ভয়েস | রিসিট | SMS`) in `QuickEntrySheet`, attached receipt viewer card in `TransactionDetailSheet`, `রিসিট ভল্ট` tile in `HomeFeatureGrid`, and expiring warranty alerts in `HomeTodoCard`.
+- **Release (`1.2.4+25`):** Bumped version to `1.2.4+25`, built Web PWA & `family-finance-1.2.4.apk`, published GitHub Release `v1.2.4`, synced live `app_remote_config` (`1.2.4`, build 25), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 219/219 passing (including 2 new tests in `test/features/receipts/receipt_vault_test.dart`); Web & Android APK builds both exited 0.

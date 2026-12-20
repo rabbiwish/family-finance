@@ -178,6 +178,8 @@ class AiVoiceRepository {
 
   Future<AiParseResult> parseWithAi({
     Uint8List? audioWavBytes,
+    Uint8List? imageBytes,
+    String imageMimeType = 'image/jpeg',
     String? text,
     required List<FamilyAccount> accounts,
     required List<FamilyMember> members,
@@ -191,6 +193,18 @@ class AiVoiceRepository {
 
     // Offline demo mode fallback for tests / demo preview.
     if (_client == null) {
+      if (imageBytes != null && imageBytes.isNotEmpty) {
+        final SmartParsedEntry demoReceipt = SmartEntryParser.parse(
+          'SHWAPNO super shop 1470 taka কাঁচাবাজার cash',
+          accounts: accounts,
+          now: now,
+        );
+        return AiParseResult(
+          model: 'demo-vision',
+          transcript: 'SHWAPNO Super Shop — ৳1,470',
+          entries: <AiParsedEntryItem>[_fromOffline(demoReceipt, now)],
+        );
+      }
       final String input = (text ?? '').trim();
       if (input.isEmpty) {
         return AiParseResult(
@@ -252,6 +266,10 @@ class AiVoiceRepository {
     if (audioWavBytes != null && audioWavBytes.isNotEmpty) {
       payload['audio_base64'] = base64Encode(audioWavBytes);
       payload['audio_mime_type'] = 'audio/wav';
+    }
+    if (imageBytes != null && imageBytes.isNotEmpty) {
+      payload['image_base64'] = base64Encode(imageBytes);
+      payload['image_mime_type'] = imageMimeType;
     }
     if (text != null && text.trim().isNotEmpty) {
       payload['text'] = text.trim();
