@@ -562,3 +562,10 @@ Template for new entries:
 - **SpendingBreakdownScreen Navigation:** Wired every Top-3 Podium card and every category list row (with trailing `›` chevron) to navigate directly to `CategoryTransactionsScreen`, removing the bottom inline card.
 - **Release (`1.1.8+19`):** Bumped version to `1.1.8+19`, built Web PWA & `family-finance-1.1.8.apk`, published GitHub Release `v1.1.8`, synced live `app_remote_config` (`1.1.8`, build 19), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 200/200 passing (updated `spending_breakdown_test.dart` verifies Dashboard → Breakdown → CategoryTransactionsScreen at 360px); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Preserve Original Entry Timestamp (`created_at`) When Editing Transactions
+**Prompt (summary):** Editing an earlier same-day transaction caused it to jump to the top as the latest transaction of that day; preserve the original entry timestamp (`created_at`) on edit so chronological order and running balances remain accurate.
+**What was done:**
+- **Supabase Migration (`202612030026_preserve_created_at_on_edit.sql`, appended to `setup_all_in_one.sql`, applied live):** Updated `public.void_or_replace_transaction` and `public.edit_personal_due` to copy `created_at = v_existing.created_at` onto the replacement `journal_entries` row atomically within the same transaction.
+- **Demo Store Parity (`lib/core/demo/demo_ledger_store.dart`):** Updated `DemoLedgerStore.voidOrReplaceTransaction` to preserve `target.createdAt` on the replacement entry.
+**Verification / notes:** Verified live on Supabase in a rolled-back transaction that `new_entry.created_at = orig_entry.created_at` (takes effect immediately on both iPhone Web PWA and Android without requiring a new APK install); `flutter analyze` clean (0 issues); `flutter test` 201/201 passing (added chronological edit-order test in `test/features/assets/account_statement_test.dart`).

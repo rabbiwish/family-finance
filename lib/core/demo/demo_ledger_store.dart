@@ -49,7 +49,7 @@ class _DemoEntry {
   final String description;
   final String createdByMemberId;
   final String attributedMemberId;
-  final DateTime createdAt;
+  DateTime createdAt;
   final List<_DemoLine> lines;
   EntryStatus status = EntryStatus.posted;
 }
@@ -1351,7 +1351,7 @@ class DemoLedgerStore
     if (replacement == null) {
       return entryId;
     }
-    return postTransaction(
+    final String newId = await postTransaction(
       PostTransactionRequest(
         familyId: replacement.familyId,
         clientTxId: newClientTxId ?? replacement.clientTxId,
@@ -1370,6 +1370,10 @@ class DemoLedgerStore
         feeExpenseAccountId: replacement.feeExpenseAccountId,
       ),
     );
+    final _DemoEntry created =
+        _entries.firstWhere((_DemoEntry e) => e.id == newId);
+    created.createdAt = target.createdAt;
+    return newId;
   }
 
   // ---- AssetsAndSettingsRepository ----

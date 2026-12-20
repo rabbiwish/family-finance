@@ -238,6 +238,86 @@ void main() {
       );
       expect(stmt.closingBalancePaisa, stmt.account.balancePaisa);
     });
+
+    test(
+        'Editing (void + replace) an earlier same-day transaction preserves original createdAt and chronological order',
+        () async {
+      final DemoLedgerStore store = DemoLedgerStore();
+      final FamilyLedgerMetadata meta =
+          await store.fetchLedgerMetadata('demo-family-1');
+      final FamilyAccount cash = meta.accounts.firstWhere(
+        (FamilyAccount a) =>
+            a.accountType == AccountType.asset &&
+            a.subtype == AccountSubtype.cash,
+      );
+      final FamilyAccount expenseCat = meta.accounts.firstWhere(
+        (FamilyAccount a) => a.accountType == AccountType.expense,
+      );
+
+      final DateTime day = DateTime(2026, 12, 19);
+      final String firstId = await store.postTransaction(
+        PostTransactionRequest(
+          familyId: 'demo-family-1',
+          clientTxId: 'order-tx-1',
+          entryDate: day,
+          txKind: TxKind.expense,
+          amountPaisa: 10000,
+          fromAccountId: cash.id,
+          toAccountId: expenseCat.id,
+          description: 'Morning tea',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      final String secondId = await store.postTransaction(
+        PostTransactionRequest(
+          familyId: 'demo-family-1',
+          clientTxId: 'order-tx-2',
+          entryDate: day,
+          txKind: TxKind.expense,
+          amountPaisa: 25000,
+          fromAccountId: cash.id,
+          toAccountId: expenseCat.id,
+          description: 'Evening dinner',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+
+      final List<JournalEntrySummary> before = await store.listTransactions(
+        'demo-family-1',
+        const TransactionFilter(yearMonth: '2026-12'),
+      );
+      final DateTime origCreatedAt =
+          before.firstWhere((e) => e.id == firstId).createdAt;
+
+      // Edit the earlier "Morning tea" transaction
+      final String replacedId = await store.voidOrReplaceTransaction(
+        entryId: firstId,
+        newClientTxId: 'order-tx-1-edited',
+        replacement: PostTransactionRequest(
+          familyId: 'demo-family-1',
+          clientTxId: 'order-tx-1-edited',
+          entryDate: day,
+          txKind: TxKind.expense,
+          amountPaisa: 12000,
+          fromAccountId: cash.id,
+          toAccountId: expenseCat.id,
+          description: 'Morning tea (edited)',
+        ),
+      );
+
+      final List<JournalEntrySummary> after = await store.listTransactions(
+        'demo-family-1',
+        const TransactionFilter(yearMonth: '2026-12'),
+      );
+      final JournalEntrySummary editedRow =
+          after.firstWhere((e) => e.id == replacedId);
+      expect(editedRow.createdAt, origCreatedAt);
+
+      // Evening dinner (secondId) must still appear BEFORE Morning tea (replacedId) in newest-first order
+      final int idxSecond = after.indexWhere((e) => e.id == secondId);
+      final int idxEditedFirst = after.indexWhere((e) => e.id == replacedId);
+      expect(idxSecond, lessThan(idxEditedFirst));
+    });
   });
 
   group('AccountStatementPdfBuilder & UI widgets', () {
