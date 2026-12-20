@@ -683,8 +683,32 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
     final String symbol = membership?.family.currencySymbol ?? '৳';
     final String familyName = membership?.family.name ?? 'Family Finance';
 
-    final ZakatConfig config =
+    final ZakatConfig rawConfig =
         configAsync.value ?? ZakatConfig(year: selectedYear);
+    // Auto-sync per-vori Gold/Silver Nisab rates from tracked Wealth Vault items
+    // when the user hasn't manually overridden them in Zakat Rates.
+    int effectiveGoldRate = rawConfig.goldRatePerVoriPaisa;
+    int effectiveSilverRate = rawConfig.silverRatePerVoriPaisa;
+    if (effectiveGoldRate == kDefaultGoldRatePerVoriPaisa) {
+      for (final PreciousMetalItem m in wealthPortfolio.preciousMetals) {
+        if (m.metalType == MetalType.gold && m.currentRatePerVoriPaisa > 0) {
+          effectiveGoldRate = m.currentRatePerVoriPaisa;
+          break;
+        }
+      }
+    }
+    if (effectiveSilverRate == kDefaultSilverRatePerVoriPaisa) {
+      for (final PreciousMetalItem m in wealthPortfolio.preciousMetals) {
+        if (m.metalType == MetalType.silver && m.currentRatePerVoriPaisa > 0) {
+          effectiveSilverRate = m.currentRatePerVoriPaisa;
+          break;
+        }
+      }
+    }
+    final ZakatConfig config = rawConfig.copyWith(
+      goldRatePerVoriPaisa: effectiveGoldRate,
+      silverRatePerVoriPaisa: effectiveSilverRate,
+    );
     final FamilyLedgerMetadata? meta = metaAsync.value;
     final ZakatSummary? summary = meta == null
         ? null
@@ -992,8 +1016,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                       children: <Widget>[
                                         Text(
                                           bn
-                                              ? 'স্বর্ণ, রূপা ও অন্যান্য'
-                                              : 'Gold, Silver & Other',
+                                              ? 'অতিরিক্ত স্বর্ণ/রূপা ও ব্যবসায়িক পণ্য'
+                                              : 'Extra Gold/Silver & Business Stock',
                                           style: const TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
@@ -1468,101 +1492,176 @@ class _NisabSwitcherBar extends StatelessWidget {
     final bool bn = locale == AppLocale.bn;
     final bool isSilver = config.nisabStandard == NisabStandard.silver;
 
-    return Row(
+    final int silverNisabPaisa =
+        (kSilverNisabVori * config.silverRatePerVoriPaisa).round();
+    final int goldNisabPaisa =
+        (kGoldNisabVori * config.goldRatePerVoriPaisa).round();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: GestureDetector(
-                    key: const Key('zakat_nisab_silver_tab'),
-                    onTap: () => onSelectStandard(NisabStandard.silver),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSilver ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        bn ? 'রূপা (৫২.৫ ভরি)' : 'Silver (52.5v)',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isSilver
-                              ? AppColors.indigoStart
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    key: const Key('zakat_nisab_gold_tab'),
-                    onTap: () => onSelectStandard(NisabStandard.gold),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: !isSilver ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        bn ? 'স্বর্ণ (৭.৫ ভরি)' : 'Gold (7.5v)',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: !isSilver
-                              ? AppColors.indigoStart
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text(
+            bn
+                ? 'নিসাবের মানদণ্ড (যাকাত ফরজের ন্যূনতম সীমা)'
+                : 'Nisab Standard (Minimum Zakat Threshold)',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        InkWell(
-          key: const Key('zakat_edit_rates_btn'),
-          onTap: onEditRates,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.cardWhite,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: GestureDetector(
+                        key: const Key('zakat_nisab_silver_tab'),
+                        onTap: () => onSelectStandard(NisabStandard.silver),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 7,
+                            horizontal: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSilver ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                bn ? 'রূপার নিসাব (৫২.৫ ভরি)' : 'Silver (52.5v)',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: isSilver
+                                      ? AppColors.indigoStart
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                PaisaFormatter.format(
+                                  silverNisabPaisa,
+                                  symbol: symbol,
+                                  locale: locale,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSilver
+                                      ? AppColors.indigoStart
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        key: const Key('zakat_nisab_gold_tab'),
+                        onTap: () => onSelectStandard(NisabStandard.gold),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 7,
+                            horizontal: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: !isSilver ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                bn ? 'স্বর্ণের নিসাব (৭.৫ ভরি)' : 'Gold (7.5v)',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: !isSilver
+                                      ? AppColors.indigoStart
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                PaisaFormatter.format(
+                                  goldNisabPaisa,
+                                  symbol: symbol,
+                                  locale: locale,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: !isSilver
+                                      ? AppColors.indigoStart
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              key: const Key('zakat_edit_rates_btn'),
+              onTap: onEditRates,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(
-                  Icons.tune_rounded,
-                  size: 16,
-                  color: AppColors.indigoStart,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+                decoration: BoxDecoration(
+                  color: AppColors.cardWhite,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderSubtle),
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  bn ? 'দর' : 'Rates',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.indigoStart,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.tune_rounded,
+                      size: 16,
+                      color: AppColors.indigoStart,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      bn ? 'দর' : 'Rates',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.indigoStart,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
