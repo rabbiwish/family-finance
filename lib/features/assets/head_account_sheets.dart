@@ -106,6 +106,10 @@ String subtypeDisplayLabel(AccountSubtype subtype, AppStrings strings) {
       return strings.isBengali ? 'সঞ্চয় / DPS' : 'Savings / DPS';
     case AccountSubtype.fixedAsset:
       return strings.isBengali ? 'স্থায়ী সম্পদ' : 'Fixed Asset';
+    case AccountSubtype.preciousMetal:
+      return strings.isBengali ? 'স্বর্ণ ও রূপা' : 'Gold & Silver';
+    case AccountSubtype.landProperty:
+      return strings.isBengali ? 'জমি ও ফ্ল্যাট' : 'Land & Property';
     case AccountSubtype.loan:
       return strings.isBengali ? 'ঋণ (Loan)' : 'Loan';
     case AccountSubtype.creditCard:

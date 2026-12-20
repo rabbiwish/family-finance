@@ -30,6 +30,7 @@ import '../../recurring/recurring_bill_models.dart';
 import '../../recurring/recurring_bill_repository.dart';
 import '../../recurring/recurring_bills_screen.dart';
 import '../../reports/reports_screen.dart';
+import '../../wealth/wealth_vault_screen.dart';
 import '../../zakat/zakat_calculator_screen.dart';
 
 /// Pushes [path] with go_router when available, otherwise [fallback] with a
@@ -202,6 +203,19 @@ class HomeFeatureGrid extends ConsumerWidget {
           context,
           '/zakat',
           (_) => const ZakatCalculatorScreen(),
+        ),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_wealth',
+        icon: Icons.diamond_rounded,
+        bg: const Color(0xFFFFFBEB),
+        fg: const Color(0xFFB45309),
+        label: bn ? 'স্বর্ণ ও জমি' : 'Gold & Land',
+        onTap: () => openAppRoute(
+          context,
+          '/wealth',
+          (_) => const WealthVaultScreen(),
         ),
       ),
     ];

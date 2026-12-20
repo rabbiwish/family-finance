@@ -673,7 +673,10 @@ void main() {
 
         repo.error = null;
         repo.summary = _sampleSummary(yearMonth: '2026-11');
-        await tester.tap(find.text(AppStrings.of(AppLocale.bn).retry));
+        final Finder retryBtn = find.text(AppStrings.of(AppLocale.bn).retry);
+        await tester.ensureVisible(retryBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(retryBtn);
         await tester.pumpAndSettle();
 
         expect(find.text('৳১২,৪৫,০০০'), findsOneWidget);

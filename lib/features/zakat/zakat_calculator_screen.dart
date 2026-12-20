@@ -15,6 +15,8 @@ import '../onboarding/onboarding_repository.dart';
 import '../reports/pdf/html_print.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/transactions_repository.dart';
+import '../wealth/wealth_models.dart';
+import '../wealth/wealth_repository.dart';
 import 'zakat_models.dart';
 import 'zakat_pdf_builder.dart';
 import 'zakat_provider.dart';
@@ -32,6 +34,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
   bool _expandLiquid = false;
   bool _expandSavings = false;
   bool _expandReceivables = false;
+  bool _expandTrackedMetals = false;
+  bool _expandZakatableLand = false;
   bool _expandLiabilities = false;
   bool _isExportingPdf = false;
 
@@ -672,6 +676,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
     final AsyncValue<FamilyLedgerMetadata> metaAsync =
         ref.watch(familyLedgerMetadataProvider);
     final AsyncValue<ZakatConfig> configAsync = ref.watch(zakatConfigProvider);
+    final WealthPortfolio wealthPortfolio =
+        ref.watch(wealthPortfolioProvider).value ?? const WealthPortfolio();
 
     final ActiveFamilyContext? membership = membershipAsync.value;
     final String symbol = membership?.family.currencySymbol ?? '৳';
@@ -682,7 +688,11 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
     final FamilyLedgerMetadata? meta = metaAsync.value;
     final ZakatSummary? summary = meta == null
         ? null
-        : ZakatSummary.calculate(accounts: meta.accounts, config: config);
+        : ZakatSummary.calculate(
+            accounts: meta.accounts,
+            config: config,
+            zakatableLandAccountIds: wealthPortfolio.zakatableLandAccountIds,
+          );
 
     final MediaQueryData mq = MediaQuery.of(context);
     final double bottomBarPad = mq.viewPadding.bottom + 12;
@@ -787,6 +797,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
           final ZakatSummary calc = ZakatSummary.calculate(
             accounts: loadedMeta.accounts,
             config: config,
+            zakatableLandAccountIds: wealthPortfolio.zakatableLandAccountIds,
           );
 
           return Column(
@@ -888,6 +899,68 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                               locale: locale,
                               onToggleExpand: () => setState(
                                 () => _expandReceivables = !_expandReceivables,
+                              ),
+                              onToggleAccount: (String id) => ref
+                                  .read(zakatConfigProvider.notifier)
+                                  .toggleAccountInclusion(id),
+                            ),
+                          ],
+                          if (calc.preciousMetalAccounts.isNotEmpty) ...<Widget>[
+                            const Divider(
+                              height: 1,
+                              color: AppColors.borderSubtle,
+                            ),
+                            _BreakdownGroupTile(
+                              key: const Key('zakat_group_tracked_metals'),
+                              emoji: '🪙',
+                              title: bn
+                                  ? 'অ্যাসেট: স্বর্ণ ও রূপা'
+                                  : 'Assets: Gold & Silver',
+                              amountText: _fmt(
+                                calc.trackedMetalsTotalPaisa,
+                                symbol,
+                                locale,
+                              ),
+                              amountColor: const Color(0xFFB45309),
+                              accounts: calc.preciousMetalAccounts,
+                              excludedIds: config.excludedAccountIds,
+                              expanded: _expandTrackedMetals,
+                              symbol: symbol,
+                              locale: locale,
+                              onToggleExpand: () => setState(
+                                () => _expandTrackedMetals =
+                                    !_expandTrackedMetals,
+                              ),
+                              onToggleAccount: (String id) => ref
+                                  .read(zakatConfigProvider.notifier)
+                                  .toggleAccountInclusion(id),
+                            ),
+                          ],
+                          if (calc.zakatableLandAccounts.isNotEmpty) ...<Widget>[
+                            const Divider(
+                              height: 1,
+                              color: AppColors.borderSubtle,
+                            ),
+                            _BreakdownGroupTile(
+                              key: const Key('zakat_group_zakatable_land'),
+                              emoji: '🏞️',
+                              title: bn
+                                  ? 'বিক্রির জমি (যাকাতযোগ্য)'
+                                  : 'Resale Land (Zakatable)',
+                              amountText: _fmt(
+                                calc.zakatableLandTotalPaisa,
+                                symbol,
+                                locale,
+                              ),
+                              amountColor: AppColors.incomeGreen,
+                              accounts: calc.zakatableLandAccounts,
+                              excludedIds: config.excludedAccountIds,
+                              expanded: _expandZakatableLand,
+                              symbol: symbol,
+                              locale: locale,
+                              onToggleExpand: () => setState(
+                                () => _expandZakatableLand =
+                                    !_expandZakatableLand,
                               ),
                               onToggleAccount: (String id) => ref
                                   .read(zakatConfigProvider.notifier)

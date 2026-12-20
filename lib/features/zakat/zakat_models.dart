@@ -207,11 +207,15 @@ class ZakatSummary {
     required this.liquidAccounts,
     required this.savingsAccounts,
     required this.receivableAccounts,
+    required this.preciousMetalAccounts,
+    required this.zakatableLandAccounts,
     required this.liabilityAccounts,
     required this.fixedAssetCount,
     required this.liquidTotalPaisa,
     required this.savingsTotalPaisa,
     required this.receivablesTotalPaisa,
+    required this.trackedMetalsTotalPaisa,
+    required this.zakatableLandTotalPaisa,
     required this.goldValuePaisa,
     required this.silverValuePaisa,
     required this.businessInventoryPaisa,
@@ -229,12 +233,16 @@ class ZakatSummary {
   final List<FamilyAccount> liquidAccounts;
   final List<FamilyAccount> savingsAccounts;
   final List<FamilyAccount> receivableAccounts;
+  final List<FamilyAccount> preciousMetalAccounts;
+  final List<FamilyAccount> zakatableLandAccounts;
   final List<FamilyAccount> liabilityAccounts;
   final int fixedAssetCount;
 
   final int liquidTotalPaisa;
   final int savingsTotalPaisa;
   final int receivablesTotalPaisa;
+  final int trackedMetalsTotalPaisa;
+  final int zakatableLandTotalPaisa;
   final int goldValuePaisa;
   final int silverValuePaisa;
   final int businessInventoryPaisa;
@@ -257,10 +265,13 @@ class ZakatSummary {
   factory ZakatSummary.calculate({
     required List<FamilyAccount> accounts,
     required ZakatConfig config,
+    Set<String> zakatableLandAccountIds = const <String>{},
   }) {
     final List<FamilyAccount> liquid = <FamilyAccount>[];
     final List<FamilyAccount> savings = <FamilyAccount>[];
     final List<FamilyAccount> receivables = <FamilyAccount>[];
+    final List<FamilyAccount> preciousMetals = <FamilyAccount>[];
+    final List<FamilyAccount> zakatableLands = <FamilyAccount>[];
     final List<FamilyAccount> liabilities = <FamilyAccount>[];
     int fixedCount = 0;
 
@@ -277,6 +288,16 @@ class ZakatSummary {
             if (acc.balancePaisa > 0) savings.add(acc);
           case AccountSubtype.receivable:
             if (acc.balancePaisa > 0) receivables.add(acc);
+          case AccountSubtype.preciousMetal:
+            if (acc.balancePaisa > 0) preciousMetals.add(acc);
+          case AccountSubtype.landProperty:
+            if (acc.balancePaisa > 0) {
+              if (zakatableLandAccountIds.contains(acc.id)) {
+                zakatableLands.add(acc);
+              } else {
+                fixedCount++;
+              }
+            }
           case AccountSubtype.fixedAsset:
             if (acc.balancePaisa > 0) fixedCount++;
           case AccountSubtype.loan:
@@ -299,6 +320,8 @@ class ZakatSummary {
           case AccountSubtype.mfs:
           case AccountSubtype.savings:
           case AccountSubtype.fixedAsset:
+          case AccountSubtype.preciousMetal:
+          case AccountSubtype.landProperty:
           case AccountSubtype.receivable:
           case AccountSubtype.systemEquity:
           case AccountSubtype.category:
@@ -320,6 +343,8 @@ class ZakatSummary {
     final int liquidTotal = sumIncluded(liquid);
     final int savingsTotal = sumIncluded(savings);
     final int receivablesTotal = sumIncluded(receivables);
+    final int trackedMetalsTotal = sumIncluded(preciousMetals);
+    final int zakatableLandTotal = sumIncluded(zakatableLands);
     final int liabilitiesTotal = sumIncluded(liabilities);
 
     final int goldVal = config.goldValuePaisa;
@@ -330,6 +355,8 @@ class ZakatSummary {
     final int totalAssets = liquidTotal +
         savingsTotal +
         receivablesTotal +
+        trackedMetalsTotal +
+        zakatableLandTotal +
         goldVal +
         silverVal +
         businessInv;
@@ -354,11 +381,15 @@ class ZakatSummary {
       liquidAccounts: List<FamilyAccount>.unmodifiable(liquid),
       savingsAccounts: List<FamilyAccount>.unmodifiable(savings),
       receivableAccounts: List<FamilyAccount>.unmodifiable(receivables),
+      preciousMetalAccounts: List<FamilyAccount>.unmodifiable(preciousMetals),
+      zakatableLandAccounts: List<FamilyAccount>.unmodifiable(zakatableLands),
       liabilityAccounts: List<FamilyAccount>.unmodifiable(liabilities),
       fixedAssetCount: fixedCount,
       liquidTotalPaisa: liquidTotal,
       savingsTotalPaisa: savingsTotal,
       receivablesTotalPaisa: receivablesTotal,
+      trackedMetalsTotalPaisa: trackedMetalsTotal,
+      zakatableLandTotalPaisa: zakatableLandTotal,
       goldValuePaisa: goldVal,
       silverValuePaisa: silverVal,
       businessInventoryPaisa: businessInv,

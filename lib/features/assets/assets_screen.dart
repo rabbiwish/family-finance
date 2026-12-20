@@ -138,7 +138,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           (FamilyAccount a) =>
               a.accountType == AccountType.asset &&
               (a.subtype == AccountSubtype.savings ||
-                  a.subtype == AccountSubtype.fixedAsset),
+                  a.subtype == AccountSubtype.fixedAsset ||
+                  a.subtype == AccountSubtype.preciousMetal ||
+                  a.subtype == AccountSubtype.landProperty),
         ),
       );
       final List<FamilyAccount> liabilityAccounts = sortAccountsBankMfsCash(
@@ -773,6 +775,10 @@ class _AccountRow extends StatelessWidget {
         return Icons.savings_outlined;
       case AccountSubtype.fixedAsset:
         return Icons.home_work_outlined;
+      case AccountSubtype.preciousMetal:
+        return Icons.diamond_outlined;
+      case AccountSubtype.landProperty:
+        return Icons.landscape_rounded;
       case AccountSubtype.creditCard:
         return Icons.credit_card_rounded;
       case AccountSubtype.loan:
@@ -793,7 +799,9 @@ class _AccountRow extends StatelessWidget {
         !account.isArchived &&
         account.accountType == AccountType.asset &&
         (account.subtype == AccountSubtype.savings ||
-            account.subtype == AccountSubtype.fixedAsset);
+            account.subtype == AccountSubtype.fixedAsset ||
+            account.subtype == AccountSubtype.preciousMetal ||
+            account.subtype == AccountSubtype.landProperty);
 
     final Color cardColor = resolveAccountCardColor(account);
     final Color cardColorDark = darkenAccountColor(cardColor, 0.72);

@@ -80,6 +80,8 @@ enum AccountSubtype {
   mfs('MFS'),
   savings('SAVINGS'),
   fixedAsset('FIXED_ASSET'),
+  preciousMetal('PRECIOUS_METAL'),
+  landProperty('LAND_PROPERTY'),
   loan('LOAN'),
   creditCard('CREDIT_CARD'),
   receivable('RECEIVABLE'),

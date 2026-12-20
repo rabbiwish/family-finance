@@ -148,6 +148,18 @@ class ZakatPdfBuilder {
         <td>${bn ? 'পাওনা টাকা (Receivables)' : 'Receivables (Dues Owed to You)'}</td>
         <td class="num in">${_esc(_fmt(summary.receivablesTotalPaisa, currencySymbol, locale))}</td>
       </tr>
+      ${summary.trackedMetalsTotalPaisa > 0 ? '''
+      <tr>
+        <td>${bn ? 'অ্যাসেট: স্বর্ণ ও রূপা' : 'Tracked Assets: Gold & Silver'}</td>
+        <td class="num in">${_esc(_fmt(summary.trackedMetalsTotalPaisa, currencySymbol, locale))}</td>
+      </tr>
+      ''' : ''}
+      ${summary.zakatableLandTotalPaisa > 0 ? '''
+      <tr>
+        <td>${bn ? 'বিক্রির উদ্দেশ্যে জমি/প্লট (যাকাতযোগ্য)' : 'Resale Land / Property (Zakatable)'}</td>
+        <td class="num in">${_esc(_fmt(summary.zakatableLandTotalPaisa, currencySymbol, locale))}</td>
+      </tr>
+      ''' : ''}
       <tr>
         <td>${bn ? 'স্বর্ণ (${_fmtVori(cfg.goldVori, locale)} ভরি)' : 'Gold (${_fmtVori(cfg.goldVori, locale)} vori)'}</td>
         <td class="num in">${_esc(_fmt(summary.goldValuePaisa, currencySymbol, locale))}</td>

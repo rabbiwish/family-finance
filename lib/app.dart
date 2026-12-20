@@ -39,6 +39,7 @@ import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
 import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
+import 'features/wealth/wealth_vault_screen.dart';
 import 'features/zakat/zakat_calculator_screen.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -190,6 +191,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/zakat',
         builder: (BuildContext context, GoRouterState state) =>
             const ZakatCalculatorScreen(),
+      ),
+      GoRoute(
+        path: '/wealth',
+        builder: (BuildContext context, GoRouterState state) {
+          final int tab =
+              int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+          return WealthVaultScreen(initialTab: tab.clamp(0, 1));
+        },
       ),
       GoRoute(
         path: '/credit-cards',

@@ -72,6 +72,10 @@ String defaultAccountHexColor(FamilyAccount account) {
       return '#0B6E5F';
     case AccountSubtype.fixedAsset:
       return '#4F46E5';
+    case AccountSubtype.preciousMetal:
+      return '#D97706';
+    case AccountSubtype.landProperty:
+      return '#047857';
     case AccountSubtype.creditCard:
       return '#7C3AED';
     case AccountSubtype.loan:
@@ -118,6 +122,10 @@ int accountDisplayOrderRank(AccountSubtype subtype) {
     case AccountSubtype.savings:
       return 4;
     case AccountSubtype.fixedAsset:
+      return 5;
+    case AccountSubtype.preciousMetal:
+      return 5;
+    case AccountSubtype.landProperty:
       return 5;
     case AccountSubtype.loan:
       return 6;

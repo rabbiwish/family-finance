@@ -565,6 +565,8 @@ class _Step1SetupCard extends StatelessWidget {
         return Icons.phone_android_rounded;
       case AccountSubtype.savings:
       case AccountSubtype.fixedAsset:
+      case AccountSubtype.preciousMetal:
+      case AccountSubtype.landProperty:
       case AccountSubtype.loan:
       case AccountSubtype.creditCard:
       case AccountSubtype.receivable:
