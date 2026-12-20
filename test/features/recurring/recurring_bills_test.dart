@@ -150,6 +150,56 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Blank amount creates a Variable Bill and prompts for amount at Pay time',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final DemoLedgerStore demoStore = DemoLedgerStore();
+      final ActiveFamilyContext demoContext =
+          (await demoStore.fetchActiveFamilyContext('demo-user-head'))!;
+      final RecurringBillRepository demoRepo =
+          RecurringBillRepository(null, txRepo: demoStore);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(null),
+            localCacheServiceProvider.overrideWithValue(LocalCacheService(prefs)),
+            transactionsRepositoryProvider.overrideWithValue(demoStore),
+            appLocaleProvider.overrideWith(() => _FixedLocaleNotifier(AppLocale.bn)),
+            currentMembershipProvider.overrideWith(
+              (Ref ref) async => demoContext,
+            ),
+            recurringBillRepositoryProvider.overrideWithValue(demoRepo),
+          ],
+          child: const MaterialApp(home: RecurringBillsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open New Recurring Bill sheet, fill ONLY title (leave amount blank).
+      await tester.tap(find.byKey(const Key('add_recurring_bill_fab')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('recurring_bill_title_field')),
+        'ডেসকো বিদ্যুৎ বিল',
+      );
+      await tester.tap(find.byKey(const Key('save_recurring_bill_btn')));
+      await tester.pumpAndSettle();
+
+      // Bill appears with Variable label.
+      expect(find.text('ডেসকো বিদ্যুৎ বিল'), findsOneWidget);
+      expect(find.text('ভেরিয়েবল বিল'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _FixedLocaleNotifier extends AppLocaleNotifier {

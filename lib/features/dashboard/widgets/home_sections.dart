@@ -351,9 +351,13 @@ class HomeTodoCard extends ConsumerWidget {
           icon: Icons.event_repeat_rounded,
           urgent: status.isOverdue || status.daysUntilDue == 0,
           title: '${bill.title} — $when',
-          subtitle: bn
-              ? 'বিল ${money(bill.amountPaisa)} · ১-ট্যাপে পে করুন'
-              : 'Bill ${money(bill.amountPaisa)} · Tap to pay',
+          subtitle: bill.isVariableAmount
+              ? (bn
+                    ? 'ভেরিয়েবল বিল · ট্যাপ করে টাকা বসিয়ে পে করুন'
+                    : 'Variable bill · Tap to enter & pay')
+              : (bn
+                    ? 'বিল ${money(bill.amountPaisa)} · ১-ট্যাপে পে করুন'
+                    : 'Bill ${money(bill.amountPaisa)} · Tap to pay'),
           onTap: () => openAppRoute(
             context,
             '/recurring-bills',

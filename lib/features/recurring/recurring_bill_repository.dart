@@ -331,11 +331,13 @@ final FutureProvider<List<RecurringBill>> recurringBillsProvider =
   for (final RecurringBill bill in bills) {
     if (!bill.isActive) continue;
     final RecurringBillStatus status = computeRecurringBillStatus(bill, today);
-    final String amt = PaisaFormatter.format(
-      bill.amountPaisa,
-      symbol: symbol,
-      locale: locale,
-    );
+    final String amt = bill.isVariableAmount
+        ? (bn ? 'ভেরিয়েবল বিল' : 'Variable bill')
+        : PaisaFormatter.format(
+            bill.amountPaisa,
+            symbol: symbol,
+            locale: locale,
+          );
     if (bill.remindDaysBefore > 0) {
       final DateTime leadDate = status.nextDueDate.subtract(
         Duration(days: bill.remindDaysBefore),

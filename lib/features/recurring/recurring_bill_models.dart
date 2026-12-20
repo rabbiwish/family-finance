@@ -78,6 +78,10 @@ class RecurringBill {
   final String? lastPaidEntryId;
   final String createdBy;
 
+  /// True when the user left the amount blank (stored as `0`) so the actual
+  /// amount is entered each cycle at payment time (e.g. electricity/gas bills).
+  bool get isVariableAmount => amountPaisa <= 0;
+
   factory RecurringBill.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(Object? v) {
       if (v == null) return null;

@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.2.0** (build 21), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.0/family-finance-1.2.0.apk).
+Latest built APK: **1.2.1** (build 22), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.1 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.1/family-finance-1.2.1.apk).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -599,3 +599,12 @@ Template for new entries:
 - **QuickEntrySheet Integration (`lib/features/transactions/quick_entry_sheet.dart`):** Wired `SmartEntryPillBar` above the Amount Hero input with `_applySmartParsedEntry` auto-filling kind, amount, fee, accounts, category, date, and note.
 - **Release (`1.2.0+21`):** Rolled version to `1.2.0+21` per §3 Play Store numbering rule, built Web PWA & `family-finance-1.2.0.apk`, published GitHub Release `v1.2.0`, synced live `app_remote_config` (`1.2.0`, build 21), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 211/211 passing (including 6 new tests in `test/features/transactions/smart_entry_parser_test.dart` covering Bengali voice, bKash Cash Out fee SMS, UCB card SMS, and 360px widget flow); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Fix Recurring Bill Submit Button Nav Inset & Add Variable-Amount Bills + Release v1.2.1
+**Prompt (summary):** On Android 3-button navigation, the "Save Bill" button in `New Recurring Bill` was clipped behind the system navigation bar; also allow leaving the amount blank for variable monthly bills (e.g. electricity/gas) so the actual amount is entered at payment time.
+**What was done:**
+- **Supabase Migration (`202612030028_variable_recurring_bills.sql`, appended to `setup_all_in_one.sql`, applied live):** Relaxed `recurring_bills.amount_paisa` constraint to `CHECK (amount_paisa >= 0)` (`0` = Variable Bill; `pay_recurring_bill` still enforces `amount > 0` before posting).
+- **Sticky Bottom Bar + Nav Inset Fix (`lib/features/recurring/recurring_bills_screen.dart`):** Wrapped both `_RecurringBillFormSheet` and `_PayRecurringBillSheet` in `ConstrainedBox(maxHeight: 0.90)` + scrollable form + sticky bottom CTA padded by `max(viewInsets.bottom, viewPadding.bottom) + 18` so `Save Bill` / `Confirm & Pay` always stays cleanly above Android 3-button nav & iOS Home Indicator.
+- **Variable Bill Logic (`recurring_bill_models.dart`, `recurring_bill_repository.dart`, `recurring_bills_screen.dart`, `home_sections.dart`):** Added `RecurringBill.isVariableAmount`, optional blank amount field in form, `ভেরিয়েবল বিল / Variable` labels on cards/To-Do/reminders, and autofocused blank amount input in `_PayRecurringBillSheet`.
+- **Release (`1.2.1+22`):** Bumped version to `1.2.1+22`, built Web PWA & `family-finance-1.2.1.apk`, published GitHub Release `v1.2.1`, synced live `app_remote_config` (`1.2.1`, build 22), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 212/212 passing (added Variable Bill widget test in `recurring_bills_test.dart`); Web & Android APK builds both exited 0.

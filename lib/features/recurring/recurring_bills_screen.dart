@@ -529,12 +529,14 @@ class _RecurringBillCard extends StatelessWidget {
     final bool bn = locale == AppLocale.bn;
     String digits(int n) =>
         PaisaFormatter.toLocalizedDigits(n.toString(), locale);
-    final String amountText = PaisaFormatter.format(
-      bill.amountPaisa,
-      symbol: symbol,
-      locale: locale,
-      hideAmount: hideAmount,
-    );
+    final String amountText = bill.isVariableAmount
+        ? (bn ? 'ভেরিয়েবল বিল' : 'Variable')
+        : PaisaFormatter.format(
+            bill.amountPaisa,
+            symbol: symbol,
+            locale: locale,
+            hideAmount: hideAmount,
+          );
 
     final String statusLabel;
     final Color badgeBg;
@@ -794,12 +796,14 @@ class _PausedBillTile extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          PaisaFormatter.format(
-            bill.amountPaisa,
-            symbol: symbol,
-            locale: locale,
-            hideAmount: hideAmount,
-          ),
+          bill.isVariableAmount
+              ? (bn ? 'ভেরিয়েবল বিল' : 'Variable bill')
+              : PaisaFormatter.format(
+                  bill.amountPaisa,
+                  symbol: symbol,
+                  locale: locale,
+                  hideAmount: hideAmount,
+                ),
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         trailing: TextButton(
@@ -1033,19 +1037,30 @@ class _PayRecurringBillSheetState
     final AppStrings strings = AppStrings.of(locale);
     final bool bn = strings.isBengali;
     final String symbol = widget.membership.family.currencySymbol;
-    final double bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final double keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final double navInset = MediaQuery.of(context).viewPadding.bottom;
+    final double bottomPad = (keyboardInset > 0 ? keyboardInset : navInset) + 18;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cardWhite,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-      child: SingleChildScrollView(
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.cardWhite,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
             Center(
               child: Container(
                 width: 40,
@@ -1093,9 +1108,15 @@ class _PayRecurringBillSheetState
             TextField(
               key: const Key('pay_bill_amount_field'),
               controller: _amountController,
+              autofocus: widget.bill.isVariableAmount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: bn ? 'টাকার পরিমাণ ($symbol)' : 'Amount ($symbol)',
+                hintText: widget.bill.isVariableAmount
+                    ? (bn
+                          ? 'এই মাসের বিলের পরিমাণ লিখুন'
+                          : 'Enter this month\'s bill amount')
+                    : null,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1228,33 +1249,43 @@ class _PayRecurringBillSheetState
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const Key('confirm_pay_recurring_bill_btn'),
-              onPressed: _submitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.indigoStart,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  ],
                 ),
               ),
-              icon: _submitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.check_circle_rounded),
-              label: Text(
-                bn ? 'নিশ্চিত করুন ও পে করুন' : 'Confirm & Pay',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
+              decoration: const BoxDecoration(
+                color: AppColors.cardWhite,
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+              ),
+              child: FilledButton.icon(
+                key: const Key('confirm_pay_recurring_bill_btn'),
+                onPressed: _submitting ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.indigoStart,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_rounded),
+                label: Text(
+                  bn ? 'নিশ্চিত করুন ও পে করুন' : 'Confirm & Pay',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -1382,14 +1413,21 @@ class _RecurringBillFormSheetState
   Future<void> _save() async {
     final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
     final String title = _titleController.text.trim();
-    final int? amountPaisa = PaisaFormatter.parseToPaisa(_amountController.text);
+    final String rawAmount = _amountController.text.trim();
+    int amountPaisa = 0;
     if (title.isEmpty) {
       setState(() => _error = bn ? 'বিলের নাম লিখুন' : 'Enter a bill title');
       return;
     }
-    if (amountPaisa == null || amountPaisa <= 0) {
-      setState(() => _error = bn ? 'সঠিক পরিমাণ লিখুন' : 'Enter a valid amount');
-      return;
+    if (rawAmount.isNotEmpty) {
+      final int? parsed = PaisaFormatter.parseToPaisa(rawAmount);
+      if (parsed == null || parsed < 0) {
+        setState(
+          () => _error = bn ? 'সঠিক পরিমাণ লিখুন' : 'Enter a valid amount',
+        );
+        return;
+      }
+      amountPaisa = parsed;
     }
     if (_selectedCategory == null || _selectedPaymentAccountId == null) {
       setState(() => _error = bn
@@ -1470,22 +1508,33 @@ class _RecurringBillFormSheetState
     final AppLocale locale = ref.watch(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
     final String symbol = widget.membership.family.currencySymbol;
-    final double bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final double keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final double navInset = MediaQuery.of(context).viewPadding.bottom;
+    final double bottomPad = (keyboardInset > 0 ? keyboardInset : navInset) + 18;
 
     String digits(int n) =>
         PaisaFormatter.toLocalizedDigits(n.toString(), locale);
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cardWhite,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-      child: SingleChildScrollView(
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.cardWhite,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
             Center(
               child: Container(
                 width: 40,
@@ -1562,7 +1611,13 @@ class _RecurringBillFormSheetState
               controller: _amountController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: bn ? 'টাকার পরিমাণ ($symbol)' : 'Amount ($symbol)',
+                labelText: bn
+                    ? 'টাকার পরিমাণ ($symbol) — ঐচ্ছিক'
+                    : 'Amount ($symbol) — Optional',
+                helperText: bn
+                    ? 'ফাঁকা রাখলে ভেরিয়েবল বিল হবে (পেমেন্টের সময় টাকা বসাবেন)'
+                    : 'Leave blank for variable bills (enter amount when paying)',
+                helperMaxLines: 2,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1769,25 +1824,35 @@ class _RecurringBillFormSheetState
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('save_recurring_bill_btn'),
-              onPressed: _submitting ? null : _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.indigoStart,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  ],
                 ),
               ),
-              child: Text(
-                widget.editing != null
-                    ? (bn ? 'আপডেট করুন' : 'Update Bill')
-                    : (bn ? 'সেভ করুন' : 'Save Bill'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
+              decoration: const BoxDecoration(
+                color: AppColors.cardWhite,
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+              ),
+              child: FilledButton(
+                key: const Key('save_recurring_bill_btn'),
+                onPressed: _submitting ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.indigoStart,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  widget.editing != null
+                      ? (bn ? 'আপডেট করুন' : 'Update Bill')
+                      : (bn ? 'সেভ করুন' : 'Save Bill'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
