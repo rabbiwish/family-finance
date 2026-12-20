@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.2.7** (build 28), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.7 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.7/family-finance-1.2.7.apk).
+Latest built APK: **1.2.8** (build 29), https://github.com/rabbiwish/family-finance/releases/tag/v1.2.8 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.2.8/family-finance-1.2.8.apk).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -673,3 +673,11 @@ Template for new entries:
 - **100% Live Zakat Sync (`lib/features/zakat/`):** `ZakatSummary.calculate`, `ZakatCalculatorScreen`, and `ZakatPdfBuilder` automatically pull all `PRECIOUS_METAL` accounts and `RESALE_INVESTMENT` `LAND_PROPERTY` accounts into Zakatable Wealth (individually toggleable), while automatically excluding `PERSONAL_USE` and `RENTAL_HOLD` land.
 - **Release (`1.2.7+28`):** Bumped version to `1.2.7+28`, built Web PWA & `family-finance-1.2.7.apk`, published GitHub Release `v1.2.7`, synced live `app_remote_config` (`1.2.7`, build 28), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 228/228 passing (including 3 new unit + 360px widget tests in `test/wealth_vault_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Family Dream Goals (Option 2: Circular Progress Ring Grid) + Release v1.2.8
+**Prompt (summary):** Owner asked to build Dream Goals (family savings targets). After reviewing 6 visual design options, owner selected **Option 2 — 2-Column Visual Circular Progress Ring Grid**.
+**What was done:**
+- **Supabase Migration (`202612030032_dream_goals.sql`, appended to `setup_all_in_one.sql`, applied live):** Created `public.dream_goals` (title, emoji, color, target/saved paisa, optional target date, optional live `linked_account_id`) and `public.dream_goal_contributions` with family-scoped RLS, Realtime, and atomic `public.contribute_dream_goal` RPC (which optionally posts a balanced `TRANSFER` / `SAVINGS_CONTRIBUTION` into the linked bank/DPS account).
+- **Option 2 Circular Ring Grid (`lib/features/goals/`):** Added `dream_goal_models.dart` (curated presets, live linked balance resolution, smart monthly savings suggestion), `dream_goal_repository.dart`, and `dream_goals_screen.dart` (`/goals`, Home tile `ড্রিম গোলস`, compact summary banner, 2-column custom-painted circular progress ring cards with centered emojis, goal detail & 1-tap deposit bottom sheet, and Create/Edit sheet with presets, color picker, date picker & optional account linking).
+- **Release (`1.2.8+29`):** Bumped version to `1.2.8+29`, built Web PWA & `family-finance-1.2.8.apk`, published GitHub Release `v1.2.8`, synced live `app_remote_config` (`1.2.8`, build 29), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 230/230 passing (including 2 new unit + 360px widget tests in `test/dream_goals_test.dart`); Web & Android APK builds both exited 0.

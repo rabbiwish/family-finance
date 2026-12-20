@@ -38,6 +38,7 @@ import 'features/planning/shopping_list_detail_screen.dart';
 import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
 import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/goals/dream_goals_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
 import 'features/wealth/wealth_vault_screen.dart';
 import 'features/zakat/zakat_calculator_screen.dart';
@@ -191,6 +192,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/zakat',
         builder: (BuildContext context, GoRouterState state) =>
             const ZakatCalculatorScreen(),
+      ),
+      GoRoute(
+        path: '/goals',
+        builder: (BuildContext context, GoRouterState state) =>
+            const DreamGoalsScreen(),
       ),
       GoRoute(
         path: '/wealth',

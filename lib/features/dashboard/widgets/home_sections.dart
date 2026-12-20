@@ -29,6 +29,7 @@ import '../../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../../recurring/recurring_bill_models.dart';
 import '../../recurring/recurring_bill_repository.dart';
 import '../../recurring/recurring_bills_screen.dart';
+import '../../goals/dream_goals_screen.dart';
 import '../../reports/reports_screen.dart';
 import '../../wealth/wealth_vault_screen.dart';
 import '../../zakat/zakat_calculator_screen.dart';
@@ -216,6 +217,19 @@ class HomeFeatureGrid extends ConsumerWidget {
           context,
           '/wealth',
           (_) => const WealthVaultScreen(),
+        ),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_goals',
+        icon: Icons.auto_awesome_rounded,
+        bg: const Color(0xFFF3E8FF),
+        fg: const Color(0xFF7C3AED),
+        label: bn ? 'ড্রিম গোলস' : 'Goals',
+        onTap: () => openAppRoute(
+          context,
+          '/goals',
+          (_) => const DreamGoalsScreen(),
         ),
       ),
     ];
