@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import 'ai_api_keys_widget.dart';
 import 'app_control_models.dart';
 import 'app_control_repository.dart';
 
@@ -942,6 +943,9 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        // Gemini AI API Key Series (Option 3: Paste Box + Drag-to-Reorder)
+        AdminAiApiKeysCard(isBn: isBn),
       ],
     ),
   ),

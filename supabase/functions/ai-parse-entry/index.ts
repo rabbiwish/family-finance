@@ -188,12 +188,60 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
-    const geminiKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
-    if (!geminiKey) {
+    const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const adminClient = supabaseServiceRoleKey
+      ? createClient(supabaseUrl, supabaseServiceRoleKey)
+      : null;
+
+    interface KeyCandidate {
+      id: string | null;
+      label: string;
+      apiKey: string;
+      usageCount: number;
+    }
+
+    const keyPool: KeyCandidate[] = [];
+    const seenKeys = new Set<string>();
+
+    if (adminClient) {
+      const { data: dbKeys } = await adminClient
+        .from('app_ai_api_keys')
+        .select('id, label, api_key, usage_count')
+        .eq('is_active', true)
+        .order('priority_order', { ascending: true });
+
+      if (Array.isArray(dbKeys)) {
+        for (const row of dbKeys) {
+          const k = String(row.api_key ?? '').trim();
+          if (k.length >= 10 && !seenKeys.has(k)) {
+            seenKeys.add(k);
+            keyPool.push({
+              id: String(row.id),
+              label: String(row.label ?? 'Key'),
+              apiKey: k,
+              usageCount: Number(row.usage_count ?? 0),
+            });
+          }
+        }
+      }
+    }
+
+    const envGeminiKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
+    if (envGeminiKey.length >= 10 && !seenKeys.has(envGeminiKey)) {
+      seenKeys.add(envGeminiKey);
+      keyPool.push({
+        id: null,
+        label: 'ENV Fallback',
+        apiKey: envGeminiKey,
+        usageCount: 0,
+      });
+    }
+
+    if (keyPool.length === 0) {
       return jsonResponse(
         {
           error: 'GEMINI_API_KEY_NOT_CONFIGURED',
-          message: 'Gemini API key is not configured on the server yet.',
+          message: 'No active Gemini API keys configured in Super Admin.',
         },
         503,
       );
@@ -232,81 +280,119 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let lastErrorText = '';
     let lastStatus = 502;
 
-    for (const model of uniqueModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const geminiRes = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-            responseSchema: RESPONSE_SCHEMA,
-          },
-        }),
-      });
+    for (const candidate of keyPool) {
+      let keyFailedQuotaOrAuth = false;
 
-      if (geminiRes.status === 404) {
-        lastErrorText = await geminiRes.text();
-        lastStatus = 404;
-        continue;
+      for (const model of uniqueModels) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(candidate.apiKey)}`;
+        const geminiRes = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+              responseSchema: RESPONSE_SCHEMA,
+            },
+          }),
+        });
+
+        if (geminiRes.status === 404) {
+          lastErrorText = await geminiRes.text();
+          lastStatus = 404;
+          continue;
+        }
+
+        if (!geminiRes.ok) {
+          lastErrorText = await geminiRes.text();
+          lastStatus = geminiRes.status;
+          // On 429 (quota exhausted), 401/403 (key invalid/blocked), or 5xx,
+          // record error on this key and immediately fail over to next key in series!
+          if (
+            geminiRes.status === 429 ||
+            geminiRes.status === 401 ||
+            geminiRes.status === 403 ||
+            geminiRes.status >= 500
+          ) {
+            keyFailedQuotaOrAuth = true;
+            if (adminClient && candidate.id) {
+              const shortErr = `HTTP ${geminiRes.status}: ${lastErrorText.slice(0, 140)}`;
+              await adminClient
+                .from('app_ai_api_keys')
+                .update({ last_error: shortErr, updated_at: new Date().toISOString() })
+                .eq('id', candidate.id);
+            }
+          }
+          break;
+        }
+
+        const geminiJson = await geminiRes.json();
+        const textOut: string | undefined =
+          geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!textOut) {
+          return jsonResponse({ error: 'Empty AI response', model }, 502);
+        }
+
+        // Record successful usage on this key (best-effort, non-blocking).
+        if (adminClient && candidate.id) {
+          await adminClient
+            .from('app_ai_api_keys')
+            .update({
+              usage_count: candidate.usageCount + 1,
+              last_used_at: new Date().toISOString(),
+              last_error: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', candidate.id);
+        }
+
+        const parsed = JSON.parse(textOut);
+        const rawEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+
+        const entries = rawEntries.map((e: Record<string, unknown>) => {
+          const resolveAcc = (c: unknown): string => {
+            const code = String(c ?? '').trim().toUpperCase();
+            return accountByCode.get(code) ?? '';
+          };
+          const resolveMem = (c: unknown): string => {
+            const code = String(c ?? '').trim().toUpperCase();
+            return memberByCode.get(code) ?? '';
+          };
+          const rawSplits = Array.isArray(e.splits) ? e.splits : [];
+          const funding_splits = rawSplits
+            .map((s: Record<string, unknown>) => ({
+              account_id: resolveAcc(s.code),
+              amount_paisa: Number(s.amount_paisa ?? 0),
+            }))
+            .filter((s) => s.account_id.length > 0 && s.amount_paisa > 0);
+
+          return {
+            tx_kind: e.tx_kind ?? 'EXPENSE',
+            amount_paisa: Number(e.amount_paisa ?? 0),
+            fee_paisa: Number(e.fee_paisa ?? 0),
+            from_account_id: resolveAcc(e.from_code),
+            to_account_id: resolveAcc(e.to_code),
+            category_id: resolveAcc(e.cat_code),
+            attributed_member_id: resolveMem(e.member_code),
+            entry_date: String(e.entry_date ?? ''),
+            note: String(e.note ?? ''),
+            summary: String(e.summary ?? ''),
+            funding_splits,
+          };
+        });
+
+        return jsonResponse({
+          model,
+          key_label: candidate.label,
+          transcript: parsed.transcript ?? '',
+          entries,
+        });
       }
 
-      if (!geminiRes.ok) {
-        lastErrorText = await geminiRes.text();
-        lastStatus = geminiRes.status;
+      if (!keyFailedQuotaOrAuth) {
         break;
       }
-
-      const geminiJson = await geminiRes.json();
-      const textOut: string | undefined =
-        geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!textOut) {
-        return jsonResponse({ error: 'Empty AI response', model }, 502);
-      }
-
-      const parsed = JSON.parse(textOut);
-      const rawEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
-
-      // Map compact codes (W1, E1, I1, M1) back to exact Supabase UUIDs.
-      const entries = rawEntries.map((e: Record<string, unknown>) => {
-        const resolveAcc = (c: unknown): string => {
-          const code = String(c ?? '').trim().toUpperCase();
-          return accountByCode.get(code) ?? '';
-        };
-        const resolveMem = (c: unknown): string => {
-          const code = String(c ?? '').trim().toUpperCase();
-          return memberByCode.get(code) ?? '';
-        };
-        const rawSplits = Array.isArray(e.splits) ? e.splits : [];
-        const funding_splits = rawSplits
-          .map((s: Record<string, unknown>) => ({
-            account_id: resolveAcc(s.code),
-            amount_paisa: Number(s.amount_paisa ?? 0),
-          }))
-          .filter((s) => s.account_id.length > 0 && s.amount_paisa > 0);
-
-        return {
-          tx_kind: e.tx_kind ?? 'EXPENSE',
-          amount_paisa: Number(e.amount_paisa ?? 0),
-          fee_paisa: Number(e.fee_paisa ?? 0),
-          from_account_id: resolveAcc(e.from_code),
-          to_account_id: resolveAcc(e.to_code),
-          category_id: resolveAcc(e.cat_code),
-          attributed_member_id: resolveMem(e.member_code),
-          entry_date: String(e.entry_date ?? ''),
-          note: String(e.note ?? ''),
-          summary: String(e.summary ?? ''),
-          funding_splits,
-        };
-      });
-
-      return jsonResponse({
-        model,
-        transcript: parsed.transcript ?? '',
-        entries,
-      });
     }
 
     return jsonResponse(
