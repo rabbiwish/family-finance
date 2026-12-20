@@ -16,6 +16,7 @@ class SpendingDonutCard extends StatefulWidget {
     required this.currencySymbol,
     required this.locale,
     this.hideAmount = false,
+    this.onTap,
   });
 
   final List<CategoryAmount> categories;
@@ -24,6 +25,7 @@ class SpendingDonutCard extends StatefulWidget {
   final String currencySymbol;
   final AppLocale locale;
   final bool hideAmount;
+  final VoidCallback? onTap;
 
   @override
   State<SpendingDonutCard> createState() => _SpendingDonutCardState();
@@ -91,7 +93,13 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
       _touchedIndex = null;
     }
 
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const Key('open_spending_breakdown_card'),
+        borderRadius: BorderRadius.circular(22),
+        onTap: widget.onTap,
+        child: Container(
       padding: const EdgeInsets.all(20),
       decoration: AppTheme.elevatedCardDecoration(radius: 22),
       child: Column(
@@ -117,13 +125,26 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                   color: AppColors.indigoStart.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(
-                  widget.monthLabel,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.indigoStart,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      widget.monthLabel,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.indigoStart,
+                      ),
+                    ),
+                    if (widget.onTap != null) ...<Widget>[
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 15,
+                        color: AppColors.indigoStart,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -333,6 +354,8 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
               },
             ),
         ],
+      ),
+    ),
       ),
     );
   }

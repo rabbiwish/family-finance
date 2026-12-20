@@ -15,6 +15,7 @@ import 'features/assets/account_statement_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
+import 'features/dashboard/spending_breakdown_screen.dart';
 import 'features/investments/investment_detail_screen.dart';
 import 'features/investments/investments_screen.dart';
 import 'features/loans/loans_screen.dart';
@@ -135,6 +136,13 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/reports',
         builder: (BuildContext context, GoRouterState state) =>
             const ReportsPage(),
+      ),
+      GoRoute(
+        path: '/spending-breakdown',
+        builder: (BuildContext context, GoRouterState state) =>
+            SpendingBreakdownScreen(
+          initialYearMonth: state.uri.queryParameters['month'],
+        ),
       ),
       GoRoute(
         path: '/accounts/:id/statement',

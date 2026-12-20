@@ -17,6 +17,7 @@ import '../shell/main_shell_scaffold.dart';
 import '../transactions/transaction_detail_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'dashboard_provider.dart';
+import 'spending_breakdown_screen.dart';
 import '../reports/reports_screen.dart';
 import 'widgets/home_sections.dart';
 import 'widgets/net_worth_hero_card.dart';
@@ -214,6 +215,20 @@ class DashboardScreen extends ConsumerWidget {
           currencySymbol: currencySymbol,
           locale: locale,
           hideAmount: hideBalances,
+          onTap: () {
+            final GoRouter? router = GoRouter.maybeOf(context);
+            if (router != null) {
+              router.push('/spending-breakdown?month=$selectedYearMonth');
+            } else {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SpendingBreakdownScreen(
+                    initialYearMonth: selectedYearMonth,
+                  ),
+                ),
+              );
+            }
+          },
         ),
       ];
     }

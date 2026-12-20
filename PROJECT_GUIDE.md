@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.1.6** (build 17), https://github.com/rabbiwish/family-finance/releases/tag/v1.1.6 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.1.6/family-finance-1.1.6.apk).
+Latest built APK: **1.1.7** (build 18), https://github.com/rabbiwish/family-finance/releases/tag/v1.1.7 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.1.7/family-finance-1.1.7.apk).
 
 **Google Login (Android + iPhone/Web):** Enabled end-to-end via Firebase project `family-finance-app-bd` (`external_google_enabled = true`, `external_google_skip_nonce_check = true`, `site_url = https://rabbiwish.github.io/family-finance/`). Web Client ID `1041244450810-63gv50ul0n9ghg73msols36vrmblg8o6.apps.googleusercontent.com` is the built-in default in `lib/core/supabase/supabase_client_provider.dart` (`kDefaultGoogleWebClientId`), and Android SHA-1/SHA-256 certificates are synced in `android/app/google-services.json`. New users authenticate directly via Google (email sign-up removed); existing email users retain an optional collapsible email/password sign-in section.
 
@@ -539,3 +539,15 @@ Template for new entries:
 - **App-Wide Consistency:** Applied `sortAccountsBankMfsCash` across `QuickEntrySheet`, `AssetsScreen`, and `TransactionsScreen` account filter chips.
 - **Release (`1.1.6+17`):** Bumped version to `1.1.6+17`, built Web PWA & `family-finance-1.1.6.apk`, published GitHub Release `v1.1.6`, synced live `app_remote_config` (`1.1.6`, build 17), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 198/198 passing (including new `sortAccountsBankMfsCash` test in `account_card_design_test.dart`); Web & Android APK builds both exited 0.
+
+### 2026-12-20 — Category-Wise Spending Breakdown Page (Option 6: Top-3 Podium + Full Breakdown + Drill-Down) + Release v1.1.7
+**Prompt (summary):** Tapping the Dashboard "Spending Overview" donut card should open a detailed category-wise spending breakdown showing each category's total, percentage share, and individual transactions. After reviewing 6 interactive demo designs, owner selected **Option 6 — Top-3 Spotlight Podium + Full Breakdown & Transactions**.
+**What was done:**
+- **New `SpendingBreakdownScreen` (`lib/features/dashboard/spending_breakdown_screen.dart`, route `/spending-breakdown`):**
+  - Month switcher (`← December 2026 →`), Total Monthly Expense summary strip (category count + transaction count, respecting privacy masking).
+  - **Top-3 Spotlight Podium:** 3 gradient cards highlighting the top 3 spending categories (`#1`, `#2`, `#3`) with `%` share and amount; tapping selects that category for drill-down.
+  - **Full Category Breakdown Card:** Lists every expense category (including Transfer Fees booked to expense categories so totals match the Dashboard donut 100%) with icon, entry count, amount, `%` share, and progress bar.
+  - **Selected Category Drill-Down Card:** Displays every transaction for the selected category (date, account, member, note, amount); tapping any transaction opens `TransactionDetailSheet` for View/Edit/Void.
+- **Dashboard Integration:** Made `SpendingDonutCard` tappable (`open_spending_breakdown_card`) with a subtle `›` chevron cue next to the month pill, pushing `/spending-breakdown?month=<selectedYearMonth>`.
+- **Release (`1.1.7+18`):** Bumped version to `1.1.7+18`, built Web PWA & `family-finance-1.1.7.apk`, published GitHub Release `v1.1.7`, synced live `app_remote_config` (`1.1.7`, build 18), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 200/200 passing (including 2 new tests in `test/features/dashboard/spending_breakdown_test.dart` covering expense+transfer fee bucketing and 360px Dashboard → Breakdown navigation); Web & Android APK builds both exited 0.
