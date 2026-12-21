@@ -154,21 +154,30 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 4. Load Gemini API keys (Multi-Key Failover Pool -> env fallback)
+    // 4. Load Gemini API keys (Multi-Key Failover Pool -> env fallback, skipping cooling keys first)
     const { data: keyRows } = await admin
       .from('app_ai_api_keys')
-      .select('id, api_key')
+      .select('id, api_key, cooldown_until')
       .eq('is_active', true)
       .order('priority_order', { ascending: true });
 
-    const keyCandidates: Array<{ id: string | null; key: string }> = (keyRows ?? []).map((r) => ({
-      id: r.id as string,
-      key: r.api_key as string,
-    }));
-    const envKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
-    if (envKey && !keyCandidates.some((k) => k.key === envKey)) {
-      keyCandidates.push({ id: null, key: envKey });
+    const nowMs = Date.now();
+    const readyKeys: Array<{ id: string | null; key: string }> = [];
+    const coolingKeys: Array<{ id: string | null; key: string }> = [];
+    for (const r of keyRows ?? []) {
+      const cdMs = r.cooldown_until ? Date.parse(String(r.cooldown_until)) : 0;
+      const item = { id: r.id as string, key: r.api_key as string };
+      if (Number.isFinite(cdMs) && cdMs > nowMs) {
+        coolingKeys.push(item);
+      } else {
+        readyKeys.push(item);
+      }
     }
+    const envKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
+    if (envKey && !readyKeys.some((k) => k.key === envKey) && !coolingKeys.some((k) => k.key === envKey)) {
+      readyKeys.push({ id: null, key: envKey });
+    }
+    const keyCandidates = [...readyKeys, ...coolingKeys];
 
     const modelName = (Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite').trim();
     const prompt = `Extract Bangladeshi bank/bKash/MFS transaction from this SMS into strict JSON.
@@ -214,11 +223,15 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
           },
         );
         if (!gRes.ok) {
+          const errText = await gRes.text().catch(() => '');
           if (candidate.id) {
             await admin
-              .from('app_ai_api_keys')
-              .update({ last_error: `HTTP ${gRes.status}` })
-              .eq('id', candidate.id);
+              .rpc('record_ai_key_error', {
+                p_key_id: candidate.id,
+                p_error: `HTTP ${gRes.status}: ${errText.slice(0, 160)}`,
+                p_http_status: gRes.status,
+              })
+              .catch(() => {});
           }
           continue;
         }
@@ -227,7 +240,7 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
         const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
         parsed = JSON.parse(cleanJson);
         if (candidate.id) {
-          await admin.rpc('increment_ai_key_usage', { p_key_id: candidate.id }).catch(() => {});
+          await admin.rpc('record_ai_key_usage', { p_key_id: candidate.id }).catch(() => {});
         }
         break;
       } catch {

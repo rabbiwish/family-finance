@@ -201,15 +201,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       label: string;
       apiKey: string;
       usageCount: number;
+      isCoolingDown: boolean;
     }
 
-    const keyPool: KeyCandidate[] = [];
+    const readyPool: KeyCandidate[] = [];
+    const coolingPool: KeyCandidate[] = [];
     const seenKeys = new Set<string>();
+    const nowMs = Date.now();
 
     if (adminClient) {
       const { data: dbKeys } = await adminClient
         .from('app_ai_api_keys')
-        .select('id, label, api_key, usage_count')
+        .select('id, label, api_key, usage_count, cooldown_until')
         .eq('is_active', true)
         .order('priority_order', { ascending: true });
 
@@ -218,12 +221,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
           const k = String(row.api_key ?? '').trim();
           if (k.length >= 10 && !seenKeys.has(k)) {
             seenKeys.add(k);
-            keyPool.push({
+            const cdMs = row.cooldown_until ? Date.parse(String(row.cooldown_until)) : 0;
+            const isCoolingDown = Number.isFinite(cdMs) && cdMs > nowMs;
+            const entry: KeyCandidate = {
               id: String(row.id),
               label: String(row.label ?? 'Key'),
               apiKey: k,
               usageCount: Number(row.usage_count ?? 0),
-            });
+              isCoolingDown,
+            };
+            if (isCoolingDown) {
+              coolingPool.push(entry);
+            } else {
+              readyPool.push(entry);
+            }
           }
         }
       }
@@ -232,13 +243,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const envGeminiKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
     if (envGeminiKey.length >= 10 && !seenKeys.has(envGeminiKey)) {
       seenKeys.add(envGeminiKey);
-      keyPool.push({
+      readyPool.push({
         id: null,
         label: 'ENV Fallback',
         apiKey: envGeminiKey,
         usageCount: 0,
+        isCoolingDown: false,
       });
     }
+
+    const keyPool: KeyCandidate[] = [...readyPool, ...coolingPool];
 
     if (keyPool.length === 0) {
       return jsonResponse(
@@ -330,11 +344,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
           ) {
             keyFailedQuotaOrAuth = true;
             if (adminClient && candidate.id) {
-              const shortErr = `HTTP ${geminiRes.status}: ${lastErrorText.slice(0, 140)}`;
+              const shortErr = `HTTP ${geminiRes.status}: ${lastErrorText.slice(0, 160)}`;
               await adminClient
-                .from('app_ai_api_keys')
-                .update({ last_error: shortErr, updated_at: new Date().toISOString() })
-                .eq('id', candidate.id);
+                .rpc('record_ai_key_error', {
+                  p_key_id: candidate.id,
+                  p_error: shortErr,
+                  p_http_status: geminiRes.status,
+                })
+                .catch(() => {});
             }
           }
           break;
@@ -347,17 +364,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           return jsonResponse({ error: 'Empty AI response', model }, 502);
         }
 
-        // Record successful usage on this key (best-effort, non-blocking).
+        // Record successful usage & daily quota on this key (best-effort).
         if (adminClient && candidate.id) {
           await adminClient
-            .from('app_ai_api_keys')
-            .update({
-              usage_count: candidate.usageCount + 1,
-              last_used_at: new Date().toISOString(),
-              last_error: null,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', candidate.id);
+            .rpc('record_ai_key_usage', { p_key_id: candidate.id })
+            .catch(() => {});
         }
 
         const parsed = JSON.parse(textOut);

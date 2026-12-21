@@ -700,3 +700,13 @@ Template for new entries:
 - **Recurring Bills Next-Cycle Support (`recurring_bill_repository.dart`, `recurring_bills_screen.dart`):** Added `সামনের মাস থেকে চালু করুন` toggle on bill creation (auto-enabled when dueDay < today) and 1-tap `সামনের মাসে` button on unpaid/overdue cards.
 - **Release (`1.3.0+31`):** Bumped version to `1.3.0+31`, built Web PWA & `family-finance-1.3.0.apk`, published GitHub Release `v1.3.0`, synced live `app_remote_config` (`1.3.0`, build 31), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 233/233 passing; Web & Android APK builds both exited 0.
+
+
+### 2026-12-21 — Super Admin AI API Key Quota, Usage & Live Refill Countdown (Option 1) + Release v1.3.1
+**Prompt (summary):** Owner asked to show each Gemini AI API key's daily usage, quota limit, remaining calls, and live refill countdown timer in the Super Admin Control Panel. After reviewing 6 design options, owner selected **Option 1 — Pool Summary Banner + Per-Key Live Quota Bar & Refill Countdown Badge**.
+**What was done:**
+- **Supabase Migration (`202612030034_ai_api_keys_quota_tracking.sql`, appended to `setup_all_in_one.sql`, applied live):** Added `daily_usage_count`, `daily_limit`, `usage_pt_date`, and `cooldown_until` to `public.app_ai_api_keys`; updated `admin_save_ai_api_keys` to preserve daily/lifetime stats and save per-key `daily_limit`; added service-role RPCs `record_ai_key_usage`, `increment_ai_key_usage`, and `record_ai_key_error` (auto-resetting daily counts at Midnight `America/Los_Angeles` PT and setting `cooldown_until` on HTTP 429/5xx).
+- **Edge Functions (`ai-parse-entry`, `iphone-sms-webhook`, deployed live):** Prioritized non-cooling keys first in the failover pool and recorded live daily usage / HTTP 429 cooldowns via `record_ai_key_usage` and `record_ai_key_error`.
+- **Option 1 Super Admin UI (`lib/features/admin_control/ai_api_keys_widget.dart`):** Added `AiQuotaClock` (accurate US Pacific PST/PDT DST midnight reset calculator), live 1-second countdown timer, Emerald Pool Summary Banner (`used / total limit`, remaining, live refill pill, manual refresh), per-key color-coded quota progress bars (emerald/amber/red), status pills (`● সক্রিয়`, `⚠️ ৭৫%+ পূর্ণ`, `⏳ লিমিট শেষ`), and editable daily limit dialog.
+- **Release (`1.3.1+32`):** Bumped version to `1.3.1+32`, built Web PWA & `family-finance-1.3.1.apk`, published GitHub Release `v1.3.1`, synced live `app_remote_config` (`1.3.1`, build 32), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 238/238 passing (including 5 new unit + 360px widget tests in `test/admin_ai_quota_test.dart`); Web & Android APK builds both exited 0.
