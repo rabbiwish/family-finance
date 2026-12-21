@@ -206,6 +206,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       { data: memRows },
       { data: dashCurr },
       { data: dashPrev },
+      { data: reportCurr },
+      { data: budgetsCurr },
       { data: duesRows },
       { data: goalRows },
       { data: projRows },
@@ -233,6 +235,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       userClient.rpc('get_dashboard_summary', {
         p_family_id: familyId,
         p_year_month: lastYm,
+      }),
+      userClient.rpc('get_monthly_report', {
+        p_family_id: familyId,
+        p_year_month: currentYm,
+      }),
+      userClient.rpc('get_monthly_budgets_overview', {
+        p_family_id: familyId,
+        p_year_month: currentYm,
       }),
       userClient.rpc('list_personal_dues', { p_family_id: familyId }),
       adminClient
@@ -302,31 +312,97 @@ Deno.serve(async (req: Request): Promise<Response> => {
       memberLines.push(`${code}:${m.display_name}`);
     }
 
-    // Build compact live financial snapshot text for accurate Q&A
+    // Build rich, exact live financial snapshot for true Personal Financial Advisor Q&A
     const curr = (dashCurr ?? {}) as Record<string, unknown>;
     const prev = (dashPrev ?? {}) as Record<string, unknown>;
+    const rep = (reportCurr ?? {}) as Record<string, unknown>;
+    const bud = (budgetsCurr ?? {}) as Record<string, unknown>;
+
+    const currIncome = Number(curr.month_income_paisa ?? rep.month_income_paisa ?? 0);
+    const currExpense = Number(curr.month_expense_paisa ?? rep.month_expense_paisa ?? 0);
+    const currSurplus = Number(curr.month_surplus_paisa ?? (currIncome - currExpense));
+    const prevIncome = Number(prev.month_income_paisa ?? 0);
+    const prevExpense = Number(prev.month_expense_paisa ?? 0);
+    const netWorth = Number(curr.net_worth_paisa ?? 0);
+    const totalAssets = Number(curr.total_assets_paisa ?? 0);
+    const totalLiabilities = Number(curr.total_liabilities_paisa ?? 0);
+
     const currAccounts = Array.isArray(curr.accounts) ? curr.accounts : [];
+    let liquidTotal = 0;
     const balLines = currAccounts
-      .slice(0, 30)
+      .slice(0, 35)
+      .map((a: Record<string, unknown>) => {
+        const bal = Number(a.balance_paisa ?? 0);
+        if (
+          a.account_type === 'ASSET' &&
+          ['CASH', 'BANK', 'MFS'].includes(String(a.subtype ?? ''))
+        ) {
+          liquidTotal += bal;
+        }
+        return `${a.name}(${a.subtype}): ${fmtTaka(bal, symbol)}`;
+      })
+      .join(', ');
+
+    // Full category spending breakdown (prefer monthly report's complete list, fallback to dashboard spending_by_category)
+    const spentCatsRaw = Array.isArray(rep.spent_expense_categories) && rep.spent_expense_categories.length > 0
+      ? rep.spent_expense_categories
+      : Array.isArray(curr.spending_by_category)
+        ? curr.spending_by_category
+        : [];
+    const catBreakdown = spentCatsRaw
+      .slice(0, 25)
+      .map((c: Record<string, unknown>) => {
+        const amt = Number(c.amount_paisa ?? c.total_paisa ?? 0);
+        const pct = currExpense > 0 ? Math.round((amt * 100) / currExpense) : 0;
+        return `${c.name}: ${fmtTaka(amt, symbol)} (${pct}%)`;
+      })
+      .join(', ');
+
+    const prevCatsRaw = Array.isArray(prev.spending_by_category)
+      ? prev.spending_by_category
+      : [];
+    const prevCatBreakdown = prevCatsRaw
+      .slice(0, 12)
       .map(
-        (a: Record<string, unknown>) =>
-          `${a.name}: ${fmtTaka(Number(a.balance_paisa ?? 0), symbol)}`,
+        (c: Record<string, unknown>) =>
+          `${c.name}: ${fmtTaka(Number(c.amount_paisa ?? 0), symbol)}`,
       )
       .join(', ');
 
-    const catBreakdown = Array.isArray(curr.expense_breakdown)
-      ? curr.expense_breakdown
-          .slice(0, 15)
+    const memberSpend = Array.isArray(rep.member_summary)
+      ? rep.member_summary
           .map(
-            (c: Record<string, unknown>) =>
-              `${c.name}: ${fmtTaka(Number(c.total_paisa ?? c.amount_paisa ?? 0), symbol)}`,
+            (m: Record<string, unknown>) =>
+              `${m.display_name}: Expense ${fmtTaka(Number(m.expense_paisa ?? 0), symbol)}, Income ${fmtTaka(Number(m.income_paisa ?? 0), symbol)}`,
           )
+          .join('; ')
+      : '';
+
+    const trendLines = Array.isArray(rep.six_month_trend)
+      ? rep.six_month_trend
+          .map(
+            (t: Record<string, unknown>) =>
+              `${t.year_month}: In ${fmtTaka(Number(t.income_paisa ?? 0), symbol)} / Out ${fmtTaka(Number(t.expense_paisa ?? 0), symbol)}`,
+          )
+          .join('; ')
+      : '';
+
+    const budgetLines = Array.isArray(bud.items)
+      ? bud.items
+          .filter((b: Record<string, unknown>) => Number(b.budget_paisa ?? 0) > 0)
+          .slice(0, 15)
+          .map((b: Record<string, unknown>) => {
+            const bAmt = Number(b.budget_paisa ?? 0);
+            const sAmt = Number(b.spent_paisa ?? 0);
+            const pct = bAmt > 0 ? Math.round((sAmt * 100) / bAmt) : 0;
+            return `${b.account_name ?? b.name}: ${fmtTaka(sAmt, symbol)}/${fmtTaka(bAmt, symbol)} (${pct}%)`;
+          })
           .join(', ')
       : '';
 
     const recentTx = Array.isArray(curr.recent_entries)
       ? curr.recent_entries
-          .slice(0, 15)
+          .slice(0, 20)
           .map(
             (t: Record<string, unknown>) =>
               `${t.entry_date} ${t.tx_kind} ${fmtTaka(Number(t.amount_paisa ?? 0), symbol)} ${t.primary_account_name ?? ''} (${t.description ?? ''})`,
@@ -382,16 +458,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text}`)
       .join('\n');
 
-    const systemPrompt = `You are "Family Finance AI Assistant" for "${familyName}" (User: ${callerName}, Currency: ${symbol}, Today: ${today}, Reply Language: ${lang}).
-You can BOTH answer live financial questions AND prepare 1-tap structured actions!
+    const systemPrompt = `You are "${familyName}"'s dedicated Personal Financial Advisor & AI CFO (User: ${callerName}, Currency: ${symbol}, Today: ${today}, Reply Language: ${lang}).
+You have COMPLETE LIVE ACCESS to their real accounting data below. NEVER give generic textbook advice like "track your expenses in an app" — ALWAYS analyze their REAL numbers, pinpoint exact top spending categories, compare against last month & budgets, spot leaks, and give concrete, practical Bangladeshi household cost-saving & savings advice!
 
 LIVE FINANCIAL SNAPSHOT (${currentYm}):
-- Net Worth: ${fmtTaka(Number(curr.net_worth_paisa ?? 0), symbol)}
-- Liquid Cash/Bank/MFS: ${fmtTaka(Number(curr.liquid_total_paisa ?? 0), symbol)}
-- This Month (${currentYm}) Income: ${fmtTaka(Number(curr.monthly_income_paisa ?? 0), symbol)}, Expense: ${fmtTaka(Number(curr.monthly_expense_paisa ?? 0), symbol)}
-- Last Month (${lastYm}) Income: ${fmtTaka(Number(prev.monthly_income_paisa ?? 0), symbol)}, Expense: ${fmtTaka(Number(prev.monthly_expense_paisa ?? 0), symbol)}
+- Net Worth: ${fmtTaka(netWorth, symbol)} (Total Assets: ${fmtTaka(totalAssets, symbol)}, Liabilities: ${fmtTaka(totalLiabilities, symbol)})
+- Liquid Cash/Bank/MFS Total: ${fmtTaka(liquidTotal, symbol)}
+- THIS MONTH (${currentYm}): Income ${fmtTaka(currIncome, symbol)}, Expense ${fmtTaka(currExpense, symbol)}, Net Surplus/Deficit ${fmtTaka(currSurplus, symbol)}
+- LAST MONTH (${lastYm}): Income ${fmtTaka(prevIncome, symbol)}, Expense ${fmtTaka(prevExpense, symbol)}
+- THIS MONTH Expense Breakdown (All Spent Categories): ${catBreakdown || 'None'}
+- LAST MONTH Top Expenses: ${prevCatBreakdown || 'None'}
+- Monthly Budgets vs Actual: ${budgetLines || 'No budgets set'}
+- Member Spending (${currentYm}): ${memberSpend || 'None'}
+- 6-Month Trend: ${trendLines || 'None'}
 - Account Balances: ${balLines || 'None'}
-- Top Expenses (${currentYm}): ${catBreakdown || 'None'}
 - Recent Entries: ${recentTx || 'None'}
 - Personal Dues (ধার-দেনা): ${duesList || 'None'}
 - Active Projects: ${projectsText || 'None'}
@@ -406,8 +486,12 @@ Incomes: ${incomeLines.join(', ')}
 Members: ${memberLines.join(', ')}
 
 INSTRUCTIONS:
-1. Reply naturally, concisely, and warmly in ${lang} in \`reply_text\`.
-2. If the user asks a question (balance, spending, dues, comparison, advice), answer accurately using LIVE FINANCIAL SNAPSHOT above, populate \`highlights[]\` with 1-4 crisp metric rows, and leave \`actions: []\`.
+1. Act like a sharp, caring personal financial advisor in ${lang}. When asked about spending, budgets, trends, or cost-cutting:
+   - Cite the EXACT top 3-5 spending categories with amounts and % from "THIS MONTH Expense Breakdown".
+   - Compare with LAST MONTH or Budgets if relevant.
+   - Give 2-3 specific, actionable cost-saving suggestions tailored to their actual highest spending categories (not generic tips!).
+   - Populate \`highlights[]\` with 2-4 crisp key numbers (e.g., top expense categories, monthly total, surplus/deficit).
+2. If the user asks a financial question only, leave \`actions: []\`.
 3. If the user gives a command to create/record something, populate \`actions[]\` (can be multiple in one request!):
    - TRANSACTION: Expense/Income/Transfer. Convert Taka to integer paisa (*100). Spoken Bengali numbers: আড়াই হাজার=250000, দেড় হাজার=150000, সাড়ে চারশো=45000.
    - SHOPPING_LIST: "বাজারের লিস্ট বানাও..." -> set \`title\`, \`entry_date\` (${today}), and \`shopping_items[]\` with \`name\`, \`quantity\` (e.g. "২ কেজি"), \`cat_code\` (best E* code), \`estimated_paisa\`.
