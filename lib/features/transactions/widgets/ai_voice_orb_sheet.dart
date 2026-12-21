@@ -91,6 +91,9 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
 
   AiParseResult? _result;
   String? _errorText;
+  Uint8List? _lastAudioWavBytes;
+  Uint8List? _lastImageBytes;
+  String? _lastText;
 
   @override
   void initState() {
@@ -143,7 +146,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
       final Stream<Uint8List> stream = await _recorder.startStream(
         const RecordConfig(
           encoder: AudioEncoder.pcm16bits,
-          sampleRate: 16000,
+          sampleRate: 8000,
           numChannels: 1,
         ),
       );
@@ -200,7 +203,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
     if (!mounted) return;
     setState(() => _isRecording = false);
 
-    if (pcmBytes.length < 3200) {
+    if (pcmBytes.length < 1600) {
       setState(() {
         _errorText = bn
             ? 'খুব ছোট অডিও — একটু স্পষ্ট করে ১–২ সেকেন্ড বলুন।'
@@ -209,7 +212,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
       return;
     }
 
-    final Uint8List wavBytes = wrapPcm16AsWav(pcmBytes);
+    final Uint8List wavBytes = wrapPcm16AsWav(pcmBytes, sampleRate: 8000);
     await _runAiParse(audioWavBytes: wavBytes);
   }
 
@@ -265,6 +268,10 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
   }) async {
     final AppLocale locale = ref.read(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
+
+    _lastAudioWavBytes = audioWavBytes;
+    _lastImageBytes = imageBytes;
+    _lastText = text;
 
     setState(() {
       _isAnalyzing = true;
@@ -644,13 +651,58 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFFFECACA)),
                         ),
-                        child: Text(
-                          _errorText!,
-                          style: const TextStyle(
-                            color: AppColors.expenseRed,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Text(
+                              _errorText!,
+                              style: const TextStyle(
+                                color: AppColors.expenseRed,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (_lastAudioWavBytes != null ||
+                                _lastImageBytes != null ||
+                                (_lastText != null &&
+                                    _lastText!.isNotEmpty)) ...<Widget>[
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: _isAnalyzing
+                                    ? null
+                                    : () => _runAiParse(
+                                        audioWavBytes: _lastAudioWavBytes,
+                                        imageBytes: _lastImageBytes,
+                                        text: _lastText,
+                                      ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.indigoStart,
+                                  side: const BorderSide(
+                                    color: AppColors.indigoStart,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  bn
+                                      ? 'আবার চেষ্টা করুন (অডিও সেভ আছে)'
+                                      : 'Retry (Audio Preserved)',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       const SizedBox(height: 10),

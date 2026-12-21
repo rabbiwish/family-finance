@@ -12,6 +12,7 @@ import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
 import 'features/assets/account_statement_screen.dart';
+import 'features/assistant/ai_assistant_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
@@ -198,6 +199,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/goals',
         builder: (BuildContext context, GoRouterState state) =>
             const DreamGoalsScreen(),
+      ),
+      GoRoute(
+        path: '/assistant',
+        builder: (BuildContext context, GoRouterState state) =>
+            const AiAssistantScreen(),
       ),
       GoRoute(
         path: '/iphone-shortcut',

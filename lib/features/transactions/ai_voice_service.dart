@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -275,20 +276,11 @@ class AiVoiceRepository {
       payload['text'] = text.trim();
     }
 
-    final FunctionResponse res = await _client.functions.invoke(
+    final Map<String, dynamic> data = await invokeEdgeFunctionWithRetry(
+      _client,
       'ai-parse-entry',
       body: payload,
     );
-
-    final Map<String, dynamic> data = res.data is Map
-        ? Map<String, dynamic>.from(res.data as Map)
-        : <String, dynamic>{};
-
-    if (res.status >= 400 || data.containsKey('error')) {
-      final String code = (data['error'] ?? 'AI_ERROR').toString();
-      final String msg = (data['message'] ?? data['details'] ?? code).toString();
-      throw AiVoiceException(code, msg);
-    }
 
     final Set<String> validAccountIds =
         accounts.map((FamilyAccount a) => a.id).toSet();
@@ -317,6 +309,92 @@ class AiVoiceRepository {
       transcript: (data['transcript'] ?? '').toString().trim(),
       entries: entries,
     );
+  }
+
+  /// Resilient Edge Function invoker with:
+  /// - Up to 3 attempts with exponential backoff (`700ms -> 1600ms`)
+  /// - Automatic `auth.refreshSession()` on HTTP 401 stale JWT
+  /// - 35-second per-attempt timeout so mobile uploads never hang silently
+  /// - Accurate server error surfacing instead of generic network errors
+  static Future<Map<String, dynamic>> invokeEdgeFunctionWithRetry(
+    SupabaseClient client,
+    String functionName, {
+    required Map<String, dynamic> body,
+    int maxAttempts = 3,
+  }) async {
+    Object? lastError;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        final FunctionResponse res = await client.functions
+            .invoke(functionName, body: body)
+            .timeout(const Duration(seconds: 35));
+
+        final Map<String, dynamic> data = res.data is Map
+            ? Map<String, dynamic>.from(res.data as Map)
+            : <String, dynamic>{};
+
+        if (res.status >= 400 || data.containsKey('error')) {
+          final String code = (data['error'] ?? 'AI_ERROR').toString();
+          final String msg =
+              (data['message'] ?? data['details'] ?? code).toString();
+          if (res.status == 401 && attempt < maxAttempts) {
+            await _tryRefreshSession(client);
+            continue;
+          }
+          if ((res.status >= 500 || res.status == 429 || res.status == 408) &&
+              attempt < maxAttempts) {
+            await Future<void>.delayed(
+              Duration(milliseconds: attempt == 1 ? 700 : 1600),
+            );
+            continue;
+          }
+          throw AiVoiceException(code, msg);
+        }
+        return data;
+      } on FunctionException catch (e) {
+        lastError = e;
+        final Map<String, dynamic> details = e.details is Map
+            ? Map<String, dynamic>.from(e.details as Map)
+            : <String, dynamic>{};
+        final String code = (details['error'] ?? 'HTTP_${e.status}').toString();
+        final String msg =
+            (details['message'] ?? details['details'] ?? e.reasonPhrase ?? code)
+                .toString();
+
+        if (e.status == 401 && attempt < maxAttempts) {
+          await _tryRefreshSession(client);
+          continue;
+        }
+        if ((e.status >= 500 || e.status == 429 || e.status == 408) &&
+            attempt < maxAttempts) {
+          await Future<void>.delayed(
+            Duration(milliseconds: attempt == 1 ? 700 : 1600),
+          );
+          continue;
+        }
+        throw AiVoiceException(code, msg);
+      } on AiVoiceException {
+        rethrow;
+      } catch (e) {
+        lastError = e;
+        if (attempt < maxAttempts) {
+          await Future<void>.delayed(
+            Duration(milliseconds: attempt == 1 ? 700 : 1600),
+          );
+          continue;
+        }
+        rethrow;
+      }
+    }
+    throw lastError ?? const AiVoiceException('AI_ERROR', 'AI request failed');
+  }
+
+  static Future<void> _tryRefreshSession(SupabaseClient client) async {
+    try {
+      await client.auth.refreshSession().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Ignore refresh failures; next attempt will surface the real error.
+    }
   }
 
   AiParsedEntryItem _fromOffline(SmartParsedEntry p, DateTime now) {

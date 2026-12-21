@@ -29,6 +29,7 @@ import '../../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../../recurring/recurring_bill_models.dart';
 import '../../recurring/recurring_bill_repository.dart';
 import '../../recurring/recurring_bills_screen.dart';
+import '../../assistant/ai_assistant_screen.dart';
 import '../../goals/dream_goals_screen.dart';
 import '../../reports/reports_screen.dart';
 import '../../wealth/wealth_vault_screen.dart';
@@ -230,6 +231,19 @@ class HomeFeatureGrid extends ConsumerWidget {
           context,
           '/goals',
           (_) => const DreamGoalsScreen(),
+        ),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_ai_assistant',
+        icon: Icons.smart_toy_rounded,
+        bg: const Color(0xFFE3F2EF),
+        fg: const Color(0xFF064E3B),
+        label: bn ? 'AI অ্যাসিস্ট্যান্ট' : 'AI Chat',
+        onTap: () => openAppRoute(
+          context,
+          '/assistant',
+          (_) => const AiAssistantScreen(),
         ),
       ),
     ];
