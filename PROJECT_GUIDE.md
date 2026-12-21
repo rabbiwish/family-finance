@@ -748,3 +748,13 @@ Template for new entries:
 - **Option 1 AI Assistant Action Card Edit & Category Picker (`ai_assistant_models.dart`, `ai_assistant_screen.dart`):** Added clickable inline Account Chip, clickable inline Searchable Category Chip (`showGroupedCategoryPicker`), and full `এডিট` bottom sheet (amount, txKind, account, searchable category, title, note, person) alongside `বাদ` and `✓ সেভ করুন`.
 - **Release (`1.3.5+36`):** Bumped version to `1.3.5+36`, built Web PWA & `family-finance-1.3.5.apk`, published GitHub Release `v1.3.5`, synced live `app_remote_config` (`1.3.5`, build 36), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); targeted & full test suites passing; Web & Android APK builds both exited 0.
+
+
+### 2026-12-21 — Share to Family Finance: Payment Screenshot & Receipt Auto-Capture (Option 1) + Release v1.3.6
+**Prompt (summary):** Owner selected **Feature #2 — Share to Family Finance (bKash/Nagad/Bank Payment Screenshot Auto-Capture)** and chose **Option 1 — Emerald Screenshot Hero + 1-Tap Review Sheet**.
+**What was done:**
+- **Native Android Share Sheet (`AndroidManifest.xml`, `MainActivity.kt`):** Added `ACTION_SEND` intent filters for `image/*` and `text/plain`, pure Kotlin `com.familyfinance/share_intent` MethodChannel bridge (cold-start & warm `onNewIntent`) with automatic image downscaling/JPEG compression (max 1280px, Q76).
+- **Web Share Target (`web/manifest.json`):** Added `share_target` support for installed PWAs.
+- **Option 1 Shared Payment Review Sheet (`lib/features/share_capture/`):** Built `ShareIntentService`, `ShareIntentHost` (wired into `MainShellScaffold`), and `SharedPaymentReviewSheet` with Emerald Hero header + zoomable screenshot thumbnail, Gemini AI auto-extraction (via 3x auto-retry `ai-parse-entry`), editable amount/fee/note, personal-first wallet selector, searchable `showGroupedCategoryPicker`, and optional 1-tap Receipt Vault archival.
+- **Release (`1.3.6+37`):** Bumped version to `1.3.6+37`, built Web PWA & `family-finance-1.3.6.apk`, published GitHub Release `v1.3.6`, synced live `app_remote_config` (`1.3.6`, build 37), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 244/244 passing (including 2 new unit + 360px widget tests in `test/share_capture_test.dart`); Web & Android APK builds both exited 0.

@@ -8,6 +8,7 @@ import '../assets/assets_screen.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../planning/planning_hub_screen.dart';
+import '../share_capture/share_intent_host.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import '../transactions/transactions_screen.dart';
@@ -117,7 +118,8 @@ class MainShellScaffold extends ConsumerWidget {
       resizeToAvoidBottomInset: false,
       body: AutoUpdateCheckerHost(
         child: LedgerLiveSyncHost(
-          child: Container(
+          child: ShareIntentHost(
+            child: Container(
           decoration: AppTheme.canvasBackgroundDecoration,
           child: Stack(
           children: <Widget>[
@@ -229,6 +231,7 @@ class MainShellScaffold extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
       ),
       ),

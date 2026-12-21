@@ -1,21 +1,62 @@
 package com.familyfinance.family_finance
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val updaterChannel = "com.familyfinance/app_updater"
     private val bankNotifChannel = "com.familyfinance/bank_notifications"
+    private val shareChannelName = "com.familyfinance/share_intent"
+
+    private var shareChannel: MethodChannel? = null
+    private var pendingSharePayload: Map<String, Any>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        extractSharePayload(intent)?.let { payload ->
+            pendingSharePayload = payload
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val payload = extractSharePayload(intent) ?: return
+        val ch = shareChannel
+        if (ch != null) {
+            ch.invokeMethod("onShareReceived", payload)
+        } else {
+            pendingSharePayload = payload
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumeInitialShare" -> {
+                        val payload = pendingSharePayload
+                        pendingSharePayload = null
+                        result.success(payload)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bankNotifChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -54,6 +95,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -78,6 +120,67 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun extractSharePayload(intent: Intent?): Map<String, Any>? {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return null
+        val mime = intent.type ?: return null
+
+        if (mime.startsWith("image/")) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) {
+                val bytes = readAndCompressImage(uri)
+                if (bytes != null && bytes.isNotEmpty()) {
+                    return mapOf(
+                        "type" to "image",
+                        "bytes" to bytes,
+                        "mimeType" to "image/jpeg"
+                    )
+                }
+            }
+        } else if (mime == "text/plain") {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            if (!text.isNullOrEmpty()) {
+                return mapOf(
+                    "type" to "text",
+                    "text" to text
+                )
+            }
+        }
+        return null
+    }
+
+    private fun readAndCompressImage(uri: Uri): ByteArray? {
+        return try {
+            val rawBytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
+            val maxDim = 1280
+            val w = decoded.width
+            val h = decoded.height
+            val scaled = if (w > maxDim || h > maxDim) {
+                val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+                Bitmap.createScaledBitmap(
+                    decoded,
+                    (w * ratio).toInt().coerceAtLeast(1),
+                    (h * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                decoded
+            }
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 76, out)
+            if (scaled != decoded) scaled.recycle()
+            decoded.recycle()
+            out.toByteArray()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun launchApkInstaller(filePath: String): String {
