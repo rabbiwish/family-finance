@@ -300,49 +300,75 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const configuredModel = (Deno.env.get('GEMINI_MODEL') ?? '').trim();
     const candidateModels = configuredModel
-      ? [configuredModel, 'gemini-3.5-flash-lite', 'gemini-3.5-flash']
-      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+      ? [
+          configuredModel,
+          'gemini-3.5-flash-lite',
+          'gemini-2.5-flash-lite',
+          'gemini-3.5-flash',
+          'gemini-2.5-flash',
+        ]
+      : [
+          'gemini-3.5-flash-lite',
+          'gemini-2.5-flash-lite',
+          'gemini-3.5-flash',
+          'gemini-2.5-flash',
+        ];
     const uniqueModels = [...new Set(candidateModels)];
 
     let lastErrorText = '';
     let lastStatus = 502;
 
     for (const candidate of keyPool) {
-      let keyFailedQuotaOrAuth = false;
+      let keyFailedAuthOrQuota = false;
 
       for (const model of uniqueModels) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(candidate.apiKey)}`;
-        const geminiRes = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json',
-              responseSchema: RESPONSE_SCHEMA,
-            },
-          }),
-        });
+        let geminiRes: Response;
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 18000);
+          try {
+            geminiRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: 'application/json',
+                  responseSchema: RESPONSE_SCHEMA,
+                },
+              }),
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        } catch (fetchErr) {
+          lastErrorText = `Network/timeout on ${model}: ${String(fetchErr).slice(0, 140)}`;
+          lastStatus = 504;
+          // Try next fallback model / next key seamlessly
+          continue;
+        }
 
-        if (geminiRes.status === 404) {
-          lastErrorText = await geminiRes.text();
-          lastStatus = 404;
+        if (geminiRes.status === 404 || geminiRes.status >= 500) {
+          lastErrorText = await geminiRes.text().catch(() => '');
+          lastStatus = geminiRes.status;
+          // Try next fallback model on 404 or transient 500/503 overload
           continue;
         }
 
         if (!geminiRes.ok) {
-          lastErrorText = await geminiRes.text();
+          lastErrorText = await geminiRes.text().catch(() => '');
           lastStatus = geminiRes.status;
-          // On 429 (quota exhausted), 401/403 (key invalid/blocked), or 5xx,
-          // record error on this key and immediately fail over to next key in series!
+          // On 429 (quota exhausted) or 401/403 (key invalid/blocked),
+          // record error on this key and immediately fail over to next key!
           if (
             geminiRes.status === 429 ||
             geminiRes.status === 401 ||
-            geminiRes.status === 403 ||
-            geminiRes.status >= 500
+            geminiRes.status === 403
           ) {
-            keyFailedQuotaOrAuth = true;
+            keyFailedAuthOrQuota = true;
             if (adminClient && candidate.id) {
               const shortErr = `HTTP ${geminiRes.status}: ${lastErrorText.slice(0, 160)}`;
               try {
@@ -355,8 +381,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
                 // best-effort telemetry
               }
             }
+            break;
           }
-          break;
+          continue;
         }
 
         const geminiJson = await geminiRes.json();
@@ -420,7 +447,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
       }
 
-      if (!keyFailedQuotaOrAuth) {
+      if (!keyFailedAuthOrQuota && lastStatus < 500) {
         break;
       }
     }
