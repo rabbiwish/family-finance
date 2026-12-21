@@ -216,7 +216,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     ] = await Promise.all([
       adminClient
         .from('accounts')
-        .select('id, name, account_type, subtype, category_group')
+        .select('id, name, account_type, subtype, category_group, owner_member_id')
         .eq('family_id', familyId)
         .eq('is_archived', false)
         .eq('is_system', false)
@@ -282,18 +282,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let eIdx = 1;
     let iIdx = 1;
 
+    const callerMemberId = String(memberRow.id ?? '');
+    const memberNameById = new Map<string, string>();
+    let mIdx = 1;
+    for (const m of memRows ?? []) {
+      const mId = String(m.id);
+      const mName = String(m.display_name ?? '');
+      memberNameById.set(mId, mName);
+      const code = `M${mIdx++}`;
+      memberByCode.set(code, mId);
+      memberLines.push(`${code}:${mName}${mId === callerMemberId ? '(CURRENT_USER)' : ''}`);
+    }
+
     for (const a of accRows ?? []) {
       const id = String(a.id);
       const name = String(a.name ?? '');
       const type = String(a.account_type ?? '');
       const subtype = String(a.subtype ?? '');
+      const ownerId = a.owner_member_id ? String(a.owner_member_id) : '';
       if (
         (type === 'ASSET' && ['CASH', 'BANK', 'MFS'].includes(subtype)) ||
         (type === 'LIABILITY' && subtype === 'CREDIT_CARD')
       ) {
         const code = `W${wIdx++}`;
         accountByCode.set(code, id);
-        walletLines.push(`${code}:${name}(${subtype})`);
+        const ownerTag = !ownerId
+          ? 'JOINT'
+          : ownerId === callerMemberId
+            ? `OWNER:${callerName},CURRENT_USER`
+            : `OWNER:${memberNameById.get(ownerId) ?? 'OTHER'}`;
+        walletLines.push(`${code}:${name}(${subtype},${ownerTag})`);
       } else if (type === 'EXPENSE') {
         const code = `E${eIdx++}`;
         accountByCode.set(code, id);
@@ -303,13 +321,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         accountByCode.set(code, id);
         incomeLines.push(`${code}:${name}`);
       }
-    }
-
-    let mIdx = 1;
-    for (const m of memRows ?? []) {
-      const code = `M${mIdx++}`;
-      memberByCode.set(code, String(m.id));
-      memberLines.push(`${code}:${m.display_name}`);
     }
 
     // Build rich, exact live financial snapshot for true Personal Financial Advisor Q&A
@@ -493,6 +504,7 @@ INSTRUCTIONS:
    - Populate \`highlights[]\` with 2-4 crisp key numbers (e.g., top expense categories, monthly total, surplus/deficit).
 2. If the user asks a financial question only, leave \`actions: []\`.
 3. If the user gives a command to create/record something, populate \`actions[]\` (can be multiple in one request!):
+   - CRITICAL WALLET OWNERSHIP RULE: The logged-in speaker is "${callerName}" (wallets tagged CURRENT_USER). When they say "cash/ক্যাশ", "bank/ব্যাংক", or "bKash/বিকাশ/MFS" WITHOUT explicitly naming another person or saying "joint/যৌথ", ALWAYS pick a wallet tagged CURRENT_USER matching that subtype! NEVER pick a JOINT wallet or another member's wallet unless explicitly requested.
    - TRANSACTION: Expense/Income/Transfer. Convert Taka to integer paisa (*100). Spoken Bengali numbers: আড়াই হাজার=250000, দেড় হাজার=150000, সাড়ে চারশো=45000.
    - SHOPPING_LIST: "বাজারের লিস্ট বানাও..." -> set \`title\`, \`entry_date\` (${today}), and \`shopping_items[]\` with \`name\`, \`quantity\` (e.g. "২ কেজি"), \`cat_code\` (best E* code), \`estimated_paisa\`.
    - PROJECT: "প্রজেক্ট বানাও..." -> set \`title\`, \`amount_paisa\` (budget*100), \`note\`.

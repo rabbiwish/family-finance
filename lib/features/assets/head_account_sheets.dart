@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -782,6 +782,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   late bool _isArchived;
   late final TextEditingController _balanceController;
   String? _selectedColorHex;
+  String? _selectedOwnerMemberId;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -791,6 +792,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
     _nameController = TextEditingController(text: widget.account.name);
     _isArchived = widget.account.isArchived;
     _selectedColorHex = widget.account.cardColor;
+    _selectedOwnerMemberId = widget.account.ownerMemberId;
     _balanceController = TextEditingController(
       text: _plainAmount(widget.account.balancePaisa),
     );
@@ -855,6 +857,8 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
             name: name,
             isArchived: _isArchived,
             cardColor: _selectedColorHex ?? '',
+            ownerMemberId: _selectedOwnerMemberId,
+            updateOwner: true,
           );
       invalidateAfterAccountMutation(ref);
       if (mounted) {
@@ -971,6 +975,58 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                     : 'Changing it records the difference as an adjustment',
                 prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
               ),
+            ),
+          ],
+          if (widget.account.accountType == AccountType.asset ||
+              widget.account.accountType == AccountType.liability) ...<Widget>[
+            const SizedBox(height: 14),
+            Builder(
+              builder: (BuildContext context) {
+                final List<FamilyMember> members =
+                    ref.watch(familyLedgerMetadataProvider).value?.members ??
+                    const <FamilyMember>[];
+                final List<FamilyMember> activeMembers = members
+                    .where((FamilyMember m) => m.isActive)
+                    .toList();
+                final String? effectiveOwner =
+                    activeMembers.any(
+                      (FamilyMember m) => m.id == _selectedOwnerMemberId,
+                    )
+                    ? _selectedOwnerMemberId
+                    : null;
+                return DropdownButtonFormField<String?>(
+                  key: const Key('edit_account_owner_dropdown'),
+                  initialValue: effectiveOwner,
+                  decoration: InputDecoration(
+                    labelText: strings.isBengali
+                        ? 'অ্যাকাউন্টের মালিকানা'
+                        : 'Account Ownership',
+                    prefixIcon: const Icon(Icons.people_outline_rounded),
+                  ),
+                  items: <DropdownMenuItem<String?>>[
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(
+                        strings.isBengali
+                            ? 'যৌথ অ্যাকাউন্ট (Joint)'
+                            : 'Joint Family Account',
+                      ),
+                    ),
+                    ...activeMembers.map(
+                      (FamilyMember m) => DropdownMenuItem<String?>(
+                        value: m.id,
+                        child: Text(
+                          strings.isBengali
+                              ? '${m.displayName} (ব্যক্তিগত)'
+                              : '${m.displayName} (Personal)',
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (String? val) =>
+                      setState(() => _selectedOwnerMemberId = val),
+                );
+              },
             ),
           ],
           const SizedBox(height: 14),

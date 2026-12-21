@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -275,6 +275,8 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   }) async {
     updateAccountCalls++;
     lastUpdatedAccountId = accountId;

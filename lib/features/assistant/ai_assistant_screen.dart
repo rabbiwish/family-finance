@@ -12,6 +12,7 @@ import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/grouped_category_picker.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../dues/dues_models.dart';
 import '../dues/dues_repository.dart';
@@ -318,16 +319,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
 
     final String familyId = membership.family.id;
     final List<FamilyAccount> allAccounts = metadata.accounts;
-    final FamilyAccount? defaultWallet = allAccounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived &&
-              a.accountType == AccountType.asset &&
-              (a.subtype == AccountSubtype.cash ||
-                  a.subtype == AccountSubtype.bank ||
-                  a.subtype == AccountSubtype.mfs),
-        )
-        .firstOrNull;
+    final FamilyAccount? defaultWallet = _preferredPersonalWallet(
+      allAccounts,
+      membership.member.id,
+    );
     final FamilyAccount? defaultExpenseCat = allAccounts
         .where(
           (FamilyAccount a) =>
@@ -541,7 +536,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     }
   }
 
-  void _updateActionStatus(String messageId, int actionIndex, String status) {
+  void _updateAction(
+    String messageId,
+    int actionIndex,
+    AssistantAction nextAction,
+  ) {
     final int mIdx = _messages.indexWhere(
       (AssistantMessage m) => m.id == messageId,
     );
@@ -550,11 +549,527 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       _messages[mIdx].actions,
     );
     if (actionIndex >= 0 && actionIndex < updated.length) {
-      updated[actionIndex] = updated[actionIndex].copyWith(status: status);
+      updated[actionIndex] = nextAction;
       setState(() {
         _messages[mIdx] = _messages[mIdx].copyWith(actions: updated);
       });
       unawaited(ref.read(aiAssistantRepositoryProvider).saveHistory(_messages));
+    }
+  }
+
+  void _updateActionStatus(String messageId, int actionIndex, String status) {
+    final int mIdx = _messages.indexWhere(
+      (AssistantMessage m) => m.id == messageId,
+    );
+    if (mIdx < 0) return;
+    if (actionIndex >= 0 && actionIndex < _messages[mIdx].actions.length) {
+      _updateAction(
+        messageId,
+        actionIndex,
+        _messages[mIdx].actions[actionIndex].copyWith(status: status),
+      );
+    }
+  }
+
+  /// Strictly prefers the logged-in member's own personal Cash/Bank/MFS wallet
+  /// before falling back to any other liquid account.
+  FamilyAccount? _preferredPersonalWallet(
+    List<FamilyAccount> allAccounts,
+    String? memberId,
+  ) {
+    final List<FamilyAccount> wallets = allAccounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived &&
+              !a.isSystem &&
+              ((a.accountType == AccountType.asset &&
+                      (a.subtype == AccountSubtype.cash ||
+                          a.subtype == AccountSubtype.bank ||
+                          a.subtype == AccountSubtype.mfs)) ||
+                  (a.accountType == AccountType.liability &&
+                      a.subtype == AccountSubtype.creditCard)),
+        )
+        .toList();
+    if (wallets.isEmpty) return null;
+    if (memberId != null && memberId.isNotEmpty) {
+      final FamilyAccount? ownCash = wallets
+          .where(
+            (FamilyAccount a) =>
+                a.ownerMemberId == memberId && a.subtype == AccountSubtype.cash,
+          )
+          .firstOrNull;
+      if (ownCash != null) return ownCash;
+      final FamilyAccount? ownAny = wallets
+          .where((FamilyAccount a) => a.ownerMemberId == memberId)
+          .firstOrNull;
+      if (ownAny != null) return ownAny;
+    }
+    return wallets.first;
+  }
+
+  Future<void> _pickCategoryForAction(
+    String messageId,
+    int index,
+    AssistantAction action,
+  ) async {
+    final AppLocale locale = ref.read(appLocaleProvider);
+    final FamilyLedgerMetadata? metadata =
+        ref.read(familyLedgerMetadataProvider).value;
+    if (metadata == null) return;
+
+    final AccountType targetType = action.txKind == 'INCOME'
+        ? AccountType.income
+        : AccountType.expense;
+    final List<FamilyAccount> categories = metadata.accounts
+        .where(
+          (FamilyAccount a) => !a.isArchived && a.accountType == targetType,
+        )
+        .toList();
+    if (categories.isEmpty) return;
+
+    final FamilyAccount? picked = await showGroupedCategoryPicker(
+      context,
+      categories: categories,
+      selectedCategoryId: action.categoryId.isNotEmpty
+          ? action.categoryId
+          : null,
+      locale: locale,
+      accountType: targetType,
+    );
+    if (picked != null && mounted) {
+      _updateAction(
+        messageId,
+        index,
+        action.copyWith(categoryId: picked.id),
+      );
+    }
+  }
+
+  Future<void> _pickWalletForAction(
+    String messageId,
+    int index,
+    AssistantAction action,
+  ) async {
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    final FamilyLedgerMetadata? metadata =
+        ref.read(familyLedgerMetadataProvider).value;
+    final ActiveFamilyContext? membership =
+        ref.read(currentMembershipProvider).value;
+    if (metadata == null) return;
+
+    final String myId = membership?.member.id ?? '';
+    final List<FamilyAccount> wallets = metadata.accounts
+        .where(
+          (FamilyAccount a) =>
+              !a.isArchived &&
+              !a.isSystem &&
+              ((a.accountType == AccountType.asset &&
+                      (a.subtype == AccountSubtype.bank ||
+                          a.subtype == AccountSubtype.mfs ||
+                          a.subtype == AccountSubtype.cash)) ||
+                  (a.accountType == AccountType.liability &&
+                      a.subtype == AccountSubtype.creditCard)),
+        )
+        .toList()
+      ..sort((FamilyAccount a, FamilyAccount b) {
+        final int aOwn = a.ownerMemberId == myId ? 0 : (a.isJoint ? 1 : 2);
+        final int bOwn = b.ownerMemberId == myId ? 0 : (b.isJoint ? 1 : 2);
+        if (aOwn != bOwn) return aOwn.compareTo(bOwn);
+        return a.name.compareTo(b.name);
+      });
+
+    final String currentWalletId = action.txKind == 'INCOME'
+        ? action.toAccountId
+        : action.fromAccountId;
+
+    final FamilyAccount? picked = await showModalBottomSheet<FamilyAccount>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            children: <Widget>[
+              Text(
+                bn ? 'অ্যাকাউন্ট নির্বাচন করুন' : 'Select Account',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ...wallets.map((FamilyAccount w) {
+                final bool selected = w.id == currentWalletId;
+                final String ownerLabel = w.isJoint
+                    ? (bn ? 'যৌথ' : 'Joint')
+                    : (w.ownerMemberId == myId
+                          ? (bn ? 'আমার' : 'Mine')
+                          : (w.ownerDisplayName ?? ''));
+                return ListTile(
+                  dense: true,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  tileColor: selected ? const Color(0xFFE3F2EF) : null,
+                  leading: Icon(
+                    w.subtype == AccountSubtype.bank
+                        ? Icons.account_balance_rounded
+                        : w.subtype == AccountSubtype.mfs
+                        ? Icons.phone_android_rounded
+                        : w.subtype == AccountSubtype.creditCard
+                        ? Icons.credit_card_rounded
+                        : Icons.payments_rounded,
+                    color: AppColors.indigoStart,
+                    size: 20,
+                  ),
+                  title: Text(
+                    w.name,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: ownerLabel.isNotEmpty
+                      ? Text(ownerLabel, style: const TextStyle(fontSize: 11))
+                      : null,
+                  trailing: selected
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.indigoStart,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(w),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      _updateAction(
+        messageId,
+        index,
+        action.txKind == 'INCOME' &&
+                action.actionType == AssistantActionType.transaction
+            ? action.copyWith(toAccountId: picked.id)
+            : action.copyWith(fromAccountId: picked.id),
+      );
+    }
+  }
+
+  Future<void> _openEditActionSheet(
+    String messageId,
+    int index,
+    AssistantAction action,
+  ) async {
+    final AppLocale locale = ref.read(appLocaleProvider);
+    final bool bn = locale == AppLocale.bn;
+    final FamilyLedgerMetadata? metadata =
+        ref.read(familyLedgerMetadataProvider).value;
+    final List<FamilyAccount> allAccounts =
+        metadata?.accounts ?? const <FamilyAccount>[];
+
+    final TextEditingController titleCtrl = TextEditingController(
+      text: action.title,
+    );
+    final TextEditingController noteCtrl = TextEditingController(
+      text: action.note,
+    );
+    final TextEditingController personCtrl = TextEditingController(
+      text: action.personName,
+    );
+    final TextEditingController amountCtrl = TextEditingController(
+      text: action.amountPaisa > 0
+          ? (action.amountPaisa / 100)
+                .toStringAsFixed(action.amountPaisa % 100 == 0 ? 0 : 2)
+          : '',
+    );
+
+    String txKind = action.txKind;
+    String fromAccountId = action.fromAccountId;
+    String toAccountId = action.toAccountId;
+    String categoryId = action.categoryId;
+
+    String accountName(String id) {
+      if (id.isEmpty) return bn ? 'নির্বাচন করুন' : 'Select';
+      return allAccounts
+              .where((FamilyAccount a) => a.id == id)
+              .firstOrNull
+              ?.name ??
+          (bn ? 'নির্বাচন করুন' : 'Select');
+    }
+
+    final AssistantAction? edited = await showModalBottomSheet<AssistantAction>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) {
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setSheetState) {
+            final bool isTx =
+                action.actionType == AssistantActionType.transaction;
+            final bool isDue =
+                action.actionType == AssistantActionType.personalDue;
+            final String activeWalletId = isTx && txKind == 'INCOME'
+                ? toAccountId
+                : fromAccountId;
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                4,
+                18,
+                MediaQuery.of(ctx).viewInsets.bottom + 18,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      bn ? 'এন্ট্রি এডিট করুন' : 'Edit Action',
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (isTx) ...<Widget>[
+                      SegmentedButton<String>(
+                        segments: <ButtonSegment<String>>[
+                          ButtonSegment<String>(
+                            value: 'EXPENSE',
+                            label: Text(bn ? 'খরচ' : 'Expense'),
+                          ),
+                          ButtonSegment<String>(
+                            value: 'INCOME',
+                            label: Text(bn ? 'আয়' : 'Income'),
+                          ),
+                          ButtonSegment<String>(
+                            value: 'TRANSFER',
+                            label: Text(bn ? 'ট্রান্সফার' : 'Transfer'),
+                          ),
+                        ],
+                        selected: <String>{txKind},
+                        onSelectionChanged: (Set<String> s) =>
+                            setSheetState(() => txKind = s.first),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (isTx ||
+                        isDue ||
+                        action.actionType == AssistantActionType.project ||
+                        action.actionType ==
+                            AssistantActionType.dreamGoal) ...<Widget>[
+                      TextField(
+                        controller: amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: bn ? 'টাকার পরিমাণ' : 'Amount',
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (isDue) ...<Widget>[
+                      TextField(
+                        controller: personCtrl,
+                        decoration: InputDecoration(
+                          labelText: bn ? 'ব্যক্তির নাম' : 'Person Name',
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (isTx || isDue) ...<Widget>[
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final List<FamilyAccount> wallets = allAccounts
+                              .where(
+                                (FamilyAccount a) =>
+                                    !a.isArchived &&
+                                    !a.isSystem &&
+                                    ((a.accountType == AccountType.asset &&
+                                            (a.subtype == AccountSubtype.bank ||
+                                                a.subtype ==
+                                                    AccountSubtype.mfs ||
+                                                a.subtype ==
+                                                    AccountSubtype.cash)) ||
+                                        (a.accountType ==
+                                                AccountType.liability &&
+                                            a.subtype ==
+                                                AccountSubtype.creditCard)),
+                              )
+                              .toList();
+                          final FamilyAccount? w =
+                              await showModalBottomSheet<FamilyAccount>(
+                                context: ctx,
+                                showDragHandle: true,
+                                builder: (BuildContext wCtx) => ListView(
+                                  shrinkWrap: true,
+                                  children: wallets
+                                      .map(
+                                        (FamilyAccount acc) => ListTile(
+                                          title: Text(acc.name),
+                                          onTap: () =>
+                                              Navigator.of(wCtx).pop(acc),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              );
+                          if (w != null) {
+                            setSheetState(() {
+                              if (isTx && txKind == 'INCOME') {
+                                toAccountId = w.id;
+                              } else {
+                                fromAccountId = w.id;
+                              }
+                            });
+                          }
+                        },
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: bn ? 'অ্যাকাউন্ট' : 'Account',
+                            isDense: true,
+                            suffixIcon: const Icon(
+                              Icons.arrow_drop_down_rounded,
+                            ),
+                          ),
+                          child: Text(
+                            accountName(activeWalletId),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (isTx && txKind != 'TRANSFER') ...<Widget>[
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final AccountType t = txKind == 'INCOME'
+                              ? AccountType.income
+                              : AccountType.expense;
+                          final List<FamilyAccount> cats = allAccounts
+                              .where(
+                                (FamilyAccount a) =>
+                                    !a.isArchived && a.accountType == t,
+                              )
+                              .toList();
+                          final FamilyAccount? picked =
+                              await showGroupedCategoryPicker(
+                                ctx,
+                                categories: cats,
+                                selectedCategoryId: categoryId.isNotEmpty
+                                    ? categoryId
+                                    : null,
+                                locale: locale,
+                                accountType: t,
+                              );
+                          if (picked != null) {
+                            setSheetState(() => categoryId = picked.id);
+                          }
+                        },
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: bn
+                                ? 'ক্যাটাগরি (সার্চ করুন)'
+                                : 'Category (Searchable)',
+                            isDense: true,
+                            suffixIcon: const Icon(Icons.search_rounded),
+                          ),
+                          child: Text(
+                            accountName(categoryId),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.indigoStart,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: InputDecoration(
+                        labelText: bn ? 'শিরোনাম' : 'Title',
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: noteCtrl,
+                      decoration: InputDecoration(
+                        labelText: bn ? 'বিবরণ / নোট' : 'Note',
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: () {
+                        final int parsedPaisa =
+                            PaisaFormatter.parseToPaisa(amountCtrl.text) ??
+                            action.amountPaisa;
+                        Navigator.of(ctx).pop(
+                          action.copyWith(
+                            title: titleCtrl.text.trim(),
+                            note: noteCtrl.text.trim(),
+                            personName: personCtrl.text.trim(),
+                            txKind: txKind,
+                            amountPaisa: parsedPaisa,
+                            fromAccountId: fromAccountId,
+                            toAccountId: toAccountId,
+                            categoryId: categoryId,
+                          ),
+                        );
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.indigoStart,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        bn ? '✓ পরিবর্তন আপডেট করুন' : '✓ Apply Changes',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    titleCtrl.dispose();
+    noteCtrl.dispose();
+    personCtrl.dispose();
+    amountCtrl.dispose();
+
+    if (edited != null && mounted) {
+      _updateAction(messageId, index, edited);
     }
   }
 
@@ -791,6 +1306,146 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 ),
               ),
             ),
+          if (!action.isExecuted &&
+              !action.isDismissed &&
+              (action.actionType == AssistantActionType.transaction ||
+                  action.actionType == AssistantActionType.personalDue)) ...<Widget>[
+            const SizedBox(height: 8),
+            Builder(
+              builder: (BuildContext context) {
+                final List<FamilyAccount> allAccs =
+                    ref.watch(familyLedgerMetadataProvider).value?.accounts ??
+                    const <FamilyAccount>[];
+                final String myId =
+                    ref.watch(currentMembershipProvider).value?.member.id ?? '';
+                final FamilyAccount? fallbackWallet = _preferredPersonalWallet(
+                  allAccs,
+                  myId,
+                );
+                final String rawWalletId =
+                    action.actionType == AssistantActionType.transaction &&
+                        action.txKind == 'INCOME'
+                    ? action.toAccountId
+                    : action.fromAccountId;
+                final FamilyAccount? resolvedWallet = rawWalletId.isNotEmpty
+                    ? allAccs
+                              .where((FamilyAccount a) => a.id == rawWalletId)
+                              .firstOrNull ??
+                          fallbackWallet
+                    : fallbackWallet;
+                final FamilyAccount? resolvedCat = action.categoryId.isNotEmpty
+                    ? allAccs
+                          .where((FamilyAccount a) => a.id == action.categoryId)
+                          .firstOrNull
+                    : null;
+                final bool showCatChip =
+                    action.actionType == AssistantActionType.transaction &&
+                    action.txKind != 'TRANSFER';
+
+                return Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    InkWell(
+                      key: Key('assistant_action_wallet_chip_$index'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: busy
+                          ? null
+                          : () => _pickWalletForAction(
+                              messageId,
+                              index,
+                              action,
+                            ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                resolvedWallet?.name ??
+                                    (bn ? 'অ্যাকাউন্ট বাছুন' : 'Pick Account'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 16,
+                              color: Color(0xFF92400E),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (showCatChip)
+                      InkWell(
+                        key: Key('assistant_action_cat_chip_$index'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: busy
+                            ? null
+                            : () => _pickCategoryForAction(
+                                messageId,
+                                index,
+                                action,
+                              ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.indigoStart),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  resolvedCat?.name ??
+                                      (bn ? 'ক্যাটাগরি বাছুন' : 'Pick Category'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.indigoStart,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 16,
+                                color: AppColors.indigoStart,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
           if (action.shoppingItems.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
             ...action.shoppingItems.map(
@@ -870,22 +1525,54 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     foregroundColor: AppColors.textSecondary,
                     side: const BorderSide(color: AppColors.borderSubtle),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: 9,
                       vertical: 8,
                     ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   child: Text(
-                    bn ? 'বাদ দিন' : 'Skip',
+                    bn ? 'বাদ' : 'Skip',
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+                OutlinedButton(
+                  key: Key('assistant_action_edit_btn_$index'),
+                  onPressed: busy
+                      ? null
+                      : () => _openEditActionSheet(messageId, index, action),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.indigoStart,
+                    backgroundColor: const Color(0xFFE3F2EF),
+                    side: BorderSide(
+                      color: AppColors.indigoStart.withValues(alpha: 0.35),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    bn ? 'এডিট' : 'Edit',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: FilledButton(
                     onPressed: busy

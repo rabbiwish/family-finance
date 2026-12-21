@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:math';
 
 import 'package:uuid/uuid.dart';
@@ -1444,6 +1444,8 @@ class DemoLedgerStore
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   }) async {
     final _DemoAccountRecord acc = _accById(accountId);
     acc.name = name.trim();

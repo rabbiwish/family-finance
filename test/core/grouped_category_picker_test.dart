@@ -236,6 +236,8 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   }) async {
     updatedName = name;
     updatedCategoryGroup = categoryGroup;

@@ -118,6 +118,8 @@ abstract class AssetsAndSettingsRepository {
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   });
 
   Future<String> revalueAsset({
@@ -213,6 +215,8 @@ class SupabaseAssetsAndSettingsRepository
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   }) async {
     final SupabaseClient client = _requireClient();
     await client.rpc(
@@ -223,6 +227,8 @@ class SupabaseAssetsAndSettingsRepository
         'p_is_archived': isArchived,
         'p_category_group': categoryGroup,
         'p_card_color': cardColor,
+        'p_owner_member_id': ownerMemberId,
+        'p_update_owner': updateOwner,
       },
     );
   }

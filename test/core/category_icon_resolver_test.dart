@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -466,6 +466,8 @@ class _FakeAssetsAndSettingsRepository implements AssetsAndSettingsRepository {
     required bool isArchived,
     String? categoryGroup,
     String? cardColor,
+    String? ownerMemberId,
+    bool updateOwner = false,
   }) async {}
 
   @override
