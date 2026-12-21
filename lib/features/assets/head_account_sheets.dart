@@ -997,6 +997,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                 return DropdownButtonFormField<String?>(
                   key: const Key('edit_account_owner_dropdown'),
                   initialValue: effectiveOwner,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: strings.isBengali
                         ? 'অ্যাকাউন্টের মালিকানা'
@@ -1010,6 +1011,8 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                         strings.isBengali
                             ? 'যৌথ অ্যাকাউন্ট (Joint)'
                             : 'Joint Family Account',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     ...activeMembers.map(
@@ -1019,6 +1022,8 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                           strings.isBengali
                               ? '${m.displayName} (ব্যক্তিগত)'
                               : '${m.displayName} (Personal)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
