@@ -720,3 +720,11 @@ Template for new entries:
 - **Dedicated AI Assistant Screen (`lib/features/assistant/`, route `/assistant`, Home tile `AI অ্যাসিস্ট্যান্ট`):** Built Option 1 Emerald Fintech AI Co-Pilot with text/voice/photo composer, starter prompt chips, persisted chat history, live metric highlight cards, and safe 1-tap confirmation cards wired to `TransactionsRepository`, `PlanningRepository`, `DuesRepository`, and `DreamGoalRepository`.
 - **Release (`1.3.2+33`):** Bumped version to `1.3.2+33`, built Web PWA & `family-finance-1.3.2.apk`, published GitHub Release `v1.3.2`, synced live `app_remote_config` (`1.3.2`, build 33), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 240/240 passing (including 2 new unit + 360px widget tests in `test/ai_assistant_test.dart`); Web & Android APK builds both exited 0.
+
+
+### 2026-12-21 — Dedicated AI Assistant Option 2 Styling (ChatGPT-Style Clean White Hub) + Release v1.3.3
+**Prompt (summary):** Owner selected **Option 2 — Chat + Quick Starter Hub (ChatGPT Style)** for the Dedicated AI Assistant.
+**What was done:**
+- **Option 2 Styling (`lib/features/assistant/ai_assistant_screen.dart`):** Updated the Dedicated AI Assistant to Option 2's clean white ChatGPT-style interface (crisp white AppBar with `🤖 AI অ্যাসিস্ট্যান্ট` + green `Gemini` pill, centered Quick Starter Hub with 4 pill prompt chips, soft emerald-tinted circular camera button, and rounded composer bar).
+- **Release (`1.3.3+34`):** Bumped version to `1.3.3+34`, built Web PWA & `family-finance-1.3.3.apk`, published GitHub Release `v1.3.3`, synced live `app_remote_config` (`1.3.3`, build 34), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 240/240 passing; Web & Android APK builds both exited 0.

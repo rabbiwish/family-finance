@@ -572,52 +572,46 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Widget _buildEmptyWelcome(bool bn) {
     final List<String> starters = bn
         ? const <String>[
-            'এই মাসে কোন খাতে কত খরচ হয়েছে?',
-            'সব অ্যাকাউন্টের বর্তমান ব্যালেন্স দেখাও',
-            'কার কাছে কত টাকা পাওনা ও দেনা আছি?',
-            'আজকের বাজারের লিস্ট বানাও: ২ কেজি আলু, ১ কেজি পেঁয়াজ',
+            '📊 এই মাসের খরচ কত?',
+            '🛒 বাজারের লিস্ট বানাও: ২ কেজি আলু, ১ কেজি পেঁয়াজ',
+            '🤝 কার কাছে কত পাওনা?',
+            '📁 নতুন প্রজেক্ট তৈরি করো',
           ]
         : const <String>[
-            'How much did I spend this month?',
-            'Show balances of all my accounts',
-            'Who owes me money right now?',
-            'Create a shopping list: 2kg potato, 1kg onion',
+            '📊 How much did I spend this month?',
+            '🛒 Create a shopping list: 2kg potato, 1kg onion',
+            '🤝 Who owes me money right now?',
+            '📁 Create a new project',
           ];
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
-              width: 66,
-              height: 66,
+              width: 58,
+              height: 58,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: <Color>[Color(0xFF064E3B), Color(0xFF0B6E5F)],
+                color: const Color(0xFFE3F2EF),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.indigoStart.withValues(alpha: 0.2),
                 ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: const Color(0xFF0B6E5F).withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               child: const Icon(
                 Icons.auto_awesome_rounded,
-                color: Color(0xFFFDE68A),
-                size: 32,
+                color: AppColors.indigoStart,
+                size: 28,
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              bn ? 'Family Finance AI অ্যাসিস্ট্যান্ট' : 'Family Finance AI',
+              bn ? 'কীভাবে সাহায্য করতে পারি?' : 'How can I help today?',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
@@ -625,8 +619,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             const SizedBox(height: 6),
             Text(
               bn
-                  ? 'লিখে বা ভয়েসে যেকোনো আর্থিক প্রশ্ন করুন, অথবা লেনদেন, বাজারের লিস্ট, প্রজেক্ট ও ধার-দেনা তৈরি করুন।'
-                  : 'Ask any financial question or command transactions, shopping lists, projects, and personal dues by text or voice.',
+                  ? 'যেকোনো হিসাব জিজ্ঞেস করুন বা কমান্ড দিন — লিখে অথবা ভয়েসে'
+                  : 'Ask any financial question or give a command by text or voice',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 12.5,
@@ -634,7 +628,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -643,7 +637,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 return ActionChip(
                   onPressed: () => _sendRequest(text: prompt),
                   backgroundColor: Colors.white,
-                  side: const BorderSide(color: AppColors.borderSubtle),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(999),
                   ),
@@ -651,8 +649,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     prompt,
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
                     ),
                   ),
                 );
@@ -1072,26 +1070,42 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final bool hasInput = _inputCtrl.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7F6),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF064E3B),
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+        ),
         title: Row(
           children: <Widget>[
-            const Icon(
-              Icons.auto_awesome_rounded,
-              size: 19,
-              color: Color(0xFFFDE68A),
-            ),
-            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                bn ? 'Family AI অ্যাসিস্ট্যান্ট' : 'Family AI Assistant',
+                bn ? '🤖 AI অ্যাসিস্ট্যান্ট' : '🤖 AI Assistant',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Text(
+                'Gemini',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF166534),
                 ),
               ),
             ),
@@ -1099,16 +1113,13 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         ),
         actions: <Widget>[
           if (_messages.isNotEmpty)
-            TextButton.icon(
+            IconButton(
+              tooltip: bn ? 'নতুন চ্যাট' : 'New chat',
               onPressed: _clearChat,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              icon: const Icon(Icons.refresh_rounded, size: 17),
-              label: Text(
-                bn ? 'নতুন চ্যাট' : 'New',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+              icon: const Icon(
+                Icons.edit_square,
+                size: 20,
+                color: AppColors.indigoStart,
               ),
             ),
         ],
@@ -1263,14 +1274,24 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               ),
               child: Row(
                 children: <Widget>[
-                  IconButton(
-                    tooltip: bn ? 'রিসিট ছবি' : 'Attach receipt',
-                    onPressed: (_isSending || _isRecording) ? null : _pickPhoto,
-                    icon: const Icon(
-                      Icons.photo_camera_outlined,
-                      color: AppColors.indigoStart,
+                  Container(
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE3F2EF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      tooltip: bn ? 'রিসিট ছবি' : 'Attach receipt',
+                      onPressed: (_isSending || _isRecording)
+                          ? null
+                          : _pickPhoto,
+                      icon: const Icon(
+                        Icons.photo_camera_outlined,
+                        color: AppColors.indigoStart,
+                        size: 20,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       key: const Key('ai_assistant_input_field'),
@@ -1281,9 +1302,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (String v) => _sendRequest(text: v),
                       decoration: InputDecoration(
-                        hintText: bn
-                            ? 'লিখুন বা প্রশ্ন করুন…'
-                            : 'Ask or command anything…',
+                        hintText: bn ? 'মেসেজ লিখুন…' : 'Message AI…',
                         isDense: true,
                         filled: true,
                         fillColor: const Color(0xFFF1F5F9),
