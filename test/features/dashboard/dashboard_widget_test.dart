@@ -242,6 +242,7 @@ void main() {
                     padding: const EdgeInsets.all(16),
                     child: NetWorthHeroCard(
                       summary: summary,
+                      currentMemberId: 'mem-1',
                       currencySymbol: '৳',
                       locale: AppLocale.bn,
                       hideAmount: hideAmount,
@@ -255,7 +256,8 @@ void main() {
           ),
         );
 
-        expect(find.text('৳১২,৪৫,০০০'), findsOneWidget);
+        expect(find.byKey(const Key('personal_liquid_total_amount')), findsOneWidget);
+        expect(find.text('৳৮,০০০'), findsWidgets);
         expect(find.text('+৳৯৫,০০০'), findsOneWidget);
         expect(find.text('৳৫২,০০০'), findsOneWidget);
         expect(find.text('+৳৪৩,০০০'), findsOneWidget);
@@ -264,9 +266,9 @@ void main() {
         await tester.tap(find.byKey(const Key('privacy_eye_toggle')));
         await tester.pumpAndSettle();
 
-        expect(find.text('৳১২,৪৫,০০০'), findsNothing);
+        expect(find.text('৳৮,০০০'), findsNothing);
         expect(find.text('+৳৯৫,০০০'), findsNothing);
-        expect(find.text('৳••••••'), findsNWidgets(4));
+        expect(find.text('৳••••••'), findsNWidgets(7));
       },
     );
 
@@ -286,6 +288,7 @@ void main() {
                 padding: const EdgeInsets.all(16),
                 child: NetWorthHeroCard(
                   summary: summary,
+                  currentMemberId: 'mem-1',
                   currencySymbol: '৳',
                   locale: AppLocale.bn,
                   hideAmount: false,
@@ -296,7 +299,8 @@ void main() {
           ),
         );
 
-        expect(find.textContaining('+৳৪২,৬০০'), findsOneWidget);
+        expect(find.byKey(const Key('personal_liquid_share_bar')), findsOneWidget);
+        expect(find.textContaining('৳৮,০০০'), findsWidgets);
         expect(find.textContaining('NaN'), findsNothing);
       },
     );
@@ -611,7 +615,7 @@ void main() {
           find.text(AppStrings.of(AppLocale.bn).offlineBanner),
           findsOneWidget,
         );
-        expect(find.text('৳১২,৪৫,০০০'), findsOneWidget);
+        expect(find.byKey(const Key('personal_liquid_total_amount')), findsOneWidget);
         expect(find.text('-৳১,৫০০'), findsOneWidget);
 
         // Privacy toggle persists into LocalCacheService and masks dashboard figures.
@@ -679,7 +683,7 @@ void main() {
         await tester.tap(retryBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('৳১২,৪৫,০০০'), findsOneWidget);
+        expect(find.byKey(const Key('personal_liquid_total_amount')), findsOneWidget);
       },
     );
   });

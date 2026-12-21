@@ -728,3 +728,12 @@ Template for new entries:
 - **Option 2 Styling (`lib/features/assistant/ai_assistant_screen.dart`):** Updated the Dedicated AI Assistant to Option 2's clean white ChatGPT-style interface (crisp white AppBar with `🤖 AI অ্যাসিস্ট্যান্ট` + green `Gemini` pill, centered Quick Starter Hub with 4 pill prompt chips, soft emerald-tinted circular camera button, and rounded composer bar).
 - **Release (`1.3.3+34`):** Bumped version to `1.3.3+34`, built Web PWA & `family-finance-1.3.3.apk`, published GitHub Release `v1.3.3`, synced live `app_remote_config` (`1.3.3`, build 34), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 240/240 passing; Web & Android APK builds both exited 0.
+
+
+### 2026-12-21 — Home Personal Liquid Balance Hero (Option 5: Visual Share Bar, Zero Emojis) + Personal Financial Advisor AI Fix + Idempotent Edit Fix + Release v1.3.4
+**Prompt (summary):** Owner asked for the Home hero card to display strictly their own personal liquid balance (consolidated Bank + MFS + Cash only, never Joint or other members' accounts or non-liquid assets), selecting **Option 5 — Visual Share Bar (Bank / MFS / Cash %)** with zero emojis and account-color matching.
+**What was done:**
+- **Option 5 Personal Balance Hero (`lib/features/dashboard/widgets/net_worth_hero_card.dart`, `dashboard_screen.dart`):** Added `PersonalLiquidBreakdown` strictly filtering to `ownerMemberId == currentMemberId` and `ASSET` subtypes `BANK`, `MFS`, `CASH` (consolidating multiple banks, multiple MFS wallets, and multiple cash wallets into 3 totals), dynamically using each group's primary account custom `cardColor`, rendering a clean segmented share bar and 3-column percentage + balance legend with zero emojis.
+- **Included Server Fixes (already live):** Idempotent `void_or_replace_transaction` retry guard (`202612030035_idempotent_void_or_replace.sql`) and `ai-assistant` live `DashboardSummary`/`MonthlyReport` JSON key alignment + Personal Financial Advisor prompt upgrade.
+- **Release (`1.3.4+35`):** Bumped version to `1.3.4+35`, built Web PWA & `family-finance-1.3.4.apk`, published GitHub Release `v1.3.4`, synced live `app_remote_config` (`1.3.4`, build 35), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 242/242 passing (including 2 new unit + 360px widget tests in `test/personal_balance_hero_test.dart`); Web & Android APK builds both exited 0.

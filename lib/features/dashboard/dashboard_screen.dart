@@ -126,6 +126,7 @@ class DashboardScreen extends ConsumerWidget {
                     NetWorthHeroCard(
                       flat: true,
                       summary: summary,
+                      currentMemberId: membership?.member.id,
                       currencySymbol: currencySymbol,
                       locale: locale,
                       hideAmount: hideBalances,

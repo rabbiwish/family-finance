@@ -924,7 +924,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('রিপোর্ট'));
+        final Finder reportsTile = find.text('রিপোর্ট');
+        await tester.ensureVisible(reportsTile);
+        await tester.pumpAndSettle();
+        await tester.tap(reportsTile);
         await tester.pumpAndSettle();
 
         expect(find.byType(ReportsScreen), findsOneWidget);
