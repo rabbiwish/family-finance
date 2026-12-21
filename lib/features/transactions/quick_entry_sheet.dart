@@ -1516,6 +1516,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ? 'একই অ্যাকাউন্ট একাধিকবার দেওয়া যাবে না'
           : 'Each account can only appear once in a split payment';
     }
+    if (msg.contains('ALREADY_VOIDED')) {
+      return strings.isBengali
+          ? 'এই এন্ট্রিটি ইতিমধ্যে আপডেট বা বাতিল হয়েছে — তালিকা রিফ্রেশ করে দেখুন'
+          : 'This entry was already updated or voided — please refresh the list';
+    }
     if (msg.contains('ACCOUNT_ARCHIVED')) {
       return strings.isBengali
           ? 'নির্বাচিত অ্যাকাউন্টটি আর্কাইভ করা হয়েছে'
