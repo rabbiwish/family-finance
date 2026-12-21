@@ -225,13 +225,15 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
         if (!gRes.ok) {
           const errText = await gRes.text().catch(() => '');
           if (candidate.id) {
-            await admin
-              .rpc('record_ai_key_error', {
+            try {
+              await admin.rpc('record_ai_key_error', {
                 p_key_id: candidate.id,
                 p_error: `HTTP ${gRes.status}: ${errText.slice(0, 160)}`,
                 p_http_status: gRes.status,
-              })
-              .catch(() => {});
+              });
+            } catch {
+              // best-effort telemetry
+            }
           }
           continue;
         }
@@ -240,7 +242,11 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
         const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
         parsed = JSON.parse(cleanJson);
         if (candidate.id) {
-          await admin.rpc('record_ai_key_usage', { p_key_id: candidate.id }).catch(() => {});
+          try {
+            await admin.rpc('record_ai_key_usage', { p_key_id: candidate.id });
+          } catch {
+            // best-effort telemetry
+          }
         }
         break;
       } catch {

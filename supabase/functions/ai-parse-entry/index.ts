@@ -345,13 +345,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
             keyFailedQuotaOrAuth = true;
             if (adminClient && candidate.id) {
               const shortErr = `HTTP ${geminiRes.status}: ${lastErrorText.slice(0, 160)}`;
-              await adminClient
-                .rpc('record_ai_key_error', {
+              try {
+                await adminClient.rpc('record_ai_key_error', {
                   p_key_id: candidate.id,
                   p_error: shortErr,
                   p_http_status: geminiRes.status,
-                })
-                .catch(() => {});
+                });
+              } catch {
+                // best-effort telemetry
+              }
             }
           }
           break;
@@ -366,9 +368,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
         // Record successful usage & daily quota on this key (best-effort).
         if (adminClient && candidate.id) {
-          await adminClient
-            .rpc('record_ai_key_usage', { p_key_id: candidate.id })
-            .catch(() => {});
+          try {
+            await adminClient.rpc('record_ai_key_usage', {
+              p_key_id: candidate.id,
+            });
+          } catch {
+            // best-effort telemetry
+          }
         }
 
         const parsed = JSON.parse(textOut);
