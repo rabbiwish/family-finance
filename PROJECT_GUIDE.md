@@ -954,3 +954,8 @@ Template for new entries:
 - Not done as planned: the snapshot is not cached, because an answer right after a new entry would show old numbers. It is smaller instead.
 - Version **1.4.9+50**; APK (87.9 MB, same signature) published as GitHub release v1.4.9; live `app_remote_config` → 1.4.9 / build 50 / min 9. `web/privacy.html` updated.
 **Verification / notes:** as the owner's user under RLS (read only): new totals and search equal the dashboard's month expense, another family is refused, 161 accounts still visible, 34 ms for all calls. 17 Node tests (`node --test supabase/functions/tests/ai_assistant_v2.test.mjs`) and 281 Flutter tests pass. Demo web at 360 px checked. **Not yet tried with a real Gemini answer** (needs a signed-in user): check `ai_assistant_events` after first use.
+
+### 2026-12-22 — Would other AI providers make the assistant faster? (analysis)
+**Prompt (summary):** Would adding free / open-model APIs (DeepSeek, NVIDIA, Kimi, Groq, OpenRouter and others) give faster replies?
+**What was done:** Compared the official limits, prices and data terms; added `PLAN.md` #23 (Groq as text backup, conditional). No code changed.
+**Verification / notes:** `ai_assistant_events` is still empty, so there is no measured reason yet for Gemini's slowness. Official pages read for Groq, Cerebras, OpenRouter, DeepSeek, Gemini and Kimi. Provider limits change often: check again before coding.
