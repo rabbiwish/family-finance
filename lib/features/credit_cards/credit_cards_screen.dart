@@ -422,9 +422,10 @@ class _CardTile extends StatelessWidget {
       0,
       (int sum, CreditCardEmi e) => sum + e.defaultInterestPaisa,
     );
+    final int rawEstimatedNextBill =
+        signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa;
     final int estimatedNextBillPaisa =
-        (signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa)
-            .clamp(0, 1 << 60);
+        rawEstimatedNextBill > 0 ? rawEstimatedNextBill : 0;
     final int effectiveAvailablePaisa = card.creditLimitPaisa > 0
         ? (card.creditLimitPaisa - totalLiabilityPaisa)
             .clamp(0, card.creditLimitPaisa)
@@ -830,9 +831,9 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
       0,
       (int sum, CreditCardEmi e) => sum + e.defaultInterestPaisa,
     );
-    final int estimatedBillPaisa =
-        (widget.signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa)
-            .clamp(0, 1 << 60);
+    final int rawEstimatedBill =
+        widget.signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa;
+    final int estimatedBillPaisa = rawEstimatedBill > 0 ? rawEstimatedBill : 0;
 
     final String countDigits = PaisaFormatter.toLocalizedDigits(
       nonEmiPurchases.length.toString(),

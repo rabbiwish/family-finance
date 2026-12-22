@@ -820,3 +820,10 @@ Template for new entries:
 - **Overpayment Credit Carry-Forward (`credit_cards_screen.dart`):** Preserved signed `signedNonEmiPaisa = totalLiabilityPaisa - blockedEmiPaisa` inside `_UpcomingBillForecastCard` so any overpayment excess automatically appears as `Excess payment credit (carried): -৳…` and reduces next month's estimated bill to the paisa.
 - **Release (`1.4.2+43`):** Bumped version to `1.4.2+43`, built Web PWA & `family-finance-1.4.2.apk`, published GitHub Release `v1.4.2`, synced live `app_remote_config` (`1.4.2`, build 43), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing (including `ceilToNextTenTakaPaisa` unit tests in `test/credit_card_emi_test.dart`); Web & Android APK builds both exited 0.
+
+
+### 2026-12-22 — Web PWA Hotfix: Estimated Next Statement Bill `~৳0` (`1 << 60` JS Bitshift) + Release v1.4.3
+**Prompt (summary):** Owner reported `Estimated Next Statement Bill` showing `~৳0` on iPhone Web PWA despite non-EMI spend, EMI installments, and interest being non-zero.
+**What was done:**
+- **Root Cause & Fix (`credit_cards_screen.dart`):** Replaced `.clamp(0, 1 << 60)` (which overflows 32-bit bitwise shift to `0` on Dart2JS Web) with `raw > 0 ? raw : 0` in both `_CardTile` and `_UpcomingBillForecastCard`.
+- **Release (`1.4.3+44`):** Bumped version to `1.4.3+44`, verified `flutter analyze` (0 issues) and `flutter test` (247/247 passing), built Web PWA & `family-finance-1.4.3.apk`, published GitHub Release `v1.4.3`, synced live `app_remote_config` (`1.4.3`, build 44), and pushed to `origin/main`.
