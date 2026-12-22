@@ -10,6 +10,9 @@ import '../dashboard/dashboard_provider.dart';
 import '../investments/investment_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/transactions_repository.dart';
+import 'credit_card_emi_models.dart';
+import 'credit_card_emi_repository.dart';
+import 'credit_card_emi_sheets.dart';
 import 'credit_card_models.dart';
 import 'credit_card_repository.dart';
 import 'credit_card_sheets.dart';
@@ -25,6 +28,40 @@ class CreditCardsScreen extends ConsumerStatefulWidget {
 
 class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
   bool _busy = false;
+
+  Future<void> _deleteEmi(CreditCardEmi emi, AppStrings s) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(tr(s, 'EMI প্ল্যান মুছবেন?', 'Delete EMI plan?')),
+        content: Text(
+          tr(
+            s,
+            '"${emi.title}" EMI ট্র্যাকার থেকে মুছে যাবে। আগে পোস্ট করা কিস্তির লেনদেন লেজারে অক্ষুণ্ণ থাকবে।',
+            '"${emi.title}" will be removed from the EMI tracker. Previously posted installment entries stay in the ledger.',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr(s, 'মুছুন', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(creditCardEmiRepositoryProvider).deleteEmi(emi.id);
+      invalidateAfterEmiMutation(ref);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _removeSettings(CreditCard card, AppStrings s) async {
     final bool? ok = await showDialog<bool>(
@@ -78,6 +115,8 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
     final bool isHead = membership?.member.role == MemberRole.head;
     final String symbol = membership?.family.currencySymbol ?? r'$';
     final AsyncValue<CreditCardsData> async = ref.watch(creditCardsProvider);
+    final List<CreditCardEmi> allEmis =
+        ref.watch(creditCardEmisProvider).value ?? const <CreditCardEmi>[];
     final List<FamilyAccount> accounts =
         ref.watch(familyLedgerMetadataProvider).value?.accounts ??
             const <FamilyAccount>[];
@@ -99,6 +138,7 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
             onRefresh: () async {
               ref.invalidate(familyLedgerMetadataProvider);
               ref.invalidate(creditCardsProvider);
+              ref.invalidate(creditCardEmisProvider);
               await ref.read(creditCardsProvider.future);
             },
             child: SingleChildScrollView(
@@ -147,6 +187,12 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                       data.linesByAccount[card.accountId] ?? const <CardLine>[],
                       today,
                     );
+                    final List<CreditCardEmi> cardEmis = allEmis
+                        .where(
+                          (CreditCardEmi e) =>
+                              e.creditCardId == card.id && e.isActive,
+                        )
+                        .toList();
                     owedTotal += status.owedPaisa < 0 ? 0 : status.owedPaisa;
                     limitTotal += card.creditLimitPaisa;
                     cardWidgets
@@ -155,6 +201,7 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                           card: card,
                           name: acc?.name ?? card.bankName,
                           status: status,
+                          activeEmis: cardEmis,
                           isHead: isHead,
                           busy: _busy,
                           money: money,
@@ -166,6 +213,20 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                             cardName: acc?.name ?? card.bankName,
                             status: status,
                           ),
+                          onAddEmi: () => showAddCreditCardEmiSheet(
+                            context,
+                            card: card,
+                            cardName: acc?.name ?? card.bankName,
+                          ),
+                          onPostEmi: (CreditCardEmi emi) =>
+                              showPostEmiInstallmentSheet(
+                                context,
+                                emi: emi,
+                                cardName: acc?.name ?? card.bankName,
+                                currencySymbol: symbol,
+                              ),
+                          onDeleteEmi: (CreditCardEmi emi) =>
+                              _deleteEmi(emi, s),
                           onEdit: () => showCreditCardFormSheet(
                             context,
                             card: card,
@@ -286,12 +347,16 @@ class _CardTile extends StatelessWidget {
     required this.card,
     required this.name,
     required this.status,
+    required this.activeEmis,
     required this.isHead,
     required this.busy,
     required this.money,
     required this.s,
     required this.locale,
     required this.onPay,
+    required this.onAddEmi,
+    required this.onPostEmi,
+    required this.onDeleteEmi,
     required this.onEdit,
     required this.onRemove,
   });
@@ -299,18 +364,35 @@ class _CardTile extends StatelessWidget {
   final CreditCard card;
   final String name;
   final CardStatus status;
+  final List<CreditCardEmi> activeEmis;
   final bool isHead;
   final bool busy;
   final String Function(int) money;
   final AppStrings s;
   final AppLocale locale;
   final VoidCallback onPay;
+  final VoidCallback onAddEmi;
+  final void Function(CreditCardEmi) onPostEmi;
+  final void Function(CreditCardEmi) onDeleteEmi;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final bool hasBill = status.billOutstandingPaisa > 0;
+    final int blockedEmiPaisa = activeEmis.fold<int>(
+      0,
+      (int sum, CreditCardEmi e) => sum + e.remainingPrincipalPaisa,
+    );
+    final int totalExposurePaisa =
+        (status.owedPaisa < 0 ? 0 : status.owedPaisa) + blockedEmiPaisa;
+    final int effectiveAvailablePaisa = card.creditLimitPaisa > 0
+        ? (card.creditLimitPaisa - totalExposurePaisa)
+            .clamp(0, card.creditLimitPaisa)
+        : 0;
+    final double effectiveUtilization = card.creditLimitPaisa > 0
+        ? (totalExposurePaisa / card.creditLimitPaisa).clamp(0.0, 1.0)
+        : 0.0;
     final Color dueColor = status.isOverdue
         ? AppColors.expenseRed
         : (hasBill && status.daysToDue <= 3
@@ -332,15 +414,23 @@ class _CardTile extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: _Figure(
-                  label: tr(s, 'বকেয়া (দায়)', 'Owed (liability)'),
+                  label: tr(s, 'চলতি বকেয়া', 'Current owed'),
                   value: money(status.owedPaisa),
                   color: AppColors.expenseRed,
                 ),
               ),
+              if (blockedEmiPaisa > 0)
+                Expanded(
+                  child: _Figure(
+                    label: tr(s, 'বাকি EMI', 'Blocked EMI'),
+                    value: money(blockedEmiPaisa),
+                    color: const Color(0xFF7C3AED),
+                  ),
+                ),
               Expanded(
                 child: _Figure(
                   label: tr(s, 'ব্যাংকের বাকি লিমিট', 'Bank limit left'),
-                  value: money(status.availablePaisa),
+                  value: money(effectiveAvailablePaisa),
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -350,9 +440,9 @@ class _CardTile extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: status.utilization,
+              value: effectiveUtilization,
               minHeight: 8,
-              color: status.utilization > 0.8
+              color: effectiveUtilization > 0.8
                   ? AppColors.expenseRed
                   : AppColors.indigoStart,
               backgroundColor: AppColors.borderSubtle,
@@ -360,7 +450,9 @@ class _CardTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}',
+            blockedEmiPaisa > 0
+                ? '${tr(s, 'মোট দায়', 'Total exposure')} ${money(totalExposurePaisa)} / ${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}'
+                : '${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const Divider(height: 22),
@@ -400,6 +492,155 @@ class _CardTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+          if (activeEmis.isNotEmpty) ...<Widget>[
+            const Divider(height: 22),
+            Text(
+              tr(
+                s,
+                'চলমান EMI (${PaisaFormatter.toLocalizedDigits(activeEmis.length.toString(), locale)}টি)',
+                'Active EMIs (${activeEmis.length})',
+              ),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF6D28D9),
+                  ),
+            ),
+            const SizedBox(height: 8),
+            for (final CreditCardEmi emi in activeEmis)
+              Container(
+                key: Key('emi_card_${emi.id}'),
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAF5FF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            emi.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${PaisaFormatter.toLocalizedDigits(emi.billedInstallments.toString(), locale)}/${PaisaFormatter.toLocalizedDigits(emi.totalInstallments.toString(), locale)} ${tr(s, 'কিস্তি', 'EMIs')}',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF6D28D9),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            '${tr(s, 'মাসিক', 'Monthly')}: ${money(emi.monthlyInstallmentPaisa)}'
+                            '${emi.defaultInterestPaisa > 0 ? ' + ${tr(s, 'সুদ', 'int')} ${money(emi.defaultInterestPaisa)}' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${tr(s, 'বাকি', 'Left')}: ${money(emi.remainingPrincipalPaisa)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF6D28D9),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: emi.progressRatio,
+                        minHeight: 6,
+                        color: const Color(0xFF7C3AED),
+                        backgroundColor: const Color(0xFFE9D5FF),
+                      ),
+                    ),
+                    if (isHead) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: FilledButton(
+                              key: Key('post_emi_${emi.id}'),
+                              onPressed: busy ? null : () => onPostEmi(emi),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.indigoStart,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                '${tr(s, 'কিস্তি বিল করুন', 'Post EMI')} (${money(emi.monthlyInstallmentPaisa)})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: tr(s, 'মুছুন', 'Delete'),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: busy ? null : () => onDeleteEmi(emi),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: AppColors.expenseRed,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
           if (isHead) ...<Widget>[
             const SizedBox(height: 12),
             Wrap(
@@ -411,6 +652,16 @@ class _CardTile extends StatelessWidget {
                   onPressed: busy ? null : onPay,
                   icon: const Icon(Icons.payments_outlined, size: 18),
                   label: Text(tr(s, 'বিল পরিশোধ', 'Pay bill')),
+                ),
+                OutlinedButton.icon(
+                  key: Key('add_emi_${card.id}'),
+                  onPressed: busy ? null : onAddEmi,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF6D28D9),
+                    side: const BorderSide(color: Color(0xFF7C3AED)),
+                  ),
+                  icon: const Icon(Icons.calendar_month_rounded, size: 17),
+                  label: Text(tr(s, '+ EMI', '+ EMI')),
                 ),
                 OutlinedButton.icon(
                   key: Key('edit_card_${card.id}'),

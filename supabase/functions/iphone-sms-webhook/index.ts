@@ -200,6 +200,7 @@ Bangladeshi Banking SMS Category Rules (IMPORTANT):
 - "Foodpanda / KFC / Pizza / Restaurant / Cafe / Coffee" => Restaurant/Dining (রেস্টুরেন্টে খাওয়া).
 - "Uber / Pathao / CNG / Bus / Train / Shohoz" => Transport (যাতায়াত).
 - Only use Miscellaneous (খুচরা ও বিবিধ খরচ) if NO specific category matches.
+- Credit Card EMI conversion notices ("converted to 12 EMI", "EMI conversion", "installment plan") are NOT regular income/expense transactions => return {"is_transaction":false}.
 
 Return ONLY valid JSON:
 {"is_transaction":true,"tx_kind":"EXPENSE"|"INCOME"|"TRANSFER","amount_taka":number,"fee_taka":number,"from_code":"W1|I1","to_code":"E1|W2","description":"short clean merchant/note"}
