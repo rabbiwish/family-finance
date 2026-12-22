@@ -810,3 +810,13 @@ Template for new entries:
 - **Option 1 Upcoming Bill Forecast Card (`credit_cards_screen.dart`):** Added `_UpcomingBillForecastCard` above `Active EMIs` showing the next statement date, bold estimated total (`Regular Non-EMI Spend + Monthly EMI Installments + Estimated EMI Interest`), a 1-tap expandable Non-EMI purchase list (including any carried/prior balance so rows add up 100%), monthly EMI installments total, and estimated EMI interest.
 - **Release (`1.4.1+42`):** Bumped version to `1.4.1+42`, built Web PWA & `family-finance-1.4.1.apk`, published GitHub Release `v1.4.1`, synced live `app_remote_config` (`1.4.1`, build 42), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing (updated `test/credit_card_emi_test.dart` verifies forecast card & 1-tap expand at 360px); Web & Android APK builds both exited 0.
+
+
+### 2026-12-22 — Credit Card Bill Payment Smart Round-10 Suggestions & Overpayment Credit Carry-Forward (Option 1) + Release v1.4.2
+**Prompt (summary):** Owner noted `PayCardBillSheet` prefilled the entire card liability (including unbilled EMIs) instead of the monthly bill rounded up to the next multiple of ৳10 (e.g. `৳29,303.82 → ৳29,310`), and requested automatic excess-credit carry-forward into next month's bill, selecting **Option 1 — Round-10 Auto-Prefill + Quick Chips**.
+**What was done:**
+- **Round-Up-to-10 Helper (`credit_card_models.dart`):** Added `ceilToNextTenTakaPaisa(int paisa)` (`29,303.82 → 29,310.00`, exact multiples unchanged).
+- **Option 1 PayCardBillSheet (`credit_card_sheets.dart`):** Auto-prefills the monthly statement/estimated bill rounded up to the next multiple of 10, displays 1-tap quick chips (`✓ Round ৳29,310`, `Exact ৳29,303.82`, `Full ৳70,900.80`), and shows a live green overpayment carry-forward note (`✓ Extra ৳6.18 will auto-credit against next month's bill`).
+- **Overpayment Credit Carry-Forward (`credit_cards_screen.dart`):** Preserved signed `signedNonEmiPaisa = totalLiabilityPaisa - blockedEmiPaisa` inside `_UpcomingBillForecastCard` so any overpayment excess automatically appears as `Excess payment credit (carried): -৳…` and reduces next month's estimated bill to the paisa.
+- **Release (`1.4.2+43`):** Bumped version to `1.4.2+43`, built Web PWA & `family-finance-1.4.2.apk`, published GitHub Release `v1.4.2`, synced live `app_remote_config` (`1.4.2`, build 43), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing (including `ceilToNextTenTakaPaisa` unit tests in `test/credit_card_emi_test.dart`); Web & Android APK builds both exited 0.

@@ -101,6 +101,12 @@ void main() {
       expect(completed.isCompleted, isTrue);
       expect(completed.isActive, isFalse);
       expect(completed.remainingPrincipalPaisa, 0);
+
+      // Round-up to next multiple of 10 currency units for bill payment suggestion
+      expect(ceilToNextTenTakaPaisa(2930382), 2931000); // 29,303.82 -> 29,310.00
+      expect(ceilToNextTenTakaPaisa(2930000), 2930000); // 29,300.00 -> 29,300.00
+      expect(ceilToNextTenTakaPaisa(2930001), 2931000); // 29,300.01 -> 29,310.00
+      expect(ceilToNextTenTakaPaisa(0), 0);
     },
   );
 

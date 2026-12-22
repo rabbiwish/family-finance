@@ -8,6 +8,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/split_payment_selector.dart';
 import '../investments/investment_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -364,10 +365,16 @@ Future<bool?> showPayCardBillSheet(
   required CreditCard card,
   required String cardName,
   required CardStatus status,
+  int? estimatedBillPaisa,
 }) {
   return showBlurredModalSheet<bool>(
     context,
-    child: PayCardBillSheet(card: card, cardName: cardName, status: status),
+    child: PayCardBillSheet(
+      card: card,
+      cardName: cardName,
+      status: status,
+      estimatedBillPaisa: estimatedBillPaisa,
+    ),
   );
 }
 
@@ -377,11 +384,13 @@ class PayCardBillSheet extends ConsumerStatefulWidget {
     required this.card,
     required this.cardName,
     required this.status,
+    this.estimatedBillPaisa,
   });
 
   final CreditCard card;
   final String cardName;
   final CardStatus status;
+  final int? estimatedBillPaisa;
 
   @override
   ConsumerState<PayCardBillSheet> createState() => _PayCardBillSheetState();
@@ -401,15 +410,25 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
   bool _submitting = false;
   String? _error;
 
+  int get _baseBillPaisa {
+    if (widget.status.billOutstandingPaisa > 0) {
+      return widget.status.billOutstandingPaisa;
+    }
+    if ((widget.estimatedBillPaisa ?? 0) > 0) {
+      return widget.estimatedBillPaisa!;
+    }
+    return widget.status.owedPaisa > 0 ? widget.status.owedPaisa : 0;
+  }
+
+  int get _roundedBillPaisa => ceilToNextTenTakaPaisa(_baseBillPaisa);
+
   @override
   void initState() {
     super.initState();
     _splitController.addListener(_onSplitChanged);
     final DateTime now = DateTime.now();
     _date = DateTime(now.year, now.month, now.day);
-    final int suggested = widget.status.billOutstandingPaisa > 0
-        ? widget.status.billOutstandingPaisa
-        : widget.status.owedPaisa;
+    final int suggested = _roundedBillPaisa;
     _amount = TextEditingController(
       text: suggested > 0 ? plainAmount(suggested) : '',
     );
@@ -545,6 +564,47 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
     String money(int paisa) =>
         PaisaFormatter.format(paisa, symbol: symbol, locale: locale);
 
+    final int baseBill = _baseBillPaisa;
+    final int roundBill = _roundedBillPaisa;
+    final int excessPaisa =
+        (baseBill > 0 && amount > baseBill) ? (amount - baseBill) : 0;
+
+    Widget buildChip({
+      required Key key,
+      required String label,
+      required int targetPaisa,
+    }) {
+      final bool selected = amount == targetPaisa && targetPaisa > 0;
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(999),
+        onTap: _submitting
+            ? null
+            : () {
+                _amount.text = plainAmount(targetPaisa);
+                setState(() {});
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.indigoStart : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? Colors.white : AppColors.textPrimary,
+            ),
+          ),
+        ),
+      );
+    }
+
     return SheetShell(
       title: tr(s, 'বিল পরিশোধ — ${widget.cardName}', 'Pay bill — ${widget.cardName}'),
       child: Column(
@@ -553,11 +613,49 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
           Text(
             tr(
               s,
-              'কার্ডে বকেয়া ${money(widget.status.owedPaisa)} · বিল বাকি ${money(widget.status.billOutstandingPaisa)}',
-              'Owed ${money(widget.status.owedPaisa)} · Bill outstanding ${money(widget.status.billOutstandingPaisa)}',
+              'মোট বকেয়া ${money(widget.status.owedPaisa)} · ${widget.status.billOutstandingPaisa > 0 ? 'বিল বাকি' : 'সম্ভাব্য বিল'} ${money(baseBill)}',
+              'Total owed ${money(widget.status.owedPaisa)} · ${widget.status.billOutstandingPaisa > 0 ? 'Bill due' : 'Est. bill'} ${money(baseBill)}',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (baseBill > 0) ...<Widget>[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                buildChip(
+                  key: const Key('pay_chip_round10'),
+                  label: tr(
+                    s,
+                    '✓ রাউন্ড ${money(roundBill)}',
+                    '✓ Round ${money(roundBill)}',
+                  ),
+                  targetPaisa: roundBill,
+                ),
+                if (roundBill != baseBill)
+                  buildChip(
+                    key: const Key('pay_chip_exact'),
+                    label: tr(
+                      s,
+                      'সঠিক ${money(baseBill)}',
+                      'Exact ${money(baseBill)}',
+                    ),
+                    targetPaisa: baseBill,
+                  ),
+                if (widget.status.owedPaisa > baseBill)
+                  buildChip(
+                    key: const Key('pay_chip_full'),
+                    label: tr(
+                      s,
+                      'পূর্ণ ${money(widget.status.owedPaisa)}',
+                      'Full ${money(widget.status.owedPaisa)}',
+                    ),
+                    targetPaisa: widget.status.owedPaisa,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const Key('card_payment_date_button'),
@@ -590,6 +688,30 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
               prefixText: '$symbol ',
             ),
           ),
+          if (excessPaisa > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('pay_excess_credit_note'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: Text(
+                tr(
+                  s,
+                  '✓ অতিরিক্ত ${money(excessPaisa)} পরের মাসের বিলের সাথে অটো সমন্বয় (মাইনাস) হবে',
+                  '✓ Extra ${money(excessPaisa)} will auto-credit against next month\'s bill',
+                ),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF065F46),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             key: const Key('card_payment_interest_input'),

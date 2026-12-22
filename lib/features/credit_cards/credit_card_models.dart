@@ -80,6 +80,13 @@ class CreditCardsData {
   final Map<String, List<CardLine>> linesByAccount;
 }
 
+/// Rounds a positive amount in paisa UP to the next multiple of 10 currency units
+/// (e.g. 29,303.82 -> 29,310.00; 29,300.00 -> 29,300.00).
+int ceilToNextTenTakaPaisa(int paisa) {
+  if (paisa <= 0) return 0;
+  return ((paisa + 999) ~/ 1000) * 1000;
+}
+
 /// [day] clamped to the length of month [month] of [year].
 DateTime clampedDay(int year, int month, int day) {
   final DateTime first = DateTime(year, month, 1);

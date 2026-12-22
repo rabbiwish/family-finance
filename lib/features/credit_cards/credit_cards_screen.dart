@@ -210,11 +210,12 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                           money: money,
                           s: s,
                           locale: locale,
-                          onPay: () => showPayCardBillSheet(
+                          onPay: (int? estBill) => showPayCardBillSheet(
                             context,
                             card: card,
                             cardName: acc?.name ?? card.bankName,
                             status: status,
+                            estimatedBillPaisa: estBill,
                           ),
                           onAddEmi: () => showAddCreditCardEmiSheet(
                             context,
@@ -391,7 +392,7 @@ class _CardTile extends StatelessWidget {
   final String Function(int) money;
   final AppStrings s;
   final AppLocale locale;
-  final VoidCallback onPay;
+  final void Function(int? estimatedBillPaisa) onPay;
   final VoidCallback onAddEmi;
   final void Function(CreditCardEmi) onEditEmi;
   final void Function(CreditCardEmi) onPostEmi;
@@ -410,8 +411,20 @@ class _CardTile extends StatelessWidget {
       0,
       (int sum, CreditCardEmi e) => sum + e.remainingPrincipalPaisa,
     );
-    final int regularNonEmiPaisa =
-        (totalLiabilityPaisa - blockedEmiPaisa).clamp(0, totalLiabilityPaisa);
+    // Keep signed value so overpayment credit (totalLiability < blockedEmi) carries forward!
+    final int signedNonEmiPaisa = totalLiabilityPaisa - blockedEmiPaisa;
+    final int regularNonEmiPaisa = signedNonEmiPaisa > 0 ? signedNonEmiPaisa : 0;
+    final int monthlyEmiPaisa = activeEmis.fold<int>(
+      0,
+      (int sum, CreditCardEmi e) => sum + e.monthlyInstallmentPaisa,
+    );
+    final int estimatedInterestPaisa = activeEmis.fold<int>(
+      0,
+      (int sum, CreditCardEmi e) => sum + e.defaultInterestPaisa,
+    );
+    final int estimatedNextBillPaisa =
+        (signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa)
+            .clamp(0, 1 << 60);
     final int effectiveAvailablePaisa = card.creditLimitPaisa > 0
         ? (card.creditLimitPaisa - totalLiabilityPaisa)
             .clamp(0, card.creditLimitPaisa)
@@ -518,12 +531,12 @@ class _CardTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          if (regularNonEmiPaisa > 0 || activeEmis.isNotEmpty) ...<Widget>[
+          if (signedNonEmiPaisa != 0 || activeEmis.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
             _UpcomingBillForecastCard(
               cardId: card.id,
               nextStatementDate: status.nextStatement,
-              regularNonEmiPaisa: regularNonEmiPaisa,
+              signedNonEmiPaisa: signedNonEmiPaisa,
               cycleLines: cycleLines,
               activeEmis: activeEmis,
               money: money,
@@ -712,7 +725,7 @@ class _CardTile extends StatelessWidget {
               children: <Widget>[
                 FilledButton.icon(
                   key: Key('pay_bill_${card.id}'),
-                  onPressed: busy ? null : onPay,
+                  onPressed: busy ? null : () => onPay(estimatedNextBillPaisa),
                   icon: const Icon(Icons.payments_outlined, size: 18),
                   label: Text(tr(s, 'বিল পরিশোধ', 'Pay bill')),
                 ),
@@ -754,7 +767,7 @@ class _UpcomingBillForecastCard extends StatefulWidget {
   const _UpcomingBillForecastCard({
     required this.cardId,
     required this.nextStatementDate,
-    required this.regularNonEmiPaisa,
+    required this.signedNonEmiPaisa,
     required this.cycleLines,
     required this.activeEmis,
     required this.money,
@@ -764,7 +777,7 @@ class _UpcomingBillForecastCard extends StatefulWidget {
 
   final String cardId;
   final DateTime nextStatementDate;
-  final int regularNonEmiPaisa;
+  final int signedNonEmiPaisa;
   final List<CardLine> cycleLines;
   final List<CreditCardEmi> activeEmis;
   final String Function(int) money;
@@ -796,13 +809,18 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
         .toList()
       ..sort((CardLine a, CardLine b) => b.date.compareTo(a.date));
 
+    final int regularNonEmiPaisa =
+        widget.signedNonEmiPaisa > 0 ? widget.signedNonEmiPaisa : 0;
+    final int excessCreditPaisa =
+        widget.signedNonEmiPaisa < 0 ? -widget.signedNonEmiPaisa : 0;
+
     final int listedPurchasesPaisa = nonEmiPurchases.fold<int>(
       0,
       (int sum, CardLine l) => sum + l.creditPaisa,
     );
     final int carriedBalancePaisa =
-        (widget.regularNonEmiPaisa - listedPurchasesPaisa)
-            .clamp(0, widget.regularNonEmiPaisa);
+        (regularNonEmiPaisa - listedPurchasesPaisa)
+            .clamp(0, regularNonEmiPaisa);
 
     final int monthlyEmiPaisa = widget.activeEmis.fold<int>(
       0,
@@ -813,7 +831,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
       (int sum, CreditCardEmi e) => sum + e.defaultInterestPaisa,
     );
     final int estimatedBillPaisa =
-        widget.regularNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa;
+        (widget.signedNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa)
+            .clamp(0, 1 << 60);
 
     final String countDigits = PaisaFormatter.toLocalizedDigits(
       nonEmiPurchases.length.toString(),
@@ -905,7 +924,7 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                     ),
                   ),
                   Text(
-                    widget.money(widget.regularNonEmiPaisa),
+                    widget.money(regularNonEmiPaisa),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
@@ -1034,6 +1053,35 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF7C3AED),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (excessCreditPaisa > 0) ...<Widget>[
+            const SizedBox(height: 5),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    tr(
+                      widget.s,
+                      'অতিরিক্ত পেমেন্ট ক্রেডিট (অগ্রিম)',
+                      'Excess payment credit (carried)',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+                ),
+                Text(
+                  '-${widget.money(excessCreditPaisa)}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.incomeGreen,
                   ),
                 ),
               ],
