@@ -915,3 +915,8 @@ Template for new entries:
 **Prompt (summary):** "What other features can be added?"
 **What was done:** Replied with remaining ideas (member spending limits, approval for large expenses, kids' allowance, income-tax helper, Play Store readiness) and new ones (year-in-review, comments on transactions, round-up savings, bazar price history). Nothing added to `PLAN.md` until the owner picks.
 **Verification / notes:** checked the code for existing year-in-review / round-up / transaction comments (none).
+
+### 2026-12-22 — Add ideas 1, 6 and 9 to the plan
+**Prompt (summary):** "Put 1, 6 and 9 in the plan."
+**What was done:** `PLAN.md`: #17 member spending limits, #18 year in review, #19 Play Store readiness (old #3 signing keystore folded into #19). Plan only; waiting for "কোড করো".
+**Verification / notes:** —
