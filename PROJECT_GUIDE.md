@@ -910,3 +910,8 @@ Template for new entries:
 - **#14 Home widget (Android):** `home_widget` package; `FamilyFinanceWidgetProvider.kt`, `res/layout/family_widget.xml`, `res/xml/family_widget_info.xml`, drawables, manifest receiver; `lib/features/home_widget/home_widget_sync.dart` pushes "আজকের খরচ" (today's posted expenses) and "হাতের টাকা" (CASH accounts) whenever accounts refresh, the language changes or the privacy switch flips (amounts hidden when on); "+ খরচ" opens quick entry via `familyfinance://quick-entry`.
 - Version **1.4.7+48**; APK (87.5 MB) published as GitHub release v1.4.7; live `app_remote_config` → 1.4.7 / build 48 / min 9 / release APK link.
 **Verification / notes:** live RPC check returned 12 months with spend for the most used category; analyze clean, 261 tests pass (new `test/features/loans/payoff_offline_widget_test.dart`: strategies, extra payment, never-finishing minimum, request JSON round trip, offline vs server errors, queue order/stop/refusal/restart, widget figures); demo web 360 px: Loans → payoff plan. Not tried on a phone: the widget itself, real offline entry and syncing.
+
+### 2026-12-22 — Feature ideas, round 4 (suggestions only)
+**Prompt (summary):** "What other features can be added?"
+**What was done:** Replied with remaining ideas (member spending limits, approval for large expenses, kids' allowance, income-tax helper, Play Store readiness) and new ones (year-in-review, comments on transactions, round-up savings, bazar price history). Nothing added to `PLAN.md` until the owner picks.
+**Verification / notes:** checked the code for existing year-in-review / round-up / transaction comments (none).
