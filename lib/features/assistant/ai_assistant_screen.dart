@@ -1,34 +1,34 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:record/record.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
+import '../../core/network/offline_error.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
 import '../dashboard/dashboard_provider.dart';
-import '../dues/dues_models.dart';
-import '../dues/dues_repository.dart';
-import '../goals/dream_goal_repository.dart';
 import '../onboarding/onboarding_repository.dart';
-import '../planning/planning_repository.dart';
-import '../reports/reports_repository.dart';
 import '../transactions/ai_voice_service.dart';
+import '../transactions/transaction_detail_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'ai_assistant_models.dart';
 import 'ai_assistant_repository.dart';
+import 'assistant_action_runner.dart';
+import 'assistant_answer_widgets.dart';
 
-/// Option 1 (Recommended): Dedicated Emerald Fintech AI Co-Pilot screen.
-/// Supports text chat, 8kHz voice chat, receipt photo input, live financial
-/// Q&A with highlight cards, and 1-tap confirm action cards for Transactions,
-/// Shopping Lists, Projects, Personal Dues, and Dream Goals.
+/// The AI assistant chat: text, voice or receipt photo in; an answer that
+/// appears while it is written, with figures, a chart and tappable entries,
+/// plus cards that change the ledger only after the user confirms them.
 class AiAssistantScreen extends ConsumerStatefulWidget {
   const AiAssistantScreen({super.key});
 
@@ -58,6 +58,18 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Uint8List? _lastFailedImage;
   final Set<String> _executingActionKeys = <String>{};
 
+  /// The answer being written right now.
+  StreamSubscription<AssistantEvent>? _answerSub;
+  String _liveText = '';
+  bool _lookingUp = false;
+
+  /// One id per card, kept across retries so nothing is saved twice.
+  final Map<String, String> _clientTxIds = <String, String>{};
+  final Map<String, AssistantUndo> _undo = <String, AssistantUndo>{};
+
+  final AssistantSpeaker _speaker = AssistantSpeaker();
+  String? _speakingId;
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +84,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   @override
   void dispose() {
     _recordTimer?.cancel();
+    unawaited(_answerSub?.cancel());
+    unawaited(_speaker.stop());
     unawaited(_audioSub?.cancel());
     unawaited(_recorder.dispose());
     _inputCtrl.dispose();
@@ -91,11 +105,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     });
   }
 
-  Future<void> _sendRequest({
+  void _sendRequest({
     String? text,
     Uint8List? audioWavBytes,
     Uint8List? imageBytes,
-  }) async {
+  }) {
     final AppLocale locale = ref.read(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
     final String trimmed = (text ?? '').trim();
@@ -128,80 +142,240 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     setState(() {
       _messages.add(userMsg);
       _isSending = true;
+      _liveText = '';
+      _lookingUp = false;
       _errorText = null;
     });
     _scrollToBottom();
 
-    try {
-      final AssistantResponse res = await ref
-          .read(aiAssistantRepositoryProvider)
-          .sendMessage(
-            text: trimmed.isNotEmpty ? trimmed : null,
-            audioWavBytes: audioWavBytes,
-            imageBytes: imageBytes,
-            history: prevHistory,
-            locale: locale,
-          );
-      if (!mounted) return;
-
-      // Replace placeholder voice bubble with actual Gemini transcript if available
-      if (audioWavBytes != null && res.transcript.isNotEmpty) {
-        final int idx = _messages.indexWhere(
-          (AssistantMessage m) => m.id == userMsg.id,
+    _answerSub = ref
+        .read(aiAssistantRepositoryProvider)
+        .ask(
+          text: trimmed.isNotEmpty ? trimmed : null,
+          audioWavBytes: audioWavBytes,
+          imageBytes: imageBytes,
+          history: prevHistory,
+          locale: locale,
+        )
+        .listen(
+          (AssistantEvent event) {
+            if (!mounted) return;
+            switch (event) {
+              case AssistantDelta(:final String text):
+                setState(() => _liveText += text);
+                _followAnswer();
+              case AssistantReset():
+                setState(() => _liveText = '');
+              case AssistantLookingUp():
+                setState(() => _lookingUp = true);
+              case AssistantDone(:final AssistantResponse response):
+                _finishAnswer(response, userMsg, bn);
+            }
+          },
+          onError: (Object e) => _failAnswer(e, userMsg, bn),
+          cancelOnError: true,
         );
-        if (idx >= 0) {
-          _messages[idx] = AssistantMessage(
-            id: userMsg.id,
-            isUser: true,
-            text: res.transcript,
-            isVoice: true,
-            createdAt: userMsg.createdAt,
-          );
-        }
-      }
+  }
 
-      final AssistantMessage aiMsg = AssistantMessage(
-        id: _uuid.v4(),
-        isUser: false,
-        text: res.replyText.isNotEmpty
-            ? res.replyText
-            : (bn ? 'বুঝেছি! নিচে অ্যাকশন দেখুন:' : 'Got it! See details below:'),
-        highlights: res.highlights,
-        actions: res.actions,
-        createdAt: DateTime.now(),
+  void _finishAnswer(AssistantResponse res, AssistantMessage userMsg, bool bn) {
+    // Show what was heard instead of the voice placeholder.
+    if (userMsg.isVoice && res.transcript.isNotEmpty) {
+      final int idx = _messages.indexWhere(
+        (AssistantMessage m) => m.id == userMsg.id,
       );
+      if (idx >= 0) _messages[idx] = userMsg.copyWith(text: res.transcript);
+    }
+    String text = res.replyText.isNotEmpty
+        ? res.replyText
+        : (bn ? 'বুঝেছি! নিচে দেখে নিন:' : 'Got it! See below:');
+    if (res.incomplete) {
+      text += bn ? '\n\nসব কার্ড তৈরি করা যায়নি। বাদ পড়াটা আরেকবার বলুন।' : '\n\nNot every card could be prepared. Please repeat what is missing.';
+    }
+    setState(() {
+      _messages.add(
+        AssistantMessage(
+          id: _uuid.v4(),
+          isUser: false,
+          text: text,
+          highlights: res.highlights,
+          actions: res.actions,
+          chart: res.chart,
+          entries: res.entries,
+          followUps: res.followUps,
+          requestId: res.requestId,
+          createdAt: DateTime.now(),
+        ),
+      );
+      _isSending = false;
+      _liveText = '';
+      _lastFailedText = null;
+      _lastFailedAudio = null;
+      _lastFailedImage = null;
+    });
+    unawaited(ref.read(aiAssistantRepositoryProvider).saveHistory(_messages));
+    _scrollToBottom();
+  }
 
-      setState(() {
-        _messages.add(aiMsg);
-        _isSending = false;
-        _lastFailedText = null;
-        _lastFailedAudio = null;
-        _lastFailedImage = null;
-      });
-      await ref.read(aiAssistantRepositoryProvider).saveHistory(_messages);
-      _scrollToBottom();
-    } on AiVoiceException catch (e) {
+  void _failAnswer(Object e, AssistantMessage userMsg, bool bn) {
+    if (!mounted) return;
+    setState(() {
+      // Retry adds the question again, so it must not stay twice.
+      _messages.removeWhere((AssistantMessage m) => m.id == userMsg.id);
+      if (_inputCtrl.text.isEmpty && (_lastFailedText ?? '').isNotEmpty) {
+        _inputCtrl.text = _lastFailedText!;
+      }
+      _isSending = false;
+      _liveText = '';
+      _errorText = _answerError(e, bn);
+    });
+    _scrollToBottom();
+  }
+
+  String _answerError(Object e, bool bn) {
+    final String code = e is AiVoiceException ? e.code : '';
+    switch (code) {
+      case 'GEMINI_API_KEY_NOT_CONFIGURED':
+        return bn
+            ? 'সার্ভারে এখনো Gemini API Key বসানো হয়নি।'
+            : 'Gemini API key is not configured on the server yet.';
+      case 'AI_KEY_REJECTED':
+        return bn
+            ? 'Gemini চাবিটা কাজ করছে না। Super Admin থেকে চাবি দেখুন।'
+            : 'The Gemini key was rejected. Check it in Super Admin.';
+      case 'AI_QUOTA':
+        return bn
+            ? 'AI-এর এখনকার সীমা শেষ। এক মিনিট পর আবার চেষ্টা করুন।'
+            : 'The AI limit is used up for now. Try again in a minute.';
+      case 'UNAUTHORIZED':
+      case 'NO_ACTIVE_FAMILY':
+        return bn
+            ? 'লগইনের মেয়াদ শেষ। একবার লগআউট করে আবার লগইন করুন।'
+            : 'Your session has expired. Sign out and in again.';
+    }
+    if (code.isEmpty && isOfflineError(e)) {
+      return bn
+          ? 'ইন্টারনেট নেই। আপনার প্রশ্ন রাখা আছে, সংযোগ এলে আবার চেষ্টা করুন।'
+          : 'No internet. Your message is kept; retry when connected.';
+    }
+    return bn
+        ? 'AI এখন ব্যস্ত, উত্তর আসেনি। আপনার প্রশ্ন রাখা আছে, আবার চেষ্টা করুন।'
+        : 'The AI is busy and did not answer. Your message is kept; retry.';
+  }
+
+  Future<void> _stopAnswer() async {
+    final StreamSubscription<AssistantEvent>? sub = _answerSub;
+    _answerSub = null;
+    setState(() {
+      if (_liveText.trim().isNotEmpty) {
+        _messages.add(
+          AssistantMessage(
+            id: _uuid.v4(),
+            isUser: false,
+            text: _liveText.trim(),
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
+      _isSending = false;
+      _liveText = '';
+    });
+    await sub?.cancel();
+  }
+
+  /// Keeps the growing answer in view unless the user scrolled up to read.
+  void _followAnswer() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollCtrl.hasClients) return;
+      final ScrollPosition p = _scrollCtrl.position;
+      if (p.maxScrollExtent - p.pixels < 160) {
+        _scrollCtrl.jumpTo(p.maxScrollExtent);
+      }
+    });
+  }
+
+  void _say(String text, {bool error = false, SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          backgroundColor: error ? AppColors.expenseRed : AppColors.indigoStart,
+          behavior: SnackBarBehavior.floating,
+          persist: false,
+          action: action,
+        ),
+      );
+  }
+
+  Future<void> _toggleSpeak(AssistantMessage msg, bool bn) async {
+    final bool wasThis = _speakingId == msg.id;
+    setState(() => _speakingId = null);
+    await _speaker.stop();
+    if (wasThis || !mounted) return;
+    setState(() => _speakingId = msg.id);
+    bool ok = false;
+    try {
+      ok = await _speaker.speak(
+        msg.text,
+        bengali: bn,
+        onDone: () {
+          if (mounted && _speakingId == msg.id) {
+            setState(() => _speakingId = null);
+          }
+        },
+      );
+    } catch (_) {}
+    if (!ok && mounted) {
+      setState(() => _speakingId = null);
+      _say(
+        bn
+            ? 'এই ফোনে বাংলা ভয়েস নেই। ফোনের Text-to-speech সেটিংসে বাংলা যোগ করুন।'
+            : 'This phone has no English voice installed.',
+        error: true,
+      );
+    }
+  }
+
+  void _rate(AssistantMessage msg, int value) {
+    final int next = msg.rating == value ? 0 : value;
+    final int i = _messages.indexWhere((AssistantMessage m) => m.id == msg.id);
+    if (i < 0) return;
+    setState(() => _messages[i] = msg.copyWith(rating: next));
+    final AiAssistantRepository repo = ref.read(aiAssistantRepositoryProvider);
+    unawaited(repo.saveHistory(_messages));
+    unawaited(repo.rate(msg.requestId, next).catchError((Object _) {}));
+  }
+
+  /// Opens the ordinary detail sheet, with its own edit and void buttons.
+  Future<void> _openEntry(String id, String date) async {
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    final ActiveFamilyContext? membership = ref
+        .read(currentMembershipProvider)
+        .value;
+    if (membership == null || date.length < 7) return;
+    try {
+      final JournalEntrySummary? entry =
+          (await ref
+                  .read(transactionsRepositoryProvider)
+                  .listTransactions(
+                    membership.family.id,
+                    TransactionFilter(yearMonth: date.substring(0, 7)),
+                  ))
+              .where((JournalEntrySummary e) => e.id == id)
+              .firstOrNull;
       if (!mounted) return;
-      setState(() {
-        _isSending = false;
-        _errorText = e.code == 'GEMINI_API_KEY_NOT_CONFIGURED'
-            ? (bn
-                  ? 'সার্ভারে এখনো Gemini API Key সেট করা হয়নি।'
-                  : 'Gemini API key is not configured on the server yet.')
-            : (bn
-                  ? 'AI উত্তর দিতে পারেনি: ${e.message}'
-                  : 'AI request failed: ${e.message}');
-      });
-      _scrollToBottom();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isSending = false;
-        _errorText = bn
-            ? 'নেটওয়ার্ক সংযোগে সমস্যা হয়েছে। আপনার মেসেজ/অডিও সেভ আছে—নিচে "আবার চেষ্টা করুন" চাপুন।'
-            : 'Connection issue. Your message/audio is preserved—tap Retry below.';
-      });
-      _scrollToBottom();
+      if (entry == null) {
+        _say(
+          bn
+              ? 'এন্ট্রিটা আগেই বদলানো বা বাতিল হয়েছে।'
+              : 'This entry was already changed or cancelled.',
+          error: true,
+        );
+        return;
+      }
+      await showTransactionDetailSheet(context, entry: entry);
+    } catch (e) {
+      if (mounted) _say(assistantSaveError(e, bn: bn), error: true);
     }
   }
 
@@ -230,7 +404,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         return;
       }
       final Uint8List wav = wrapPcm16AsWav(pcm, sampleRate: 8000);
-      await _sendRequest(audioWavBytes: wav);
+      _sendRequest(audioWavBytes: wav);
       return;
     }
 
@@ -298,243 +472,98 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       if (file == null) return;
       final Uint8List bytes = await file.readAsBytes();
       if (bytes.isEmpty || !mounted) return;
-      await _sendRequest(imageBytes: bytes);
+      _sendRequest(imageBytes: bytes);
     } catch (_) {}
   }
 
-  Future<void> _executeAction(
+  /// Returns whether the card was saved. [quiet] is used by "save all".
+  Future<bool> _executeAction(
     String messageId,
     int actionIndex,
-    AssistantAction action,
-  ) async {
+    AssistantAction action, {
+    bool quiet = false,
+  }) async {
     final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
-    final String actionKey = '$messageId:$actionIndex';
-    if (_executingActionKeys.contains(actionKey)) return;
+    final String key = '$messageId:$actionIndex';
+    if (_executingActionKeys.contains(key)) return false;
+    if (action.actionType == AssistantActionType.editEntry &&
+        !action.isSimpleEntry) {
+      await _openEntry(action.entryId, action.original['date'].toString());
+      return false;
+    }
 
-    final ActiveFamilyContext? membership =
-        ref.read(currentMembershipProvider).value;
-    final FamilyLedgerMetadata? metadata =
-        ref.read(familyLedgerMetadataProvider).value;
-    if (membership == null || metadata == null) return;
-
-    final String familyId = membership.family.id;
-    final List<FamilyAccount> allAccounts = metadata.accounts;
-    final FamilyAccount? defaultWallet = _preferredPersonalWallet(
-      allAccounts,
-      membership.member.id,
-    );
-    final FamilyAccount? defaultExpenseCat = allAccounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived && a.accountType == AccountType.expense,
-        )
-        .firstOrNull;
-    final FamilyAccount? defaultIncomeCat = allAccounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived && a.accountType == AccountType.income,
-        )
-        .firstOrNull;
-
-    final DateTime parsedDate =
-        DateTime.tryParse(action.entryDate) ?? DateTime.now();
-    final DateTime cleanDate = DateTime(
-      parsedDate.year,
-      parsedDate.month,
-      parsedDate.day,
-    );
-
-    setState(() => _executingActionKeys.add(actionKey));
+    setState(() => _executingActionKeys.add(key));
     try {
-      switch (action.actionType) {
-        case AssistantActionType.transaction:
-          final TxKind kind = switch (action.txKind) {
-            'INCOME' => TxKind.income,
-            'TRANSFER' => TxKind.transfer,
-            _ => TxKind.expense,
-          };
-          String? fromId;
-          String? toId;
-          if (kind == TxKind.expense) {
-            fromId = action.fromAccountId.isNotEmpty
-                ? action.fromAccountId
-                : defaultWallet?.id;
-            toId = action.categoryId.isNotEmpty
-                ? action.categoryId
-                : defaultExpenseCat?.id;
-          } else if (kind == TxKind.income) {
-            fromId = action.categoryId.isNotEmpty
-                ? action.categoryId
-                : defaultIncomeCat?.id;
-            toId = action.toAccountId.isNotEmpty
-                ? action.toAccountId
-                : defaultWallet?.id;
-          } else {
-            fromId = action.fromAccountId.isNotEmpty
-                ? action.fromAccountId
-                : defaultWallet?.id;
-            toId = action.toAccountId.isNotEmpty ? action.toAccountId : null;
-          }
-          if (fromId == null ||
-              toId == null ||
-              fromId == toId ||
-              action.amountPaisa <= 0) {
-            throw StateError(
-              bn
-                  ? 'অ্যাকাউন্ট বা টাকার পরিমাণ অসম্পূর্ণ।'
-                  : 'Incomplete account or amount.',
-            );
-          }
-          await ref
-              .read(transactionsRepositoryProvider)
-              .postTransaction(
-                PostTransactionRequest(
-                  familyId: familyId,
-                  clientTxId: _uuid.v4(),
-                  txKind: kind,
-                  amountPaisa: action.amountPaisa,
-                  fromAccountId: fromId,
-                  toAccountId: toId,
-                  entryDate: cleanDate,
-                  description: action.note.isNotEmpty
-                      ? action.note
-                      : action.title,
-                  attributedMemberId: action.attributedMemberId.isNotEmpty
-                      ? action.attributedMemberId
-                      : membership.member.id,
-                  feePaisa: action.feePaisa,
-                ),
-              );
-          ref.invalidate(dashboardSummaryProvider);
-          ref.invalidate(monthlyReportProvider);
-
-        case AssistantActionType.shoppingList:
-          final PlanningRepository planningRepo = ref.read(
-            planningRepositoryProvider,
-          );
-          final String listId = await planningRepo.createShoppingList(
-            familyId: familyId,
-            title: action.title.isNotEmpty
-                ? action.title
-                : (bn ? 'আজকের বাজারের লিস্ট' : 'Shopping List'),
-            shoppingDate: cleanDate,
-          );
-          final String fallbackCatId = defaultExpenseCat?.id ?? '';
-          for (final AssistantShoppingItem item in action.shoppingItems) {
-            final String catId = item.categoryId.isNotEmpty
-                ? item.categoryId
-                : fallbackCatId;
-            if (catId.isEmpty) continue;
-            await planningRepo.upsertShoppingItem(
-              shoppingListId: listId,
-              itemName: item.name,
-              quantityLabel: item.quantity,
-              expenseAccountId: catId,
-              estimatedPaisa: item.estimatedPaisa,
-            );
-          }
-
-        case AssistantActionType.project:
-          await ref
-              .read(planningRepositoryProvider)
-              .createProject(
-                familyId: familyId,
-                name: action.title.isNotEmpty
-                    ? action.title
-                    : (bn ? 'নতুন প্রজেক্ট' : 'New Project'),
-                description: action.note,
-                budgetPaisa: action.amountPaisa,
-              );
-
-        case AssistantActionType.personalDue:
-          final DuesRepository duesRepo = ref.read(duesRepositoryProvider);
-          final String person = action.personName.trim().isNotEmpty
-              ? action.personName.trim()
-              : (bn ? 'অজানা ব্যক্তি' : 'Unknown Contact');
-          final List<DueContact> contacts = await duesRepo.listContacts(
-            familyId,
-          );
-          DueContact? matched;
-          for (final DueContact c in contacts) {
-            if (c.name.trim().toLowerCase() == person.toLowerCase()) {
-              matched = c;
-              break;
-            }
-          }
-          final String contactId =
-              matched?.id ??
-              await duesRepo.saveContact(
-                familyId: familyId,
-                data: <String, dynamic>{'name': person},
-              );
-          final DueAction dueAct = DueAction.fromCode(action.dueAction);
-          final String? walletId = action.fromAccountId.isNotEmpty
-              ? action.fromAccountId
-              : (action.toAccountId.isNotEmpty
-                    ? action.toAccountId
-                    : defaultWallet?.id);
-          await duesRepo.record(
-            familyId: familyId,
-            clientTxId: _uuid.v4(),
-            contactId: contactId,
-            action: dueAct,
-            amountPaisa: action.amountPaisa,
-            cashAccountId: walletId,
-            date: cleanDate,
-            description: action.note.isNotEmpty ? action.note : action.title,
-            attributedMemberId: membership.member.id,
-          );
-          ref.invalidate(dashboardSummaryProvider);
-
-        case AssistantActionType.dreamGoal:
-          await ref
-              .read(dreamGoalRepositoryProvider)
-              .saveGoal(
-                familyId: familyId,
-                title: action.title.isNotEmpty
-                    ? action.title
-                    : (bn ? 'নতুন ড্রিম গোল' : 'New Dream Goal'),
-                emoji: action.emoji.isNotEmpty ? action.emoji : '🌟',
-                colorHex: '#0B6E5F',
-                targetPaisa: action.amountPaisa > 0
-                    ? action.amountPaisa
-                    : 1000000,
-                savedPaisa: 0,
-                note: action.note,
-                createdByMemberId: membership.member.id,
-              );
-      }
-
-      if (!mounted) return;
+      final AssistantUndo? undo = await AssistantActionRunner(
+        ref,
+        bn: bn,
+      ).run(action, _clientTxIds.putIfAbsent(key, _uuid.v4));
+      if (!mounted) return true;
+      if (undo != null) _undo[key] = undo;
       _updateActionStatus(messageId, actionIndex, 'executed');
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              bn ? '✓ সফলভাবে সেভ হয়েছে!' : '✓ Saved successfully!',
-            ),
-            backgroundColor: AppColors.indigoStart,
-            behavior: SnackBarBehavior.floating,
-          ),
+      if (!quiet) {
+        _say(
+          bn ? '✓ সেভ হয়েছে' : '✓ Saved',
+          action: undo == null
+              ? null
+              : SnackBarAction(
+                  label: bn ? 'ফিরিয়ে নিন' : 'Undo',
+                  textColor: Colors.white,
+                  onPressed: () => _undoAction(messageId, actionIndex),
+                ),
         );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(bn ? 'সেভ করা যায়নি: $e' : 'Failed to save: $e'),
-            backgroundColor: AppColors.expenseRed,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } finally {
-      if (mounted) {
-        setState(() => _executingActionKeys.remove(actionKey));
       }
+      return true;
+    } catch (e) {
+      if (mounted) _say(assistantSaveError(e, bn: bn), error: true);
+      return false;
+    } finally {
+      if (mounted) setState(() => _executingActionKeys.remove(key));
     }
   }
+
+  Future<void> _undoAction(String messageId, int actionIndex) async {
+    if (!mounted) return;
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    final String key = '$messageId:$actionIndex';
+    final AssistantUndo? undo = _undo.remove(key);
+    if (undo == null) return;
+    setState(() => _executingActionKeys.add(key));
+    try {
+      await undo();
+      _clientTxIds.remove(key); // saving again is a new entry
+      if (!mounted) return;
+      _updateActionStatus(messageId, actionIndex, 'pending');
+      _say(bn ? 'ফিরিয়ে নেওয়া হয়েছে' : 'Undone');
+    } catch (e) {
+      _undo[key] = undo;
+      if (mounted) _say(assistantSaveError(e, bn: bn), error: true);
+    } finally {
+      if (mounted) setState(() => _executingActionKeys.remove(key));
+    }
+  }
+
+  Future<void> _confirmAll(AssistantMessage msg, bool bn) async {
+    int saved = 0;
+    for (int i = 0; i < msg.actions.length; i++) {
+      final AssistantAction a = msg.actions[i];
+      if (!_canConfirmTogether(a)) continue;
+      if (!await _executeAction(msg.id, i, a, quiet: true)) return;
+      if (!mounted) return;
+      saved++;
+    }
+    final String n = PaisaFormatter.toLocalizedDigits(
+      '$saved',
+      bn ? AppLocale.bn : AppLocale.en,
+    );
+    _say(bn ? '✓ $nটা সেভ হয়েছে' : '✓ Saved $n');
+  }
+
+  /// Changing or cancelling an existing entry always takes its own tap.
+  bool _canConfirmTogether(AssistantAction a) =>
+      a.isPending &&
+      a.actionType != AssistantActionType.voidEntry &&
+      a.actionType != AssistantActionType.editEntry;
 
   void _updateAction(
     String messageId,
@@ -571,50 +600,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     }
   }
 
-  /// Strictly prefers the logged-in member's own personal Cash/Bank/MFS wallet
-  /// before falling back to any other liquid account.
-  FamilyAccount? _preferredPersonalWallet(
-    List<FamilyAccount> allAccounts,
-    String? memberId,
-  ) {
-    final List<FamilyAccount> wallets = allAccounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived &&
-              !a.isSystem &&
-              ((a.accountType == AccountType.asset &&
-                      (a.subtype == AccountSubtype.cash ||
-                          a.subtype == AccountSubtype.bank ||
-                          a.subtype == AccountSubtype.mfs)) ||
-                  (a.accountType == AccountType.liability &&
-                      a.subtype == AccountSubtype.creditCard)),
-        )
-        .toList();
-    if (wallets.isEmpty) return null;
-    if (memberId != null && memberId.isNotEmpty) {
-      final FamilyAccount? ownCash = wallets
-          .where(
-            (FamilyAccount a) =>
-                a.ownerMemberId == memberId && a.subtype == AccountSubtype.cash,
-          )
-          .firstOrNull;
-      if (ownCash != null) return ownCash;
-      final FamilyAccount? ownAny = wallets
-          .where((FamilyAccount a) => a.ownerMemberId == memberId)
-          .firstOrNull;
-      if (ownAny != null) return ownAny;
-    }
-    return wallets.first;
-  }
-
   Future<void> _pickCategoryForAction(
     String messageId,
     int index,
     AssistantAction action,
   ) async {
     final AppLocale locale = ref.read(appLocaleProvider);
-    final FamilyLedgerMetadata? metadata =
-        ref.read(familyLedgerMetadataProvider).value;
+    final FamilyLedgerMetadata? metadata = ref
+        .read(familyLedgerMetadataProvider)
+        .value;
     if (metadata == null) return;
 
     final AccountType targetType = action.txKind == 'INCOME'
@@ -637,48 +631,36 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       accountType: targetType,
     );
     if (picked != null && mounted) {
-      _updateAction(
-        messageId,
-        index,
-        action.copyWith(categoryId: picked.id),
-      );
+      _updateAction(messageId, index, action.copyWith(categoryId: picked.id));
     }
   }
 
   Future<void> _pickWalletForAction(
     String messageId,
     int index,
-    AssistantAction action,
-  ) async {
+    AssistantAction action, {
+    bool toDestination = false,
+  }) async {
     final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
-    final FamilyLedgerMetadata? metadata =
-        ref.read(familyLedgerMetadataProvider).value;
-    final ActiveFamilyContext? membership =
-        ref.read(currentMembershipProvider).value;
+    final FamilyLedgerMetadata? metadata = ref
+        .read(familyLedgerMetadataProvider)
+        .value;
+    final ActiveFamilyContext? membership = ref
+        .read(currentMembershipProvider)
+        .value;
     if (metadata == null) return;
 
     final String myId = membership?.member.id ?? '';
-    final List<FamilyAccount> wallets = metadata.accounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived &&
-              !a.isSystem &&
-              ((a.accountType == AccountType.asset &&
-                      (a.subtype == AccountSubtype.bank ||
-                          a.subtype == AccountSubtype.mfs ||
-                          a.subtype == AccountSubtype.cash)) ||
-                  (a.accountType == AccountType.liability &&
-                      a.subtype == AccountSubtype.creditCard)),
-        )
-        .toList()
-      ..sort((FamilyAccount a, FamilyAccount b) {
-        final int aOwn = a.ownerMemberId == myId ? 0 : (a.isJoint ? 1 : 2);
-        final int bOwn = b.ownerMemberId == myId ? 0 : (b.isJoint ? 1 : 2);
-        if (aOwn != bOwn) return aOwn.compareTo(bOwn);
-        return a.name.compareTo(b.name);
-      });
+    final List<FamilyAccount> wallets =
+        metadata.accounts.where(isAssistantWallet).toList()
+          ..sort((FamilyAccount a, FamilyAccount b) {
+            final int aOwn = a.ownerMemberId == myId ? 0 : (a.isJoint ? 1 : 2);
+            final int bOwn = b.ownerMemberId == myId ? 0 : (b.isJoint ? 1 : 2);
+            if (aOwn != bOwn) return aOwn.compareTo(bOwn);
+            return a.name.compareTo(b.name);
+          });
 
-    final String currentWalletId = action.txKind == 'INCOME'
+    final String currentWalletId = toDestination || action.txKind == 'INCOME'
         ? action.toAccountId
         : action.fromAccountId;
 
@@ -756,8 +738,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       _updateAction(
         messageId,
         index,
-        action.txKind == 'INCOME' &&
-                action.actionType == AssistantActionType.transaction
+        toDestination || (action.txKind == 'INCOME' && action.isLedgerEntry)
             ? action.copyWith(toAccountId: picked.id)
             : action.copyWith(fromAccountId: picked.id),
       );
@@ -771,8 +752,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   ) async {
     final AppLocale locale = ref.read(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
-    final FamilyLedgerMetadata? metadata =
-        ref.read(familyLedgerMetadataProvider).value;
+    final FamilyLedgerMetadata? metadata = ref
+        .read(familyLedgerMetadataProvider)
+        .value;
     final List<FamilyAccount> allAccounts =
         metadata?.accounts ?? const <FamilyAccount>[];
 
@@ -787,8 +769,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     );
     final TextEditingController amountCtrl = TextEditingController(
       text: action.amountPaisa > 0
-          ? (action.amountPaisa / 100)
-                .toStringAsFixed(action.amountPaisa % 100 == 0 ? 0 : 2)
+          ? (action.amountPaisa / 100).toStringAsFixed(
+              action.amountPaisa % 100 == 0 ? 0 : 2,
+            )
           : '',
     );
 
@@ -817,8 +800,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       builder: (BuildContext ctx) {
         return StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setSheetState) {
-            final bool isTx =
-                action.actionType == AssistantActionType.transaction;
+            final bool isTx = action.isLedgerEntry;
             final bool isDue =
                 action.actionType == AssistantActionType.personalDue;
             final String activeWalletId = isTx && txKind == 'INCOME'
@@ -845,7 +827,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    if (isTx) ...<Widget>[
+                    if (action.actionType ==
+                        AssistantActionType.transaction) ...<Widget>[
                       SegmentedButton<String>(
                         segments: <ButtonSegment<String>>[
                           ButtonSegment<String>(
@@ -867,11 +850,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    if (isTx ||
-                        isDue ||
-                        action.actionType == AssistantActionType.project ||
-                        action.actionType ==
-                            AssistantActionType.dreamGoal) ...<Widget>[
+                    if (action.actionType !=
+                        AssistantActionType.shoppingList) ...<Widget>[
                       TextField(
                         controller: amountCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
@@ -1074,7 +1054,12 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   }
 
   Future<void> _clearChat() async {
+    unawaited(_answerSub?.cancel());
+    unawaited(_speaker.stop());
     setState(() {
+      _isSending = false;
+      _liveText = '';
+      _speakingId = null;
       _messages.clear();
       _errorText = null;
       _lastFailedText = null;
@@ -1084,20 +1069,43 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     await ref.read(aiAssistantRepositoryProvider).clearHistory();
   }
 
-  Widget _buildEmptyWelcome(bool bn) {
-    final List<String> starters = bn
-        ? const <String>[
-            '📊 এই মাসের খরচ কত?',
-            '🛒 বাজারের লিস্ট বানাও: ২ কেজি আলু, ১ কেজি পেঁয়াজ',
+  /// Questions built from this family's own month, then the general ones.
+  List<String> _starters(bool bn) {
+    final List<CategoryAmount> top =
+        ref
+            .watch(
+              dashboardSummaryProvider(
+                formatSqlDate(DateTime.now()).substring(0, 7),
+              ),
+            )
+            .value
+            ?.summary
+            .spendingByCategory ??
+        const <CategoryAmount>[];
+    final String? first = top.firstOrNull?.name;
+    return bn
+        ? <String>[
+            if (first != null) '📊 $first: গত মাসের চেয়ে বেশি?',
+            '📅 এই সপ্তাহে কোথায় কত খরচ হলো?',
+            '🔎 এই বছরের সবচেয়ে বড় ৫টা খরচ',
+            '💡 কোথায় খরচ কমানো যায়?',
             '🤝 কার কাছে কত পাওনা?',
-            '📁 নতুন প্রজেক্ট তৈরি করো',
+            '🛒 বাজারের লিস্ট বানাও: ২ কেজি আলু, ১ কেজি পেঁয়াজ',
+            '✏️ শেষ খরচটা ঠিক করতে চাই',
           ]
-        : const <String>[
-            '📊 How much did I spend this month?',
-            '🛒 Create a shopping list: 2kg potato, 1kg onion',
+        : <String>[
+            if (first != null) '📊 $first: more than last month?',
+            '📅 Where did money go this week?',
+            '🔎 Five biggest expenses this year',
+            '💡 Where can I cut back?',
             '🤝 Who owes me money right now?',
-            '📁 Create a new project',
+            '🛒 Create a shopping list: 2kg potato, 1kg onion',
+            '✏️ I want to correct my last expense',
           ];
+  }
+
+  Widget _buildEmptyWelcome(bool bn) {
+    final List<String> starters = _starters(bn);
 
     return Center(
       child: SingleChildScrollView(
@@ -1133,9 +1141,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              bn
-                  ? 'যেকোনো হিসাব জিজ্ঞেস করুন বা কমান্ড দিন — লিখে অথবা ভয়েসে'
-                  : 'Ask any financial question or give a command by text or voice',
+              bn ? 'যেকোনো হিসাব জিজ্ঞেস করুন বা কমান্ড দিন — লিখে অথবা ভয়েসে' : 'Ask any financial question or give a command by text or voice',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 12.5,
@@ -1175,6 +1181,116 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         ),
       ),
     );
+  }
+
+  /// The details a user must see before confirming, line by line.
+  List<String> _actionFacts(
+    AssistantAction a,
+    bool bn,
+    String symbol,
+    AppLocale locale,
+  ) {
+    String money(int p) =>
+        PaisaFormatter.format(p, symbol: symbol, locale: locale);
+    String digits(Object? v) => PaisaFormatter.toLocalizedDigits('$v', locale);
+    final Map<String, dynamic> o = a.original;
+    switch (a.actionType) {
+      case AssistantActionType.voidEntry:
+        return <String>[
+          _dateLabel(a.entryDate, locale),
+          '${o['from'] ?? ''} → ${o['to'] ?? ''}',
+          bn
+              ? 'টাকা আগের জায়গায় ফিরে যাবে।'
+              : 'The money goes back where it was.',
+        ];
+      case AssistantActionType.editEntry:
+        return <String>[
+          '${bn ? 'আগে' : 'Before'}: '
+              '${money((o['amount_paisa'] as num?)?.toInt() ?? 0)} · '
+              '${_dateLabel(o['date'].toString(), locale)} · '
+              '${o['from'] ?? ''} → ${o['to'] ?? ''}',
+          '${bn ? 'এখন' : 'Now'}: ${money(a.amountPaisa)} · '
+              '${_dateLabel(a.entryDate, locale)}',
+          if (!a.isSimpleEntry)
+            bn ? 'এটা ভাগ করা বা বিশেষ এন্ট্রি, নিজের পেজ থেকে বদলাতে হবে।' : 'This is a split or special entry; change it on its own page.',
+        ];
+      case AssistantActionType.transaction:
+      case AssistantActionType.personalDue:
+      case AssistantActionType.goalSave:
+        return <String>[_dateLabel(a.entryDate, locale)];
+      case AssistantActionType.setBudget:
+        return <String>[digits(a.yearMonth)];
+      case AssistantActionType.setMemberLimit:
+        return <String>[
+          ref
+                  .watch(familyLedgerMetadataProvider)
+                  .value
+                  ?.members
+                  .where((FamilyMember m) => m.id == a.attributedMemberId)
+                  .firstOrNull
+                  ?.displayName ??
+              '',
+        ];
+      case AssistantActionType.recurringBill:
+        const List<String> bnDays = <String>[
+          'সোমবার',
+          'মঙ্গলবার',
+          'বুধবার',
+          'বৃহস্পতিবার',
+          'শুক্রবার',
+          'শনিবার',
+          'রবিবার',
+        ];
+        const List<String> enDays = <String>[
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ];
+        final int weekday = (a.dueDay - 1).clamp(0, 6);
+        final String day = digits(a.dueDay);
+        final String month = digits(a.extra['due_month'] ?? 1);
+        return <String>[
+          switch (a.extra['frequency']) {
+            'WEEKLY' =>
+              bn ? 'প্রতি ${bnDays[weekday]}' : 'Every ${enDays[weekday]}',
+            'YEARLY' =>
+              bn
+                  ? 'প্রতি বছর, $month নম্বর মাসের $day তারিখ'
+                  : 'Every year, day $day of month $month',
+            _ => bn ? 'প্রতি মাসের $day তারিখ' : 'Every month on day $day',
+          },
+        ];
+      case AssistantActionType.shoppingBought:
+        return <String>[
+          for (final Map<String, dynamic> i in a.boughtItems)
+            '• ${i['name']} ${i['quantity'] ?? ''}'.trimRight(),
+        ];
+      case AssistantActionType.shoppingList:
+      case AssistantActionType.project:
+      case AssistantActionType.dreamGoal:
+        return const <String>[];
+    }
+  }
+
+  String _dateLabel(String iso, AppLocale locale) {
+    final DateTime? d = DateTime.tryParse(iso);
+    if (d == null) return '';
+    const List<String> bnMonths = <String>[
+      'জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', //
+      'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে',
+    ];
+    const List<String> enMonths = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final String m = (locale == AppLocale.bn
+        ? bnMonths
+        : enMonths)[d.month - 1];
+    return PaisaFormatter.toLocalizedDigits('${d.day} $m ${d.year}', locale);
   }
 
   Widget _buildActionCard(
@@ -1230,6 +1346,47 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         accent = const Color(0xFF0B6E5F);
         badgeBg = const Color(0xFFE3F2EF);
         ctaLabel = bn ? '✓ ড্রিম গোল তৈরি করুন' : '✓ Create Dream Goal';
+      case AssistantActionType.editEntry:
+        badge = bn ? '✏️ এন্ট্রি বদল' : '✏️ Change entry';
+        accent = const Color(0xFF1D4ED8);
+        badgeBg = const Color(0xFFDBEAFE);
+        ctaLabel = action.isSimpleEntry
+            ? (bn ? '✓ বদলে দিন' : '✓ Apply change')
+            : (bn ? 'এন্ট্রি খুলুন' : 'Open entry');
+      case AssistantActionType.voidEntry:
+        badge = bn ? '🗑️ এন্ট্রি বাতিল' : '🗑️ Cancel entry';
+        accent = AppColors.expenseRed;
+        badgeBg = const Color(0xFFFEE2E2);
+        ctaLabel = bn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel it';
+      case AssistantActionType.shoppingBought:
+        badge = bn ? '🛒 কেনা হয়েছে' : '🛒 Mark bought';
+        accent = const Color(0xFFB45309);
+        badgeBg = const Color(0xFFFEF3C7);
+        ctaLabel = bn ? '✓ কেনা হয়েছে দাগ দিন' : '✓ Mark as bought';
+      case AssistantActionType.setBudget:
+        badge = bn ? '🎯 মাসিক বাজেট' : '🎯 Monthly budget';
+        accent = AppColors.indigoStart;
+        badgeBg = const Color(0xFFE3F2EF);
+        ctaLabel = action.amountPaisa > 0
+            ? (bn ? '✓ বাজেট বসান' : '✓ Set budget')
+            : (bn ? '✓ বাজেট তুলে দিন' : '✓ Remove budget');
+      case AssistantActionType.setMemberLimit:
+        badge = bn ? '👤 সদস্যের সীমা' : '👤 Member limit';
+        accent = AppColors.indigoStart;
+        badgeBg = const Color(0xFFE3F2EF);
+        ctaLabel = action.amountPaisa > 0
+            ? (bn ? '✓ সীমা বসান' : '✓ Set limit')
+            : (bn ? '✓ সীমা তুলে দিন' : '✓ Remove limit');
+      case AssistantActionType.recurringBill:
+        badge = bn ? '🔁 নিয়মিত বিল' : '🔁 Recurring bill';
+        accent = const Color(0xFF7C3AED);
+        badgeBg = const Color(0xFFF3E8FF);
+        ctaLabel = bn ? '✓ বিল যোগ করুন' : '✓ Add bill';
+      case AssistantActionType.goalSave:
+        badge = bn ? '🌟 লক্ষ্যে জমা' : '🌟 Save to goal';
+        accent = AppColors.indigoStart;
+        badgeBg = const Color(0xFFE3F2EF);
+        ctaLabel = bn ? '✓ জমা করুন' : '✓ Add savings';
     }
 
     return Container(
@@ -1286,9 +1443,20 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 color: AppColors.textPrimary,
               ),
             ),
+          for (final String line in _actionFacts(action, bn, symbol, locale))
+            Text(
+              line,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
           if (action.personName.isNotEmpty)
             Text(
-              bn ? 'ব্যক্তি: ${action.personName}' : 'Person: ${action.personName}',
+              bn
+                  ? 'ব্যক্তি: ${action.personName}'
+                  : 'Person: ${action.personName}',
               style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -1308,8 +1476,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             ),
           if (!action.isExecuted &&
               !action.isDismissed &&
-              (action.actionType == AssistantActionType.transaction ||
-                  action.actionType == AssistantActionType.personalDue)) ...<Widget>[
+              (action.usesWallet || action.usesCategory)) ...<Widget>[
             const SizedBox(height: 8),
             Builder(
               builder: (BuildContext context) {
@@ -1318,13 +1485,12 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     const <FamilyAccount>[];
                 final String myId =
                     ref.watch(currentMembershipProvider).value?.member.id ?? '';
-                final FamilyAccount? fallbackWallet = _preferredPersonalWallet(
+                final FamilyAccount? fallbackWallet = preferredPersonalWallet(
                   allAccs,
                   myId,
                 );
                 final String rawWalletId =
-                    action.actionType == AssistantActionType.transaction &&
-                        action.txKind == 'INCOME'
+                    action.isLedgerEntry && action.txKind == 'INCOME'
                     ? action.toAccountId
                     : action.fromAccountId;
                 final FamilyAccount? resolvedWallet = rawWalletId.isNotEmpty
@@ -1338,63 +1504,97 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           .where((FamilyAccount a) => a.id == action.categoryId)
                           .firstOrNull
                     : null;
-                final bool showCatChip =
-                    action.actionType == AssistantActionType.transaction &&
-                    action.txKind != 'TRANSFER';
+                final bool isTransfer =
+                    action.isLedgerEntry && action.txKind == 'TRANSFER';
 
                 return Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: <Widget>[
-                    InkWell(
-                      key: Key('assistant_action_wallet_chip_$index'),
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: busy
-                          ? null
-                          : () => _pickWalletForAction(
-                              messageId,
-                              index,
-                              action,
-                            ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                    if (action.usesWallet)
+                      InkWell(
+                        key: Key('assistant_action_wallet_chip_$index'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: busy
+                            ? null
+                            : () => _pickWalletForAction(
+                                messageId,
+                                index,
+                                action,
+                              ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4.5,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Flexible(
-                              child: Text(
-                                resolvedWallet?.name ??
-                                    (bn ? 'অ্যাকাউন্ট বাছুন' : 'Pick Account'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF92400E),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  resolvedWallet?.name ??
+                                      (bn
+                                          ? 'অ্যাকাউন্ট বাছুন'
+                                          : 'Pick Account'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF92400E),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 2),
-                            const Icon(
-                              Icons.arrow_drop_down_rounded,
-                              size: 16,
-                              color: Color(0xFF92400E),
-                            ),
-                          ],
+                              const SizedBox(width: 2),
+                              const Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 16,
+                                color: Color(0xFF92400E),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (showCatChip)
+                    if (isTransfer)
+                      ActionChip(
+                        key: Key('assistant_action_dest_chip_$index'),
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                        ),
+                        label: Text(
+                          allAccs
+                                  .where(
+                                    (FamilyAccount a) =>
+                                        a.id == action.toAccountId,
+                                  )
+                                  .firstOrNull
+                                  ?.name ??
+                              (bn ? 'কোথায় যাবে?' : 'To which account?'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        onPressed: busy
+                            ? null
+                            : () => _pickWalletForAction(
+                                messageId,
+                                index,
+                                action,
+                                toDestination: true,
+                              ),
+                      ),
+                    if (action.usesCategory)
                       InkWell(
                         key: Key('assistant_action_cat_chip_$index'),
                         borderRadius: BorderRadius.circular(999),
@@ -1421,7 +1621,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               Flexible(
                                 child: Text(
                                   resolvedCat?.name ??
-                                      (bn ? 'ক্যাটাগরি বাছুন' : 'Pick Category'),
+                                      (bn
+                                          ? 'ক্যাটাগরি বাছুন'
+                                          : 'Pick Category'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -1486,19 +1688,33 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           const SizedBox(height: 8),
           if (action.isExecuted)
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+              constraints: const BoxConstraints(minHeight: 40),
               decoration: BoxDecoration(
                 color: const Color(0xFFDCFCE7),
                 borderRadius: BorderRadius.circular(10),
               ),
-              alignment: Alignment.center,
-              child: Text(
-                bn ? '✓ সম্পন্ন হয়েছে' : '✓ Completed',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF166534),
-                ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      bn ? '✓ সম্পন্ন হয়েছে' : '✓ Completed',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ),
+                  if (_undo.containsKey(actionKey))
+                    TextButton(
+                      key: Key('assistant_action_undo_btn_$index'),
+                      onPressed: busy
+                          ? null
+                          : () => _undoAction(messageId, index),
+                      child: Text(bn ? 'ফিরিয়ে নিন' : 'Undo'),
+                    ),
+                ],
               ),
             )
           else if (action.isDismissed)
@@ -1516,11 +1732,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 OutlinedButton(
                   onPressed: busy
                       ? null
-                      : () => _updateActionStatus(
-                          messageId,
-                          index,
-                          'dismissed',
-                        ),
+                      : () =>
+                            _updateActionStatus(messageId, index, 'dismissed'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textSecondary,
                     side: const BorderSide(color: AppColors.borderSubtle),
@@ -1543,38 +1756,41 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                OutlinedButton(
-                  key: Key('assistant_action_edit_btn_$index'),
-                  onPressed: busy
-                      ? null
-                      : () => _openEditActionSheet(messageId, index, action),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.indigoStart,
-                    backgroundColor: const Color(0xFFE3F2EF),
-                    side: BorderSide(
-                      color: AppColors.indigoStart.withValues(alpha: 0.35),
+                if (action.canEditCard) ...<Widget>[
+                  OutlinedButton(
+                    key: Key('assistant_action_edit_btn_$index'),
+                    onPressed: busy
+                        ? null
+                        : () => _openEditActionSheet(messageId, index, action),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.indigoStart,
+                      backgroundColor: const Color(0xFFE3F2EF),
+                      side: BorderSide(
+                        color: AppColors.indigoStart.withValues(alpha: 0.35),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                    child: Text(
+                      bn ? 'এডিট' : 'Edit',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    bn ? 'এডিট' : 'Edit',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 6),
+                ],
                 Expanded(
                   child: FilledButton(
+                    key: Key('assistant_action_confirm_btn_$index'),
                     onPressed: busy
                         ? null
                         : () => _executeAction(messageId, index, action),
@@ -1650,10 +1866,12 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       );
     }
 
+    String money(int p) =>
+        PaisaFormatter.format(p, symbol: symbol, locale: locale);
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 330),
+        constraints: const BoxConstraints(maxWidth: 420),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
@@ -1676,14 +1894,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              msg.text,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textPrimary,
-                height: 1.45,
-              ),
-            ),
+            AssistantAnswerText(msg.text),
             if (msg.highlights.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
               ...msg.highlights.map((AssistantHighlight h) {
@@ -1732,14 +1943,77 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 );
               }),
             ],
+            if (msg.chart != null)
+              AssistantChartView(chart: msg.chart!, money: money),
+            for (final AssistantEntryRef e in msg.entries)
+              AssistantEntryTile(
+                key: Key('assistant_entry_${e.id}'),
+                entry: e,
+                dateLabel: _dateLabel(e.date, locale),
+                money: money,
+                onTap: () => _openEntry(e.id, e.date),
+              ),
             for (int i = 0; i < msg.actions.length; i++)
-              _buildActionCard(
-                msg.id,
-                i,
-                msg.actions[i],
-                bn,
-                symbol,
-                locale,
+              _buildActionCard(msg.id, i, msg.actions[i], bn, symbol, locale),
+            if (msg.actions.where(_canConfirmTogether).length > 1) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('assistant_confirm_all_btn'),
+                onPressed: _executingActionKeys.isNotEmpty
+                    ? null
+                    : () => _confirmAll(msg, bn),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.indigoStart,
+                ),
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: Text(bn ? 'সব একসাথে সেভ করুন' : 'Save all'),
+              ),
+            ],
+            AssistantAnswerBar(
+              bn: bn,
+              rating: msg.rating,
+              canRate: msg.requestId.isNotEmpty,
+              speaking: _speakingId == msg.id,
+              onCopy: () {
+                unawaited(
+                  Clipboard.setData(
+                    ClipboardData(text: msg.text.replaceAll('**', '')),
+                  ),
+                );
+                _say(bn ? 'কপি হয়েছে' : 'Copied');
+              },
+              onShare: () => unawaited(
+                SharePlus.instance.share(
+                  ShareParams(text: msg.text.replaceAll('**', '')),
+                ),
+              ),
+              onSpeak: () => unawaited(_toggleSpeak(msg, bn)),
+              onRate: (int v) => _rate(msg, v),
+            ),
+            if (msg.followUps.isNotEmpty &&
+                !_isSending &&
+                msg.id == _messages.last.id)
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  for (final String f in msg.followUps)
+                    ActionChip(
+                      onPressed: () => _sendRequest(text: f),
+                      backgroundColor: const Color(0xFFE3F2EF),
+                      side: BorderSide.none,
+                      shape: const StadiumBorder(),
+                      label: Text(
+                        f,
+                        maxLines: 2,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.indigoStart,
+                        ),
+                      ),
+                    ),
+                ],
               ),
           ],
         ),
@@ -1751,8 +2025,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Widget build(BuildContext context) {
     final AppLocale locale = ref.watch(appLocaleProvider);
     final bool bn = locale == AppLocale.bn;
-    final ActiveFamilyContext? membership =
-        ref.watch(currentMembershipProvider).value;
+    final ActiveFamilyContext? membership = ref
+        .watch(currentMembershipProvider)
+        .value;
     final String symbol = membership?.family.currencySymbol ?? '৳';
     final bool hasInput = _inputCtrl.text.trim().isNotEmpty;
 
@@ -1814,7 +2089,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       body: Column(
         children: <Widget>[
           Expanded(
-            child: _messages.isEmpty
+            child: _messages.isEmpty && _errorText == null
                 ? _buildEmptyWelcome(bn)
                 : ListView.builder(
                     controller: _scrollCtrl,
@@ -1846,30 +2121,34 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(color: AppColors.borderSubtle),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                const SizedBox(
-                                  width: 15,
-                                  height: 15,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.indigoStart,
+                            child: _liveText.trim().isNotEmpty
+                                ? AssistantAnswerText(_liveText)
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      const SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.indigoStart,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        _lookingUp
+                                            ? (bn
+                                                  ? 'আপনার খাতা খুঁজে দেখছে…'
+                                                  : 'Looking through your ledger…')
+                                            : (bn ? 'ভাবছে…' : 'Thinking…'),
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.indigoStart,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  bn
-                                      ? 'AI হিসাব বিশ্লেষণ করছে…'
-                                      : 'AI is thinking…',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.indigoStart,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
                         );
                       }
@@ -2005,7 +2284,18 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (hasInput && !_isRecording)
+                  if (_isSending)
+                    IconButton.filled(
+                      key: const Key('ai_assistant_stop_btn'),
+                      tooltip: bn ? 'থামান' : 'Stop',
+                      onPressed: () => unawaited(_stopAnswer()),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.textSecondary,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.stop_rounded, size: 21),
+                    )
+                  else if (hasInput && !_isRecording)
                     IconButton.filled(
                       key: const Key('ai_assistant_send_btn'),
                       onPressed: _isSending
@@ -2028,9 +2318,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         foregroundColor: Colors.white,
                       ),
                       icon: Icon(
-                        _isRecording
-                            ? Icons.stop_rounded
-                            : Icons.mic_rounded,
+                        _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                         size: 21,
                       ),
                     ),

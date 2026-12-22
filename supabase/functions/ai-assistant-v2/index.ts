@@ -272,7 +272,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
               ? 'AI_QUOTA'
               : statuses.some((x) => x === 401 || x === 403)
                 ? 'AI_KEY_REJECTED'
-                : 'AI_BUSY';
+                : statuses.length > 0 && statuses.every((x) => x === 400 || x === 404)
+                  ? 'AI_REQUEST_REJECTED'
+                  : 'AI_BUSY';
           if (errorCode === 'SERVER_ERROR') {
             console.error('ai-assistant-v2', requestId, (e as Error)?.message);
           }

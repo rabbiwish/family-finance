@@ -26,7 +26,7 @@
     <li><b>রসিদের ছবি:</b> আপনি নিজে তুললে বা বেছে দিলে।</li>
     <li><b>নোটিফিকেশনের টোকেন:</b> ফোনে নোটিফিকেশন পাঠানোর জন্য (Firebase Cloud Messaging)।</li>
     <li><b>ব্যাংক/মোবাইল ব্যাংকিং নোটিফিকেশন (ঐচ্ছিক):</b> আপনি চালু করলে শুধু লেনদেনের বার্তা পড়ে খসড়া এন্ট্রি বানানো হয়। আপনি নিশ্চিত না করা পর্যন্ত কিছু হিসাবে যোগ হয় না।</li>
-    <li><b>ভয়েস ও AI সহকারী (ঐচ্ছিক):</b> আপনার বলা বা লেখা প্রশ্ন, আর উত্তরের জন্য দরকারি হিসাবের সারাংশ Google Gemini-তে পাঠানো হয়।</li>
+    <li><b>ভয়েস ও AI সহকারী (ঐচ্ছিক):</b> আপনার বলা বা লেখা প্রশ্ন, আর উত্তরের জন্য দরকারি হিসাবের সারাংশ ও প্রশ্নের সাথে মেলা লেনদেন Google Gemini-তে পাঠানো হয়। উত্তর কতক্ষণে এল আর এরর হলো কিনা, শুধু সেটুকু ৯০ দিন রাখা হয়; প্রশ্ন বা উত্তর সার্ভারে রাখা হয় না।</li>
     <li><b>অ্যাপ লক:</b> PIN শুধু ফোনে গোপন সংকেত রূপে থাকে; আঙুলের ছাপ বা ফেস ফোনের বাইরে যায় না।</li>
   </ul>
 
@@ -58,7 +58,7 @@
     <li><b>Receipt photos:</b> only those you take or choose.</li>
     <li><b>Push token:</b> to deliver notifications (Firebase Cloud Messaging).</li>
     <li><b>Bank / mobile-banking notifications (optional):</b> when you turn it on, transaction messages are read on the device to prepare draft entries; nothing is recorded until you confirm.</li>
-    <li><b>Voice and AI assistant (optional):</b> your spoken or typed question and the ledger summary needed to answer it are sent to Google Gemini.</li>
+    <li><b>Voice and AI assistant (optional):</b> your spoken or typed question and the ledger summary and matching entries needed to answer it are sent to Google Gemini. We keep only response times and error codes, for 90 days; questions and answers are not stored on our server.</li>
     <li><b>App lock:</b> the PIN is stored only as a hash on the device; fingerprint or face data never leaves the phone.</li>
   </ul>
   <h2>Where it is stored</h2>
