@@ -890,3 +890,8 @@ Template for new entries:
 - **#11 Calendar:** `TransactionsCalendarScreen` (Transactions header calendar icon): Saturday-first month grid, each day's posted expense total (compact 950 / 1.2k / 1.3L), red shade by amount, today outlined, month total and active days, tap a day → its entries → detail sheet; follows the Transactions month and member filter.
 - Version **1.4.6+47**; APK (85.7 MB) published as GitHub release v1.4.6; live `app_remote_config` → 1.4.6 / build 47 / min 9 / release APK link.
 **Verification / notes:** rolled-back live test: with a ৳1,234 expense dated last month the job produced "নভেম্বর মাসের হিসাব — আয় ৳০, খরচ ৳১,২৩৪, ঘাটতি ৳১,২৩৪। বেশি খরচ: …" and a second run produced nothing; cron job present with schedule `0 3 1 * *`. analyze clean, 254 tests pass (new `test/features/export/export_and_calendar_test.dart`); demo web at 360 px: calendar grid, day sheet, export sheet → CSV download with "১০টি লেনদেন · আয় … · খরচ …". The first real summary goes out on 1 January.
+
+### 2026-12-22 — Feature ideas, round 3 (suggestions only)
+**Prompt (summary):** "What other features can be added?"
+**What was done:** Replied with the remaining ideas (offline entry, home widget, kids' allowance, approval for large expenses, income-tax helper, Play Store readiness) plus new ones (12-month category trends, emergency-fund tracker, loan payoff planner, family members' own spending limits). Nothing added to `PLAN.md` until the owner picks.
+**Verification / notes:** —
