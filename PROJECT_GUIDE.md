@@ -937,3 +937,8 @@ Template for new entries:
 **What was done:** migration `202612030050_member_limit_own_table.sql` (live): limits moved to `member_monthly_limits`, column dropped, trigger / `set_member_monthly_limit` / `get_member_spending` read the new table. 047 file annotated.
 **Rule from now on:** never add a nullable column to `family_members` (or change what `current_active_member` returns) — put extra member data in a separate table.
 **Verification:** as the owner's user under RLS: membership 1 row, accounts 161, entries 148 visible; rollback test: member limit alert still created, `current_active_member(..) IS NOT NULL` true. Server-only fix; no new APK needed (1.4.8 works as soon as the app is reopened).
+
+### 2026-12-22 — How to make the AI assistant better (review and plan)
+**Prompt (summary):** What is needed to make the AI assistant more effective, faster, more user friendly and more powerful, and can it be done here?
+**What was done:** Reviewed `ai-assistant` (Edge Function), the app screen and 24 h of function logs. Added `PLAN.md` #20 (reliability and speed), #21 (ledger tools and more commands), #22 (ease of use). No code changed.
+**Verification / notes:** 13 requests in 24 h: 7 succeeded (3.2-9.2 s, average 5.3 s), 6 failed with 502 (five of them after 21-26 s). The reason for each failure is not logged. Only one Gemini key is configured, so there is no backup key.
