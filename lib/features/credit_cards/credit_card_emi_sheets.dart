@@ -569,6 +569,222 @@ class _AddCreditCardEmiSheetState
   }
 }
 
+/// Safeguard 2: Opens the Early Settlement sheet to close an active EMI ahead of
+/// schedule, releasing any remaining Deferred EMI balance cleanly.
+Future<bool?> showEarlySettleEmiSheet(
+  BuildContext context, {
+  required CreditCardEmi emi,
+  required String cardName,
+  required String currencySymbol,
+}) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (BuildContext _) => _EarlySettleEmiSheet(
+      emi: emi,
+      cardName: cardName,
+      currencySymbol: currencySymbol,
+    ),
+  );
+}
+
+class _EarlySettleEmiSheet extends ConsumerStatefulWidget {
+  const _EarlySettleEmiSheet({
+    required this.emi,
+    required this.cardName,
+    required this.currencySymbol,
+  });
+
+  final CreditCardEmi emi;
+  final String cardName;
+  final String currencySymbol;
+
+  @override
+  ConsumerState<_EarlySettleEmiSheet> createState() =>
+      _EarlySettleEmiSheetState();
+}
+
+class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
+  static const Uuid _uuid = Uuid();
+  final TextEditingController _feeCtrl = TextEditingController(text: '0');
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _feeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final bool bn = ref.read(appLocaleProvider) == AppLocale.bn;
+    final int feeP = PaisaFormatter.parseToPaisa(_feeCtrl.text) ?? 0;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(creditCardEmiRepositoryProvider)
+          .settleEarly(
+            emiId: widget.emi.id,
+            clientTxId: _uuid.v4(),
+            earlyFeePaisa: feeP,
+          );
+      invalidateAfterEmiMutation(ref);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              bn
+                  ? '✓ EMI আগাম সেটেল সম্পন্ন হয়েছে!'
+                  : '✓ EMI settled early!',
+            ),
+            backgroundColor: AppColors.indigoStart,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocale locale = ref.watch(appLocaleProvider);
+    final bool bn = locale == AppLocale.bn;
+    final String remStr = PaisaFormatter.format(
+      widget.emi.remainingPrincipalPaisa,
+      symbol: widget.currencySymbol,
+      locale: locale,
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        14,
+        18,
+        MediaQuery.of(context).viewInsets.bottom + 18,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      bn ? 'EMI আগাম সেটেল করুন' : 'Early Settle EMI',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${widget.emi.title} · ${widget.cardName}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F3FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              widget.emi.isDeferredExpense
+                  ? (bn
+                        ? 'বাকি $remStr একসাথে এই মাসের খরচে সমন্বয় হয়ে EMI বন্ধ হয়ে যাবে।'
+                        : 'Remaining $remStr will be released into this month\'s expense and EMI will be marked Completed.')
+                  : (bn
+                        ? 'এই EMI প্ল্যানটি সম্পন্ন (Completed) হিসেবে বন্ধ হয়ে যাবে।'
+                        : 'This EMI plan will be marked Completed.'),
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF5B21B6),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _feeCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: bn
+                  ? 'আগাম ক্লোজার ফি / চার্জ (না থাকলে ০)'
+                  : 'Early Settlement Fee (0 if none)',
+              isDense: true,
+            ),
+          ),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(
+                color: AppColors.expenseRed,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _saving ? null : _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF7C3AED),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    bn ? '✓ আগাম সেটেল নিশ্চিত করুন' : '✓ Confirm Early Settle',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Opens the 1-tap Monthly EMI Installment Billing sheet (with optional
 /// editable EMI Interest Charge for reducing-balance interest EMIs).
 Future<bool?> showPostEmiInstallmentSheet(
@@ -750,26 +966,45 @@ class _PostEmiInstallmentSheetState
               color: const Color(0xFFF5F3FF),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  bn ? 'কার্ড বিলে মোট যোগ হবে' : 'Total added to card bill',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      bn ? 'মাসিক কিস্তি + সুদ' : 'Installment + Interest',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      PaisaFormatter.format(
+                        totalP,
+                        symbol: widget.currencySymbol,
+                        locale: locale,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF7C3AED),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 4),
                 Text(
-                  PaisaFormatter.format(
-                    totalP,
-                    symbol: widget.currencySymbol,
-                    locale: locale,
-                  ),
+                  widget.emi.isDeferredExpense
+                      ? (bn
+                            ? 'মূল কিস্তি এই মাসের খরচে যুক্ত হবে — কার্ডের মোট দায় ডাবল-কাউন্ট হবে না।'
+                            : 'Principal posts to this month\'s expense without double-counting card debt.')
+                      : (bn
+                            ? 'আগে থেকে চলমান EMI — কিস্তি আপডেট হবে, শুধু সুদ থাকলেই লেজারে যোগ হবে।'
+                            : 'Pre-existing EMI — advances count; only new interest posts to ledger.'),
                   style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF7C3AED),
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],

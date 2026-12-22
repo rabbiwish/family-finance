@@ -232,6 +232,13 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                                 cardName: acc?.name ?? card.bankName,
                                 currencySymbol: symbol,
                               ),
+                          onEarlySettleEmi: (CreditCardEmi emi) =>
+                              showEarlySettleEmiSheet(
+                                context,
+                                emi: emi,
+                                cardName: acc?.name ?? card.bankName,
+                                currencySymbol: symbol,
+                              ),
                           onDeleteEmi: (CreditCardEmi emi) =>
                               _deleteEmi(emi, s),
                           onEdit: () => showCreditCardFormSheet(
@@ -364,6 +371,7 @@ class _CardTile extends StatelessWidget {
     required this.onAddEmi,
     required this.onEditEmi,
     required this.onPostEmi,
+    required this.onEarlySettleEmi,
     required this.onDeleteEmi,
     required this.onEdit,
     required this.onRemove,
@@ -382,6 +390,7 @@ class _CardTile extends StatelessWidget {
   final VoidCallback onAddEmi;
   final void Function(CreditCardEmi) onEditEmi;
   final void Function(CreditCardEmi) onPostEmi;
+  final void Function(CreditCardEmi) onEarlySettleEmi;
   final void Function(CreditCardEmi) onDeleteEmi;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
@@ -636,6 +645,19 @@ class _CardTile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 4),
+                          IconButton(
+                            key: Key('early_settle_emi_${emi.id}'),
+                            tooltip: tr(s, 'আগাম সেটেল', 'Early settle'),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: busy
+                                ? null
+                                : () => onEarlySettleEmi(emi),
+                            icon: const Icon(
+                              Icons.done_all_rounded,
+                              size: 18,
+                              color: Color(0xFF7C3AED),
+                            ),
+                          ),
                           IconButton(
                             key: Key('edit_emi_${emi.id}'),
                             tooltip: tr(s, 'এডিট', 'Edit'),

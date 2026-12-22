@@ -787,3 +787,17 @@ Template for new entries:
 - **Option 1 Purple Quick-Tenure Card (`transaction_detail_sheet.dart`):** Automatically detects posted Credit Card expenses (`AccountSubtype.creditCard`) and displays `_ConvertToEmiBannerCard` with 4 quick tenure chips (`৩ মাস` · `৬ মাস` · `১২ মাস` · `২৪ মাস`) that open the pre-filled EMI sheet linked via `source_entry_id`. Once converted, replaces the CTA with a clickable `EMI-তে রূপান্তরিত (billed/total)` status badge that opens Edit EMI.
 - **Release (`1.3.9+40`):** Bumped version to `1.3.9+40`, built Web PWA & `family-finance-1.3.9.apk`, published GitHub Release `v1.3.9`, synced live `app_remote_config` (`1.3.9`, build 40), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing (including new 360px `TransactionDetailSheet` Convert-to-EMI test in `test/credit_card_emi_test.dart`); Web & Android APK builds both exited 0.
+
+
+### 2026-12-22 — Credit Card EMI Model A (Deferred EMI Accounting + 4 Safeguards) + Release v1.4.0
+**Prompt (summary):** Owner approved **Model A (Deferred EMI)** with all 4 safeguards so converted Credit Card purchases are immediately excluded from the purchase month's Expense/Category totals while keeping Credit Card Liability & Bank Available Limit 100% accurate, releasing exact monthly installments into Expense each month without double-counting.
+**What was done:**
+- **Supabase Migration (`202612030039_credit_card_emi_deferred_model_a.sql`, appended to `setup_all_in_one.sql`, applied live):**
+  - Added `is_deferred_expense boolean NOT NULL DEFAULT false` on `public.credit_card_emis` (Safeguard 1: cleanly separates newly converted deferred EMIs from pre-existing opening-balance EMIs).
+  - Auto-creates system-hidden `EQUITY(SYSTEM_EQUITY)` account `'Deferred EMI'` per family (Safeguard 4: hidden from Accounts/Quick Entry, excluded from Net Worth, keeps `Assets = Liabilities + Equity` balanced to the paisa).
+  - `create_credit_card_emi` reclassifies converted `EXPENSE` entries into `TRANSFER(Debit: Deferred EMI, Credit: Credit Card)` automatically and backfilled existing `সুমি ওভেন` live.
+  - `post_credit_card_emi_installment` releases monthly installment expense (`Debit: Expense Category, Credit: Deferred EMI`, final installment settles exact remainder) without touching Credit Card liability, plus separate EMI Interest Charge if `> 0`.
+  - Added `public.settle_credit_card_emi_early` RPC (Safeguard 2: 1-tap Early Settlement releasing remaining deferred principal + optional early closure fee).
+- **Flutter UI Safeguards:** Added `Early Settle` button (`early_settle_emi_<id>`) & `showEarlySettleEmiSheet` (`credit_cards_screen.dart`, `credit_card_emi_sheets.dart`, `credit_card_emi_repository.dart`, `credit_card_emi_models.dart`), enabled EMI status badge on reclassified `TRANSFER` entries in `TransactionDetailSheet`, and added statement-date EMI billing reminder in `HomeTodoCard` (`home_sections.dart`, Safeguard 3).
+- **Release (`1.4.0+41`):** Bumped version to `1.4.0+41`, built Web PWA & `family-finance-1.4.0.apk`, published GitHub Release `v1.4.0`, synced live `app_remote_config` (`1.4.0`, build 41), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing; live UCB Card reconciliation verified (`৳70,900.80` total liability, `৳1,29,099.20` available limit, `সুমি ওভেন` deferred out of December expenses); Web & Android APK builds both exited 0.

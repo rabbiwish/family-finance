@@ -25,6 +25,7 @@ class CreditCardEmi {
     required this.billedInstallments,
     required this.startDate,
     this.sourceEntryId,
+    this.isDeferredExpense = false,
     this.status = 'ACTIVE',
     this.notes = '',
   });
@@ -43,6 +44,7 @@ class CreditCardEmi {
   final int billedInstallments;
   final DateTime startDate;
   final String? sourceEntryId;
+  final bool isDeferredExpense;
   final String status;
   final String notes;
 
@@ -84,6 +86,7 @@ class CreditCardEmi {
       billedInstallments: _emiInt(json['billed_installments']),
       startDate: DateTime(parsedStart.year, parsedStart.month, parsedStart.day),
       sourceEntryId: json['source_entry_id']?.toString(),
+      isDeferredExpense: json['is_deferred_expense'] == true,
       status: (json['status'] ?? 'ACTIVE').toString(),
       notes: (json['notes'] ?? '').toString(),
     );

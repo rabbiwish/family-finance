@@ -8,6 +8,8 @@ import '../../../core/money/paisa_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../admin_control/app_control_models.dart';
 import '../../admin_control/app_control_repository.dart';
+import '../../credit_cards/credit_card_emi_models.dart';
+import '../../credit_cards/credit_card_emi_repository.dart';
 import '../../credit_cards/credit_card_models.dart';
 import '../../credit_cards/credit_card_repository.dart';
 import '../../credit_cards/credit_cards_screen.dart';
@@ -382,6 +384,8 @@ class HomeTodoCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool bn = strings.isBengali;
     final CreditCardsData? cards = ref.watch(creditCardsProvider).value;
+    final List<CreditCardEmi> allEmis =
+        ref.watch(creditCardEmisProvider).value ?? const <CreditCardEmi>[];
     final InvestmentsData? investments = ref.watch(investmentsProvider).value;
     final LoansData? loans = ref.watch(loansProvider).value;
     final DuesSummary? dues = ref.watch(duesProvider).value;
@@ -404,6 +408,36 @@ class HomeTodoCard extends ConsumerWidget {
         PaisaFormatter.toLocalizedDigits(n.toString(), locale);
 
     final List<_TodoItem> items = <_TodoItem>[];
+    if (cards != null && allEmis.isNotEmpty) {
+      for (final CreditCard c in cards.cards) {
+        final List<CreditCardEmi> cardEmis = allEmis
+            .where((CreditCardEmi e) => e.creditCardId == c.id && e.isActive)
+            .toList();
+        if (cardEmis.isEmpty) continue;
+        final DateTime stmt = clampedDay(today.year, today.month, c.statementDay);
+        final int diff = stmt.difference(today).inDays.abs();
+        if (diff <= 3) {
+          final String cardTitle = byId[c.accountId]?.name ?? c.bankName;
+          items.add(
+            _TodoItem(
+              icon: Icons.credit_score_rounded,
+              urgent: diff == 0,
+              title: bn
+                  ? '$cardTitle — ${digits(cardEmis.length)}টি EMI কিস্তি বিল করুন'
+                  : '$cardTitle — Bill ${cardEmis.length} active EMIs',
+              subtitle: bn
+                  ? 'স্টেটমেন্ট তারিখ ${digits(c.statementDay)} · ট্যাপ করে ১-ক্লিকে পোস্ট করুন'
+                  : 'Statement day ${c.statementDay} · Tap to post monthly installments',
+              onTap: () => openAppRoute(
+                context,
+                '/credit-cards',
+                (_) => const CreditCardsScreen(),
+              ),
+            ),
+          );
+        }
+      }
+    }
     for (final RecurringBill bill in recurringBills) {
       if (!bill.isActive) {
         continue;

@@ -54,6 +54,13 @@ abstract class CreditCardEmiRepository {
     String? description,
   });
 
+  Future<String?> settleEarly({
+    required String emiId,
+    required String clientTxId,
+    DateTime? entryDate,
+    int earlyFeePaisa = 0,
+  });
+
   Future<void> deleteEmi(String emiId);
 }
 
@@ -267,6 +274,53 @@ class SupabaseCreditCardEmiRepository implements CreditCardEmiRepository {
         'p_expense_account_id': expenseAccountId,
         'p_interest_account_id': interestAccountId,
         'p_description': description,
+      },
+    );
+    return res?.toString();
+  }
+
+  @override
+  Future<String?> settleEarly({
+    required String emiId,
+    required String clientTxId,
+    DateTime? entryDate,
+    int earlyFeePaisa = 0,
+  }) async {
+    final SupabaseClient? client = _client;
+    if (client == null) {
+      final int idx = _demoEmis.indexWhere((CreditCardEmi e) => e.id == emiId);
+      if (idx >= 0) {
+        final CreditCardEmi cur = _demoEmis[idx];
+        _demoEmis[idx] = CreditCardEmi(
+          id: cur.id,
+          familyId: cur.familyId,
+          creditCardId: cur.creditCardId,
+          cardAccountId: cur.cardAccountId,
+          expenseAccountId: cur.expenseAccountId,
+          interestAccountId: cur.interestAccountId,
+          title: cur.title,
+          principalPaisa: cur.principalPaisa,
+          monthlyInstallmentPaisa: cur.monthlyInstallmentPaisa,
+          defaultInterestPaisa: cur.defaultInterestPaisa,
+          totalInstallments: cur.totalInstallments,
+          billedInstallments: cur.totalInstallments,
+          startDate: cur.startDate,
+          sourceEntryId: cur.sourceEntryId,
+          isDeferredExpense: cur.isDeferredExpense,
+          status: 'COMPLETED',
+          notes: cur.notes,
+        );
+      }
+      return null;
+    }
+
+    final dynamic res = await client.rpc(
+      'settle_credit_card_emi_early',
+      params: <String, dynamic>{
+        'p_emi_id': emiId,
+        'p_client_tx_id': clientTxId,
+        'p_entry_date': formatSqlDate(entryDate ?? DateTime.now()),
+        'p_early_fee_paisa': earlyFeePaisa,
       },
     );
     return res?.toString();

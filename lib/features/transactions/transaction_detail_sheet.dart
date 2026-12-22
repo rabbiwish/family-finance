@@ -436,16 +436,18 @@ class _TransactionDetailSheetState
         widget.entry.txKind != TxKind.openingBalance &&
             widget.entry.txKind != TxKind.revaluation;
 
-    // Detect if this expense was paid via a Credit Card so we can offer
-    // Option 1: Purple Quick-Tenure "Convert to EMI" Card directly here.
+    // Detect if this entry was paid via a Credit Card (EXPENSE or reclassified
+    // Deferred EMI TRANSFER) so we can show Convert-to-EMI or EMI status badge.
     FamilyAccount? creditCardAccount;
     CreditCard? matchedCreditCard;
     CreditCardEmi? linkedEmi;
-    if (widget.entry.txKind == TxKind.expense &&
+    if ((widget.entry.txKind == TxKind.expense ||
+            widget.entry.txKind == TxKind.transfer) &&
         widget.entry.status == EntryStatus.posted) {
       for (final FamilyAccount acc in accounts) {
         if (acc.subtype == AccountSubtype.creditCard &&
             (acc.name == widget.entry.secondaryAccountName ||
+                acc.name == widget.entry.primaryAccountName ||
                 widget.entry.fundingSplits.any(
                   (FundingSplitDetail sp) => sp.accountId == acc.id,
                 ))) {
@@ -477,6 +479,12 @@ class _TransactionDetailSheetState
         }
       }
     }
+    // Only show Convert-to-EMI CTA for EXPENSE entries; show status badge for both EXPENSE and reclassified TRANSFER.
+    final bool showEmiBanner = matchedCreditCard != null &&
+        creditCardAccount != null &&
+        (linkedEmi != null ||
+            (widget.entry.txKind == TxKind.expense &&
+                me?.role == MemberRole.head));
     FamilyAccount? matchedCategoryAccount;
     if (matchedCreditCard != null) {
       final String targetCat =
@@ -825,9 +833,7 @@ class _TransactionDetailSheetState
                     ),
                   ),
                 ],
-                if (matchedCreditCard != null &&
-                    creditCardAccount != null &&
-                    (linkedEmi != null || me?.role == MemberRole.head)) ...<Widget>[
+                if (showEmiBanner) ...<Widget>[
                   const SizedBox(height: 14),
                   _ConvertToEmiBannerCard(
                     card: matchedCreditCard,
