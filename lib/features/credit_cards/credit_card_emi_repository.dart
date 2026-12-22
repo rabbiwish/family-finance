@@ -30,7 +30,20 @@ abstract class CreditCardEmiRepository {
     String notes = '',
   });
 
-  Future<String> postInstallment({
+  Future<void> updateEmi({
+    required String emiId,
+    required String title,
+    required int principalPaisa,
+    required int monthlyInstallmentPaisa,
+    required int totalInstallments,
+    required int billedInstallments,
+    int defaultInterestPaisa = 0,
+    String? expenseAccountId,
+    String? interestAccountId,
+    String notes = '',
+  });
+
+  Future<String?> postInstallment({
     required String emiId,
     required String clientTxId,
     DateTime? entryDate,
@@ -145,7 +158,66 @@ class SupabaseCreditCardEmiRepository implements CreditCardEmiRepository {
   }
 
   @override
-  Future<String> postInstallment({
+  Future<void> updateEmi({
+    required String emiId,
+    required String title,
+    required int principalPaisa,
+    required int monthlyInstallmentPaisa,
+    required int totalInstallments,
+    required int billedInstallments,
+    int defaultInterestPaisa = 0,
+    String? expenseAccountId,
+    String? interestAccountId,
+    String notes = '',
+  }) async {
+    final SupabaseClient? client = _client;
+    if (client == null) {
+      final int idx = _demoEmis.indexWhere((CreditCardEmi e) => e.id == emiId);
+      if (idx >= 0) {
+        final CreditCardEmi cur = _demoEmis[idx];
+        _demoEmis[idx] = CreditCardEmi(
+          id: cur.id,
+          familyId: cur.familyId,
+          creditCardId: cur.creditCardId,
+          cardAccountId: cur.cardAccountId,
+          expenseAccountId: expenseAccountId ?? cur.expenseAccountId,
+          interestAccountId: interestAccountId ?? cur.interestAccountId,
+          title: title.trim(),
+          principalPaisa: principalPaisa,
+          monthlyInstallmentPaisa: monthlyInstallmentPaisa,
+          defaultInterestPaisa: defaultInterestPaisa,
+          totalInstallments: totalInstallments,
+          billedInstallments: billedInstallments,
+          startDate: cur.startDate,
+          sourceEntryId: cur.sourceEntryId,
+          status: billedInstallments >= totalInstallments
+              ? 'COMPLETED'
+              : 'ACTIVE',
+          notes: notes.trim(),
+        );
+      }
+      return;
+    }
+
+    await client.rpc(
+      'update_credit_card_emi',
+      params: <String, dynamic>{
+        'p_emi_id': emiId,
+        'p_title': title.trim(),
+        'p_principal_paisa': principalPaisa,
+        'p_monthly_installment_paisa': monthlyInstallmentPaisa,
+        'p_total_installments': totalInstallments,
+        'p_billed_installments': billedInstallments,
+        'p_default_interest_paisa': defaultInterestPaisa,
+        'p_expense_account_id': expenseAccountId,
+        'p_interest_account_id': interestAccountId,
+        'p_notes': notes.trim(),
+      },
+    );
+  }
+
+  @override
+  Future<String?> postInstallment({
     required String emiId,
     required String clientTxId,
     DateTime? entryDate,
@@ -181,7 +253,7 @@ class SupabaseCreditCardEmiRepository implements CreditCardEmiRepository {
           notes: cur.notes,
         );
       }
-      return _uuid.v4();
+      return interestPaisa > 0 ? _uuid.v4() : null;
     }
 
     final dynamic res = await client.rpc(
@@ -197,7 +269,7 @@ class SupabaseCreditCardEmiRepository implements CreditCardEmiRepository {
         'p_description': description,
       },
     );
-    return res.toString();
+    return res?.toString();
   }
 
   @override

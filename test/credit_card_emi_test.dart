@@ -59,11 +59,12 @@ void main() {
       expect(blockedEmiPaisa, 4885791); // 48,857.91
 
       const int cardLimitPaisa = 20000000; // 2,00,000.00
-      const int currentBillPaisa = 2588243; // 25,882.43
-      final int effectiveAvailablePaisa =
-          cardLimitPaisa - (currentBillPaisa + blockedEmiPaisa);
-      // Matches UCB statement Available Limit: 1,25,259.72 (within 6 paisa rounding)
-      expect(effectiveAvailablePaisa, 12525966);
+      // Card ledger balance IS total liability (regular spend + unbilled EMI principal):
+      // e.g. 9,567.59 regular + 61,333.21 EMI = 70,900.80 total owed
+      const int totalOwedPaisa = 7090080;
+      final int effectiveAvailablePaisa = cardLimitPaisa - totalOwedPaisa;
+      // Matches UCB bank Available Credit: 1,29,099.17 (within 3 paisa rounding)
+      expect(effectiveAvailablePaisa, 12909920);
 
       // Freshly converted 0/12 EMI uses exact principalPaisa
       final CreditCardEmi emiNew = CreditCardEmi(
@@ -212,18 +213,20 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Option 1 three-box summary
-      expect(find.text('Current owed'), findsOneWidget);
-      expect(find.text('Blocked EMI'), findsOneWidget);
+      // Option 1 three-box summary (EMI is part of total owed, never double-counted)
+      expect(find.text('Total owed'), findsOneWidget);
+      expect(find.text('In EMI'), findsOneWidget);
       expect(find.text('Bank limit left'), findsOneWidget);
 
-      // Inline active EMI cards and controls
+      // Inline active EMI cards and controls (including Edit & Post buttons)
       expect(find.text('Active EMIs (2)'), findsOneWidget);
       expect(find.text('Laptop 24M EMI'), findsOneWidget);
       expect(find.text('AC 6M EMI'), findsOneWidget);
       expect(find.text('+ EMI'), findsOneWidget);
       expect(find.byKey(const Key('post_emi_emi-1')), findsOneWidget);
       expect(find.byKey(const Key('post_emi_emi-2')), findsOneWidget);
+      expect(find.byKey(const Key('edit_emi_emi-1')), findsOneWidget);
+      expect(find.byKey(const Key('edit_emi_emi-2')), findsOneWidget);
 
       // No layout exceptions
       expect(tester.takeException(), isNull);

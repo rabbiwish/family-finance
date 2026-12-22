@@ -218,6 +218,13 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                             card: card,
                             cardName: acc?.name ?? card.bankName,
                           ),
+                          onEditEmi: (CreditCardEmi emi) =>
+                              showAddCreditCardEmiSheet(
+                                context,
+                                card: card,
+                                cardName: acc?.name ?? card.bankName,
+                                existingEmi: emi,
+                              ),
                           onPostEmi: (CreditCardEmi emi) =>
                               showPostEmiInstallmentSheet(
                                 context,
@@ -355,6 +362,7 @@ class _CardTile extends StatelessWidget {
     required this.locale,
     required this.onPay,
     required this.onAddEmi,
+    required this.onEditEmi,
     required this.onPostEmi,
     required this.onDeleteEmi,
     required this.onEdit,
@@ -372,6 +380,7 @@ class _CardTile extends StatelessWidget {
   final AppLocale locale;
   final VoidCallback onPay;
   final VoidCallback onAddEmi;
+  final void Function(CreditCardEmi) onEditEmi;
   final void Function(CreditCardEmi) onPostEmi;
   final void Function(CreditCardEmi) onDeleteEmi;
   final VoidCallback onEdit;
@@ -380,18 +389,21 @@ class _CardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasBill = status.billOutstandingPaisa > 0;
+    // Card ledger balance IS the total liability (regular spend + unbilled EMI principal).
+    // EMI is a breakdown inside total liability — never added on top of it!
+    final int totalLiabilityPaisa = status.owedPaisa < 0 ? 0 : status.owedPaisa;
     final int blockedEmiPaisa = activeEmis.fold<int>(
       0,
       (int sum, CreditCardEmi e) => sum + e.remainingPrincipalPaisa,
     );
-    final int totalExposurePaisa =
-        (status.owedPaisa < 0 ? 0 : status.owedPaisa) + blockedEmiPaisa;
+    final int regularNonEmiPaisa =
+        (totalLiabilityPaisa - blockedEmiPaisa).clamp(0, totalLiabilityPaisa);
     final int effectiveAvailablePaisa = card.creditLimitPaisa > 0
-        ? (card.creditLimitPaisa - totalExposurePaisa)
+        ? (card.creditLimitPaisa - totalLiabilityPaisa)
             .clamp(0, card.creditLimitPaisa)
         : 0;
     final double effectiveUtilization = card.creditLimitPaisa > 0
-        ? (totalExposurePaisa / card.creditLimitPaisa).clamp(0.0, 1.0)
+        ? (totalLiabilityPaisa / card.creditLimitPaisa).clamp(0.0, 1.0)
         : 0.0;
     final Color dueColor = status.isOverdue
         ? AppColors.expenseRed
@@ -414,7 +426,7 @@ class _CardTile extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: _Figure(
-                  label: tr(s, 'চলতি বকেয়া', 'Current owed'),
+                  label: tr(s, 'মোট দায়', 'Total owed'),
                   value: money(status.owedPaisa),
                   color: AppColors.expenseRed,
                 ),
@@ -422,7 +434,7 @@ class _CardTile extends StatelessWidget {
               if (blockedEmiPaisa > 0)
                 Expanded(
                   child: _Figure(
-                    label: tr(s, 'বাকি EMI', 'Blocked EMI'),
+                    label: tr(s, 'এর মধ্যে EMI', 'In EMI'),
                     value: money(blockedEmiPaisa),
                     color: const Color(0xFF7C3AED),
                   ),
@@ -451,7 +463,7 @@ class _CardTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             blockedEmiPaisa > 0
-                ? '${tr(s, 'মোট দায়', 'Total exposure')} ${money(totalExposurePaisa)} / ${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}'
+                ? '${tr(s, 'নন-EMI খরচ', 'Regular spend')} ${money(regularNonEmiPaisa)} + EMI ${money(blockedEmiPaisa)} · ${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}'
                 : '${tr(s, 'লিমিট', 'Limit')} ${money(card.creditLimitPaisa)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -623,7 +635,18 @@ class _CardTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            key: Key('edit_emi_${emi.id}'),
+                            tooltip: tr(s, 'এডিট', 'Edit'),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: busy ? null : () => onEditEmi(emi),
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.indigoStart,
+                            ),
+                          ),
                           IconButton(
                             tooltip: tr(s, 'মুছুন', 'Delete'),
                             visualDensity: VisualDensity.compact,

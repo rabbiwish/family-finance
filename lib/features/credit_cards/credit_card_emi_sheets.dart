@@ -15,14 +15,14 @@ import 'credit_card_emi_models.dart';
 import 'credit_card_emi_repository.dart';
 import 'credit_card_models.dart';
 
-/// Opens the Add / Convert Credit Card EMI bottom sheet.
-/// Supports BOTH:
-/// 1) Converting a purchase to EMI (with optional reversal from current bill)
-/// 2) Adding an already-running mid-cycle EMI from a bank statement (e.g. 7/24 or 4/6).
+/// Opens the Add / Edit Credit Card EMI bottom sheet.
+/// Supports BOTH creating a new EMI (converted purchase or already-running mid-cycle EMI)
+/// and editing an existing EMI plan.
 Future<bool?> showAddCreditCardEmiSheet(
   BuildContext context, {
   required CreditCard card,
   required String cardName,
+  CreditCardEmi? existingEmi,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -32,16 +32,24 @@ Future<bool?> showAddCreditCardEmiSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (BuildContext _) =>
-        _AddCreditCardEmiSheet(card: card, cardName: cardName),
+    builder: (BuildContext _) => _AddCreditCardEmiSheet(
+      card: card,
+      cardName: cardName,
+      existingEmi: existingEmi,
+    ),
   );
 }
 
 class _AddCreditCardEmiSheet extends ConsumerStatefulWidget {
-  const _AddCreditCardEmiSheet({required this.card, required this.cardName});
+  const _AddCreditCardEmiSheet({
+    required this.card,
+    required this.cardName,
+    this.existingEmi,
+  });
 
   final CreditCard card;
   final String cardName;
+  final CreditCardEmi? existingEmi;
 
   @override
   ConsumerState<_AddCreditCardEmiSheet> createState() =>
@@ -58,10 +66,29 @@ class _AddCreditCardEmiSheetState
   final TextEditingController _interestCtrl = TextEditingController(text: '0');
 
   bool _isConvertMode = true; // true = Convert Purchase, false = Ongoing EMI
-  bool _reverseFromBill = true;
   String? _expenseAccountId;
   bool _saving = false;
   String? _error;
+
+  bool get _isEditing => widget.existingEmi != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final CreditCardEmi? e = widget.existingEmi;
+    if (e != null) {
+      _isConvertMode = false;
+      _titleCtrl.text = e.title;
+      _principalCtrl.text = (e.principalPaisa / 100.0).toStringAsFixed(2);
+      _monthlyCtrl.text = (e.monthlyInstallmentPaisa / 100.0).toStringAsFixed(2);
+      _totalCtrl.text = e.totalInstallments.toString();
+      _billedCtrl.text = e.billedInstallments.toString();
+      _interestCtrl.text = e.defaultInterestPaisa > 0
+          ? (e.defaultInterestPaisa / 100.0).toStringAsFixed(2)
+          : '0';
+      _expenseAccountId = e.expenseAccountId;
+    }
+  }
 
   @override
   void dispose() {
@@ -177,20 +204,34 @@ class _AddCreditCardEmiSheetState
     });
 
     try {
-      await ref
-          .read(creditCardEmiRepositoryProvider)
-          .createEmi(
-            familyId: membership.family.id,
-            creditCardId: widget.card.id,
-            title: title,
-            principalPaisa: principal,
-            monthlyInstallmentPaisa: monthly,
-            totalInstallments: totalInst,
-            billedInstallments: billedInst,
-            defaultInterestPaisa: defaultInterest,
-            expenseAccountId: _expenseAccountId,
-            reverseFromBill: _isConvertMode && _reverseFromBill,
-          );
+      final CreditCardEmiRepository repo = ref.read(
+        creditCardEmiRepositoryProvider,
+      );
+      if (_isEditing) {
+        await repo.updateEmi(
+          emiId: widget.existingEmi!.id,
+          title: title,
+          principalPaisa: principal,
+          monthlyInstallmentPaisa: monthly,
+          totalInstallments: totalInst,
+          billedInstallments: billedInst,
+          defaultInterestPaisa: defaultInterest,
+          expenseAccountId: _expenseAccountId,
+        );
+      } else {
+        await repo.createEmi(
+          familyId: membership.family.id,
+          creditCardId: widget.card.id,
+          title: title,
+          principalPaisa: principal,
+          monthlyInstallmentPaisa: monthly,
+          totalInstallments: totalInst,
+          billedInstallments: billedInst,
+          defaultInterestPaisa: defaultInterest,
+          expenseAccountId: _expenseAccountId,
+          reverseFromBill: false,
+        );
+      }
       invalidateAfterEmiMutation(ref);
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -199,7 +240,11 @@ class _AddCreditCardEmiSheetState
         ..showSnackBar(
           SnackBar(
             content: Text(
-              bn ? '✓ ক্রেডিট কার্ড EMI যুক্ত হয়েছে!' : '✓ Credit Card EMI added!',
+              _isEditing
+                  ? (bn ? '✓ EMI প্ল্যান আপডেট হয়েছে!' : '✓ EMI plan updated!')
+                  : (bn
+                        ? '✓ ক্রেডিট কার্ড EMI যুক্ত হয়েছে!'
+                        : '✓ Credit Card EMI added!'),
             ),
             backgroundColor: AppColors.indigoStart,
             behavior: SnackBarBehavior.floating,
@@ -248,7 +293,13 @@ class _AddCreditCardEmiSheetState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        bn ? 'ক্রেডিট কার্ড EMI যোগ করুন' : 'Add Credit Card EMI',
+                        _isEditing
+                            ? (bn
+                                  ? 'ক্রেডিট কার্ড EMI এডিট করুন'
+                                  : 'Edit Credit Card EMI')
+                            : (bn
+                                  ? 'ক্রেডিট কার্ড EMI যোগ করুন'
+                                  : 'Add Credit Card EMI'),
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -419,42 +470,26 @@ class _AddCreditCardEmiSheetState
                 ),
               ),
             ),
-            if (_isConvertMode) ...<Widget>[
-              const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDFA),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.indigoStart.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: SwitchListTile(
-                    dense: true,
-                    value: _reverseFromBill,
-                    activeThumbColor: AppColors.indigoStart,
-                    title: Text(
-                      bn
-                          ? 'চলতি বিল থেকে মূল টাকা রিভার্স করুন'
-                          : 'Reverse lump-sum from current card bill',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      bn
-                          ? 'ব্যাংক যেহেতু মূল টাকা ফেরত দিয়ে EMI করেছে, এটি চালু রাখলে চলতি বিল সঠিক থাকবে'
-                          : 'Keeps current statement balance matched when bank reversed the purchase into EMI',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    onChanged: (bool v) => setState(() => _reverseFromBill = v),
-                  ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.indigoStart.withValues(alpha: 0.25),
                 ),
               ),
-            ],
+              child: Text(
+                bn
+                    ? 'EMI আপনার কার্ডের মোট দায়েরই অংশ — আলাদা করে দায় বাড়াবে না। মোট দায়ের মধ্যে কত টাকা EMI-তে ব্লক আছে তা এখানে আলাদাভাবে ট্র্যাক হবে।'
+                    : 'EMI is part of your card\'s total liability — it will never double-count your debt or available limit.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
             if (_error != null) ...<Widget>[
               const SizedBox(height: 8),
               Text(
