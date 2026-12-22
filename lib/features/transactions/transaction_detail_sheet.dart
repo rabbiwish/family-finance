@@ -8,6 +8,11 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/category_icon_resolver.dart';
+import '../credit_cards/credit_card_emi_models.dart';
+import '../credit_cards/credit_card_emi_repository.dart';
+import '../credit_cards/credit_card_emi_sheets.dart';
+import '../credit_cards/credit_card_models.dart';
+import '../credit_cards/credit_card_repository.dart';
 import '../dues/dues_models.dart';
 import '../dues/dues_repository.dart';
 import '../dues/dues_sheets.dart';
@@ -431,6 +436,60 @@ class _TransactionDetailSheetState
         widget.entry.txKind != TxKind.openingBalance &&
             widget.entry.txKind != TxKind.revaluation;
 
+    // Detect if this expense was paid via a Credit Card so we can offer
+    // Option 1: Purple Quick-Tenure "Convert to EMI" Card directly here.
+    FamilyAccount? creditCardAccount;
+    CreditCard? matchedCreditCard;
+    CreditCardEmi? linkedEmi;
+    if (widget.entry.txKind == TxKind.expense &&
+        widget.entry.status == EntryStatus.posted) {
+      for (final FamilyAccount acc in accounts) {
+        if (acc.subtype == AccountSubtype.creditCard &&
+            (acc.name == widget.entry.secondaryAccountName ||
+                widget.entry.fundingSplits.any(
+                  (FundingSplitDetail sp) => sp.accountId == acc.id,
+                ))) {
+          creditCardAccount = acc;
+          break;
+        }
+      }
+      if (creditCardAccount != null) {
+        final List<CreditCard> cards =
+            ref.watch(creditCardsProvider).value?.cards ?? const <CreditCard>[];
+        for (final CreditCard c in cards) {
+          if (c.accountId == creditCardAccount.id) {
+            matchedCreditCard = c;
+            break;
+          }
+        }
+        if (matchedCreditCard != null) {
+          final List<CreditCardEmi> emis =
+              ref.watch(creditCardEmisProvider).value ??
+                  const <CreditCardEmi>[];
+          for (final CreditCardEmi e in emis) {
+            if (e.sourceEntryId == widget.entry.id ||
+                (e.creditCardId == matchedCreditCard.id &&
+                    e.principalPaisa == widget.entry.amountPaisa)) {
+              linkedEmi = e;
+              break;
+            }
+          }
+        }
+      }
+    }
+    FamilyAccount? matchedCategoryAccount;
+    if (matchedCreditCard != null) {
+      final String targetCat =
+          normalizeCategorySearchText(widget.entry.primaryAccountName);
+      for (final FamilyAccount acc in accounts) {
+        if (acc.accountType == AccountType.expense &&
+            normalizeCategorySearchText(acc.name) == targetCat) {
+          matchedCategoryAccount = acc;
+          break;
+        }
+      }
+    }
+
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -766,6 +825,21 @@ class _TransactionDetailSheetState
                     ),
                   ),
                 ],
+                if (matchedCreditCard != null &&
+                    creditCardAccount != null &&
+                    (linkedEmi != null || me?.role == MemberRole.head)) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _ConvertToEmiBannerCard(
+                    card: matchedCreditCard,
+                    cardName: creditCardAccount.name,
+                    entry: widget.entry,
+                    linkedEmi: linkedEmi,
+                    categoryAccountId: matchedCategoryAccount?.id,
+                    symbol: symbol,
+                    locale: locale,
+                    isHead: me?.role == MemberRole.head,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (metadataAsync.isLoading && !metadataAsync.hasValue)
                   const Center(
@@ -902,6 +976,236 @@ class _TransactionDetailSheetState
       case TxKind.revaluation:
         return strings.isBengali ? 'ইকুইটি' : 'Equity';
     }
+  }
+}
+
+class _ConvertToEmiBannerCard extends StatelessWidget {
+  const _ConvertToEmiBannerCard({
+    required this.card,
+    required this.cardName,
+    required this.entry,
+    required this.linkedEmi,
+    required this.categoryAccountId,
+    required this.symbol,
+    required this.locale,
+    required this.isHead,
+  });
+
+  final CreditCard card;
+  final String cardName;
+  final JournalEntrySummary entry;
+  final CreditCardEmi? linkedEmi;
+  final String? categoryAccountId;
+  final String symbol;
+  final AppLocale locale;
+  final bool isHead;
+
+  Future<void> _openConvert(BuildContext context, int months) async {
+    final String initialTitle = entry.description.trim().isNotEmpty
+        ? entry.description.trim()
+        : entry.primaryAccountName;
+    await showAddCreditCardEmiSheet(
+      context,
+      card: card,
+      cardName: cardName,
+      initialTitle: initialTitle,
+      initialPrincipalPaisa: entry.amountPaisa,
+      initialTotalInstallments: months,
+      initialExpenseAccountId: categoryAccountId,
+      sourceEntryId: entry.id,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool bn = locale == AppLocale.bn;
+    final CreditCardEmi? emi = linkedEmi;
+
+    if (emi != null) {
+      final String billedStr = PaisaFormatter.toLocalizedDigits(
+        emi.billedInstallments.toString(),
+        locale,
+      );
+      final String totalStr = PaisaFormatter.toLocalizedDigits(
+        emi.totalInstallments.toString(),
+        locale,
+      );
+      final String monthlyStr = PaisaFormatter.format(
+        emi.monthlyInstallmentPaisa,
+        symbol: symbol,
+        locale: locale,
+      );
+      final String leftStr = PaisaFormatter.format(
+        emi.remainingPrincipalPaisa,
+        symbol: symbol,
+        locale: locale,
+      );
+      return InkWell(
+        key: const Key('tx_converted_emi_badge'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: isHead
+            ? () => showAddCreditCardEmiSheet(
+                  context,
+                  card: card,
+                  cardName: cardName,
+                  existingEmi: emi,
+                )
+            : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F3FF),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDDD6FE)),
+          ),
+          child: Row(
+            children: <Widget>[
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: Color(0xFF7C3AED),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      bn
+                          ? 'EMI-তে রূপান্তরিত ($billedStr/$totalStr কিস্তি)'
+                          : 'Converted to EMI ($billedStr/$totalStr)',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF5B21B6),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      bn
+                          ? 'মাসিক $monthlyStr · বাকি $leftStr'
+                          : 'Monthly $monthlyStr · Left $leftStr',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF6D28D9),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isHead)
+                const Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: Color(0xFF7C3AED),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    const List<int> quickTenures = <int>[3, 6, 12, 24];
+    return Container(
+      key: const Key('tx_convert_to_emi_card'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F3FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDDD6FE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          InkWell(
+            onTap: () => _openConvert(context, 12),
+            child: Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.credit_score_rounded,
+                  size: 18,
+                  color: Color(0xFF7C3AED),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        bn ? 'EMI-তে কনভার্ট করুন' : 'Convert to EMI',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF5B21B6),
+                        ),
+                      ),
+                      Text(
+                        bn
+                            ? 'মাস বাছলেই কিস্তি অটো হিসাব হয়ে যাবে'
+                            : 'Tap a tenure to auto-calculate monthly installments',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF6D28D9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: Color(0xFF7C3AED),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: quickTenures.map((int m) {
+              final String label = bn
+                  ? '${PaisaFormatter.toLocalizedDigits(m.toString(), locale)} মাস'
+                  : '${m}M';
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: m == quickTenures.last ? 0 : 6),
+                  child: InkWell(
+                    key: Key('emi_tenure_chip_$m'),
+                    borderRadius: BorderRadius.circular(9),
+                    onTap: () => _openConvert(context, m),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: m == 12 ? const Color(0xFF7C3AED) : Colors.white,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: m == 12
+                              ? const Color(0xFF7C3AED)
+                              : const Color(0xFFDDD6FE),
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: m == 12
+                              ? Colors.white
+                              : const Color(0xFF5B21B6),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
   }
 }
 

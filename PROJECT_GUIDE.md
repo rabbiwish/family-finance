@@ -778,3 +778,12 @@ Template for new entries:
 - **Flutter UI & Repository (`credit_card_emi_repository.dart`, `credit_card_emi_sheets.dart`, `credit_cards_screen.dart`):** Added `updateEmi`, added Edit mode (`existingEmi`) to `showAddCreditCardEmiSheet`, added inline Edit (`Icons.edit_outlined`) button on every EMI card, and fixed `CreditCardsScreen` math to display `Total Owed` / `In EMI` / `Bank Limit Left` (`Limit - Total Owed`) with a `Regular spend + EMI` breakdown below the bar.
 - **Release (`1.3.8+39`):** Bumped version to `1.3.8+39`, built Web PWA & `family-finance-1.3.8.apk`, published GitHub Release `v1.3.8`, synced live `app_remote_config` (`1.3.8`, build 39), and pushed to `origin/main`.
 **Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 246/246 passing; Web & Android APK builds both exited 0.
+
+
+### 2026-12-22 — Direct "Convert to EMI" Inside Transaction Detail Sheet (Option 1: Purple Quick-Tenure Card) + Release v1.3.9
+**Prompt (summary):** Owner requested a direct "Convert to EMI" action inside `TransactionDetailSheet` for Credit Card purchases so any card expense can be converted into EMI in 1 tap without re-typing or creating duplicate expenses, selecting **Option 1 — Purple Quick-Tenure Card (`3M · 6M · 12M · 24M`)**.
+**What was done:**
+- **Pre-filled EMI Conversion Sheet (`credit_card_emi_sheets.dart`):** Added `initialTitle`, `initialPrincipalPaisa`, `initialTotalInstallments`, `initialExpenseAccountId`, and `sourceEntryId` to `showAddCreditCardEmiSheet`, auto-computing the monthly installment on open.
+- **Option 1 Purple Quick-Tenure Card (`transaction_detail_sheet.dart`):** Automatically detects posted Credit Card expenses (`AccountSubtype.creditCard`) and displays `_ConvertToEmiBannerCard` with 4 quick tenure chips (`৩ মাস` · `৬ মাস` · `১২ মাস` · `২৪ মাস`) that open the pre-filled EMI sheet linked via `source_entry_id`. Once converted, replaces the CTA with a clickable `EMI-তে রূপান্তরিত (billed/total)` status badge that opens Edit EMI.
+- **Release (`1.3.9+40`):** Bumped version to `1.3.9+40`, built Web PWA & `family-finance-1.3.9.apk`, published GitHub Release `v1.3.9`, synced live `app_remote_config` (`1.3.9`, build 40), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` 247/247 passing (including new 360px `TransactionDetailSheet` Convert-to-EMI test in `test/credit_card_emi_test.dart`); Web & Android APK builds both exited 0.

@@ -12,6 +12,7 @@ import 'package:family_finance/features/credit_cards/credit_card_models.dart';
 import 'package:family_finance/features/credit_cards/credit_card_repository.dart';
 import 'package:family_finance/features/credit_cards/credit_cards_screen.dart';
 import 'package:family_finance/features/onboarding/onboarding_repository.dart';
+import 'package:family_finance/features/transactions/transaction_detail_sheet.dart';
 import 'package:family_finance/features/transactions/transactions_repository.dart';
 
 void main() {
@@ -229,6 +230,116 @@ void main() {
       expect(find.byKey(const Key('edit_emi_emi-2')), findsOneWidget);
 
       // No layout exceptions
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'TransactionDetailSheet shows Option 1 Purple Quick-Tenure Convert-to-EMI card for credit card expense at 360px',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const ActiveFamilyContext ctx = ActiveFamilyContext(
+        family: Family(
+          id: 'fam-1',
+          name: 'Haque Family',
+          currencyCode: 'BDT',
+          currencySymbol: '৳',
+        ),
+        member: FamilyMember(
+          id: 'mem-1',
+          familyId: 'fam-1',
+          userId: 'user-1',
+          displayName: 'Rokibul',
+          role: MemberRole.head,
+          isActive: true,
+        ),
+      );
+
+      const FamilyAccount cardAccount = FamilyAccount(
+        id: 'acc-card-1',
+        name: 'UCB Credit Card',
+        accountType: AccountType.liability,
+        subtype: AccountSubtype.creditCard,
+        balancePaisa: 7090080,
+      );
+
+      const FamilyAccount expAccount = FamilyAccount(
+        id: 'acc-exp-1',
+        name: 'Home Appliances',
+        accountType: AccountType.expense,
+        subtype: AccountSubtype.category,
+        balancePaisa: 1247530,
+      );
+
+      const CreditCard ucbCard = CreditCard(
+        id: 'card-1',
+        accountId: 'acc-card-1',
+        bankName: 'UCB Bank',
+        creditLimitPaisa: 20000000,
+        statementDay: 25,
+        dueDay: 10,
+        notes: '',
+      );
+
+      final JournalEntrySummary ovenTx = JournalEntrySummary(
+        id: 'tx-oven-1',
+        txKind: TxKind.expense,
+        status: EntryStatus.posted,
+        entryDate: DateTime(2026, 12, 9),
+        description: 'Sumi Oven',
+        amountPaisa: 1247530,
+        primaryAccountName: 'Home Appliances',
+        secondaryAccountName: 'UCB Credit Card',
+        createdByMemberId: 'mem-1',
+        attributedMemberId: 'mem-1',
+        attributedMemberName: 'Rokibul',
+        createdAt: DateTime(2026, 12, 9, 10, 0),
+      );
+
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localCacheServiceProvider.overrideWithValue(
+              LocalCacheService(prefs),
+            ),
+            currentMembershipProvider.overrideWith((Ref ref) async => ctx),
+            familyLedgerMetadataProvider.overrideWith(
+              (Ref ref) async => FamilyLedgerMetadata(
+                accounts: const <FamilyAccount>[cardAccount, expAccount],
+                members: <FamilyMember>[ctx.member],
+                maxLockedMonthEnd: null,
+              ),
+            ),
+            creditCardsProvider.overrideWith(
+              (Ref ref) async => const CreditCardsData(
+                cards: <CreditCard>[ucbCard],
+                linesByAccount: <String, List<CardLine>>{},
+              ),
+            ),
+            creditCardEmisProvider.overrideWith(
+              (Ref ref) async => const <CreditCardEmi>[],
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: TransactionDetailSheet(entry: ovenTx)),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tx_convert_to_emi_card')), findsOneWidget);
+      expect(find.byKey(const Key('emi_tenure_chip_3')), findsOneWidget);
+      expect(find.byKey(const Key('emi_tenure_chip_6')), findsOneWidget);
+      expect(find.byKey(const Key('emi_tenure_chip_12')), findsOneWidget);
+      expect(find.byKey(const Key('emi_tenure_chip_24')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

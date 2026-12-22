@@ -23,6 +23,11 @@ Future<bool?> showAddCreditCardEmiSheet(
   required CreditCard card,
   required String cardName,
   CreditCardEmi? existingEmi,
+  String? initialTitle,
+  int? initialPrincipalPaisa,
+  int? initialTotalInstallments,
+  String? initialExpenseAccountId,
+  String? sourceEntryId,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -36,6 +41,11 @@ Future<bool?> showAddCreditCardEmiSheet(
       card: card,
       cardName: cardName,
       existingEmi: existingEmi,
+      initialTitle: initialTitle,
+      initialPrincipalPaisa: initialPrincipalPaisa,
+      initialTotalInstallments: initialTotalInstallments,
+      initialExpenseAccountId: initialExpenseAccountId,
+      sourceEntryId: sourceEntryId,
     ),
   );
 }
@@ -45,11 +55,21 @@ class _AddCreditCardEmiSheet extends ConsumerStatefulWidget {
     required this.card,
     required this.cardName,
     this.existingEmi,
+    this.initialTitle,
+    this.initialPrincipalPaisa,
+    this.initialTotalInstallments,
+    this.initialExpenseAccountId,
+    this.sourceEntryId,
   });
 
   final CreditCard card;
   final String cardName;
   final CreditCardEmi? existingEmi;
+  final String? initialTitle;
+  final int? initialPrincipalPaisa;
+  final int? initialTotalInstallments;
+  final String? initialExpenseAccountId;
+  final String? sourceEntryId;
 
   @override
   ConsumerState<_AddCreditCardEmiSheet> createState() =>
@@ -87,6 +107,21 @@ class _AddCreditCardEmiSheetState
           ? (e.defaultInterestPaisa / 100.0).toStringAsFixed(2)
           : '0';
       _expenseAccountId = e.expenseAccountId;
+    } else {
+      if (widget.initialTitle != null && widget.initialTitle!.trim().isNotEmpty) {
+        _titleCtrl.text = widget.initialTitle!.trim();
+      }
+      if (widget.initialTotalInstallments != null &&
+          widget.initialTotalInstallments! >= 2) {
+        _totalCtrl.text = widget.initialTotalInstallments!.toString();
+      }
+      if (widget.initialPrincipalPaisa != null &&
+          widget.initialPrincipalPaisa! > 0) {
+        _principalCtrl.text =
+            (widget.initialPrincipalPaisa! / 100.0).toStringAsFixed(2);
+        _autoComputeMonthly();
+      }
+      _expenseAccountId = widget.initialExpenseAccountId;
     }
   }
 
@@ -229,6 +264,7 @@ class _AddCreditCardEmiSheetState
           billedInstallments: billedInst,
           defaultInterestPaisa: defaultInterest,
           expenseAccountId: _expenseAccountId,
+          sourceEntryId: widget.sourceEntryId,
           reverseFromBill: false,
         );
       }
