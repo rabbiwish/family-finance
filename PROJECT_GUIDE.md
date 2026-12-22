@@ -895,3 +895,8 @@ Template for new entries:
 **Prompt (summary):** "What other features can be added?"
 **What was done:** Replied with the remaining ideas (offline entry, home widget, kids' allowance, approval for large expenses, income-tax helper, Play Store readiness) plus new ones (12-month category trends, emergency-fund tracker, loan payoff planner, family members' own spending limits). Nothing added to `PLAN.md` until the owner picks.
 **Verification / notes:** —
+
+### 2026-12-22 — Add ideas 1, 2, 3 and 7 to the plan
+**Prompt (summary):** "1, 2, 3, 7" (from round-3 suggestions).
+**What was done:** `PLAN.md`: #13 offline entry queue, #14 Android home-screen widget, #15 12-month category trend, #16 loan payoff planner. Plan only; waiting for "কোড করো".
+**Verification / notes:** —
