@@ -959,3 +959,13 @@ Template for new entries:
 **Prompt (summary):** Would adding free / open-model APIs (DeepSeek, NVIDIA, Kimi, Groq, OpenRouter and others) give faster replies?
 **What was done:** Compared the official limits, prices and data terms; added `PLAN.md` #23 (Groq as text backup, conditional). No code changed.
 **Verification / notes:** `ai_assistant_events` is still empty, so there is no measured reason yet for Gemini's slowness. Official pages read for Groq, Cerebras, OpenRouter, DeepSeek, Gemini and Kimi. Provider limits change often: check again before coding.
+
+### 2026-12-23 — Groq as second AI provider + speed test (PLAN #23) + 1.5.0
+**Prompt (summary):** "Start" (code the backup provider from the analysis).
+**What was done:**
+- **Server:** `ai-assistant-v2/groq.ts` translates between Gemini's and Groq's (OpenAI) formats, streaming and tool calls included. Models `openai/gpt-oss-120b`, then `gpt-oss-20b`. Typed questions only; voice and photos stay with Gemini. Groq gets a shorter prompt: only categories used in the last six months or named in the question (about 3,200 tokens instead of 4,400, measured on a synthetic family of the same size).
+- **Order:** "Gemini first" (default: Groq starts after 2.5 s of silence or an error) or "Groq first". A used-up Groq limit falls back to Gemini.
+- **Database:** migration `202612030052_ai_backup_provider.sql`: `app_ai_backup_provider` plus `admin_get/save/delete_ai_backup`. Separate from `app_ai_api_keys` because the older functions send every key there to Google. The key can be written but never read back.
+- **App:** Super Admin card "দ্বিতীয় AI: Groq" (`ai_backup_provider_card.dart`): key, on/off, order, 7-day averages, and a speed + Bengali test on five sample sentences (no family data).
+- Version **1.5.0+51**. `web/privacy.html` names Groq.
+**Verification / notes:** live rollback test: non-admin refused, wrong key refused, key not readable, owner still sees 161 accounts. 22 Node and 284 Flutter tests pass. **No real Groq or Gemini v2 answer has been seen yet**: Groq is off until the owner adds a key, and `ai_assistant_events` is still empty.

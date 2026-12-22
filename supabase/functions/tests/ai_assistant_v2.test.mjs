@@ -1,8 +1,9 @@
 // Run: node --test supabase/functions/tests/ai_assistant_v2.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { scoreSamples } from '../ai-assistant-v2/groq.ts';
 import {
-  buildCandidates, converse, DATA_MARK, Health, parseData, repairData, ReplySplitter,
+  askJson, buildCandidates, converse, DATA_MARK, Health, parseData, repairData, ReplySplitter,
 } from '../ai-assistant-v2/gemini.ts';
 import {
   buildSnapshot, Codes, resolveActions, resolveData, runTool, shiftMonth,
@@ -174,7 +175,8 @@ function context(over = {}) {
     rpc: async (name, params) => { calls.push([name, params]); return over[name]; },
     select: async (t) => over[t] ?? [],
   };
-  const snap = buildSnapshot(ctx, {
+  const { full: snap, short } = buildSnapshot(ctx, {
+    usedNames: new Set(['বাজার']), question: over.question ?? '',
     accounts: [
       { id: 'w-1', name: 'Cash', account_type: 'ASSET', subtype: 'CASH', owner_member_id: 'm-1' },
       { id: 'w-2', name: 'Bank', account_type: 'ASSET', subtype: 'BANK' },
@@ -186,7 +188,7 @@ function context(over = {}) {
     prev: {}, budgets: { categories: [{ name: 'বাজার', budget_paisa: 900000, spent_paisa: 1 }] },
     recent: { entries: [entry] }, dues: [], goals: [{ id: 'g-1', title: 'হজ্ব' }],
   });
-  return { ctx, snap, calls };
+  return { ctx, snap, short, calls };
 }
 
 test('snapshot shows balances, budgets and codes in taka', () => {
@@ -243,6 +245,73 @@ test('chart and entries come from real data only', () => {
   assert.deepEqual(d.follow_ups, ['a', 'b', 'c']);
   assert.equal(resolveData(ctx, { chart: { ref: 'R9' } }).chart, null);
   assert.deepEqual(resolveData(ctx, null).actions, []);
+});
+
+const GROQ = { key: { id: 'groq', apiKey: 'gsk_x', provider: 'GROQ' }, first: false };
+const isGroq = (url) => String(url).includes('api.groq.com');
+const oa = (delta) => ({ choices: [{ delta }] });
+
+test('backup order: second by default, first when chosen', () => {
+  const order = (first) => buildCandidates(['a', 'b'], [{ id: '1', apiKey: 'x' }], new Health(), 0, { ...GROQ, first }).map((c) => c.model);
+  assert.deepEqual(order(false), ['a', 'openai/gpt-oss-120b', 'b', 'openai/gpt-oss-20b']);
+  assert.deepEqual(order(true), ['openai/gpt-oss-120b', 'a', 'b', 'openai/gpt-oss-20b']);
+  assert.equal(buildCandidates([], [], new Health(), 0, GROQ).length, 2);
+});
+
+test('Groq answers when Gemini is silent, with the short system text', async () => {
+  let sent;
+  const { r, attempts } = await run((url, init) => {
+    if (!isGroq(url)) return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('x'))));
+    sent = { auth: init.headers.Authorization, ...JSON.parse(init.body) };
+    return Promise.resolve(sse([oa({ role: 'assistant', content: '' }), oa({ content: 'হ্যাঁ ' }), oa({ content: `ঠিক${DATA_MARK}{"follow_ups":["ক"]}` })]));
+  }, { backup: GROQ, compactSystem: 'SHORT', tools: [{ functionDeclarations: [{ name: 't', description: 'd', parameters: { type: 'OBJECT', properties: { type: { type: 'STRING' } } } }] }] });
+  assert.equal(r.text, 'হ্যাঁ ঠিক');
+  assert.deepEqual(r.data, { follow_ups: ['ক'] });
+  assert.equal(sent.auth, 'Bearer gsk_x');
+  assert.deepEqual(sent.messages[0], { role: 'system', content: 'SHORT' });
+  assert.deepEqual(sent.tools[0].function.parameters, { type: 'object', properties: { type: { type: 'string' } } });
+  assert.ok(attempts.some((a) => a.key === 2 && a.outcome === 'first_token'));
+});
+
+test('Groq tool calls in fragments, then Gemini can finish the same talk', async () => {
+  const bodies = [];
+  const { r } = await run(async (url, init) => {
+    const b = JSON.parse(init.body);
+    bodies.push([isGroq(url), b]);
+    if (isGroq(url)) {
+      return b.messages.length > 2 ? new Response('too large', { status: 413 }) : sse([
+        oa({ tool_calls: [{ index: 0, id: 'z', function: { name: 'one', arguments: '{"a"' } }] }),
+        oa({ tool_calls: [{ index: 0, function: { arguments: ':1}' } }, { index: 1, function: { name: 'two', arguments: '' } }] }),
+      ]);
+    }
+    return sse([chunk({ text: 'শেষ' })]);
+  }, { backup: { ...GROQ, first: true }, hedgeMs: 1000, runTool: async (c) => c });
+  assert.equal(r.text, 'শেষ');
+  const again = bodies[1][1].messages;
+  assert.deepEqual(again[2].tool_calls.map((c) => c.id), ['call_1_0', 'call_1_1']);
+  assert.equal(again[3].tool_call_id, 'call_1_0');
+  assert.equal(again[3].content, '{"name":"one","args":{"a":1}}');
+  const gem = bodies.at(-1)[1].contents;
+  assert.equal(gem[1].parts[0].thoughtSignature, 'skip_thought_signature_validator');
+});
+
+test('repair and speed test speak to Groq in its own format', async () => {
+  const f = async (url, init) => {
+    assert.ok(isGroq(url));
+    assert.equal(JSON.parse(init.body).response_format.type, 'json_object');
+    return Response.json({ choices: [{ message: { content: '{"items":[{"taka":2500,"kind":"EXPENSE"},{"taka":1,"kind":"INCOME"}]}' } }] });
+  };
+  const d = await askJson('openai/gpt-oss-120b', GROQ.key, 'S', [{ role: 'user', parts: [{ text: 'q' }] }], f, 500);
+  assert.equal(scoreSamples(d), 1);
+  assert.equal(scoreSamples(null), 0);
+  await assert.rejects(askJson('m', GROQ.key, 'S', [], async () => new Response('bad key', { status: 401 }), 500), (e) => e.status === 401);
+});
+
+test('short list keeps used and mentioned categories, same codes', () => {
+  assert.match(context().short, /E1=বাজার/);
+  assert.doesNotMatch(context().short, /I1=বেতন/);
+  assert.match(context({ question: 'বেতনের টাকা পেলাম' }).short, /I1=বেতন/);
+  assert.match(context().snap, /I1=বেতন/);
 });
 
 test('months roll over the year', () => {

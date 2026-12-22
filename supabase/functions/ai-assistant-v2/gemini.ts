@@ -2,6 +2,8 @@
 // mid-answer recovery and a text / DATA splitter. No Deno-only APIs, so it is
 // unit tested with Node (supabase/functions/tests).
 
+import { GROQ_MODELS, groqChunks, groqRequest, groqText } from './groq.ts';
+
 export const DATA_MARK = '###DATA###';
 
 export type Part = Record<string, unknown>;
@@ -12,6 +14,12 @@ export interface Content {
 export interface ApiKey {
   id: string | null;
   apiKey: string;
+  provider?: 'GROQ';
+}
+/** A second provider for text questions; `first` puts it ahead of Gemini. */
+export interface Backup {
+  key: ApiKey;
+  first: boolean;
 }
 export interface Attempt {
   model: string;
@@ -72,6 +80,7 @@ export function buildCandidates(
   keys: ApiKey[],
   health: Health,
   now = Date.now(),
+  backup?: Backup,
 ): Candidate[] {
   const all: Candidate[] = [];
   for (let k = 0; k < keys.length; k++) {
@@ -79,6 +88,15 @@ export function buildCandidates(
       const keyIndex = (m + k) % keys.length;
       all.push({ model, key: keys[keyIndex], keyIndex });
     });
+  }
+  if (backup) {
+    const [best, small] = GROQ_MODELS.map((model) => ({
+      model,
+      key: backup.key,
+      keyIndex: keys.length,
+    }));
+    all.splice(backup.first ? 0 : 1, 0, best);
+    all.splice(3, 0, small);
   }
   const healthy = all.filter((c) => !health.isCool(c.model, c.key, now));
   const cooling = all.filter((c) => health.isCool(c.model, c.key, now));
@@ -151,6 +169,10 @@ export interface Caller {
 const endpoint = (model: string, method: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`;
 
+const allowsTools = (body: Record<string, unknown>): boolean =>
+  (body.toolConfig as { functionCallingConfig?: { mode?: string } } | undefined)
+    ?.functionCallingConfig?.mode !== 'NONE';
+
 /** Opens one stream and waits until it has produced real content. */
 async function openStream(
   c: Candidate,
@@ -158,6 +180,7 @@ async function openStream(
   caller: Caller,
   timing: Timing,
   controller: AbortController,
+  compactSystem?: string,
 ): Promise<OpenStream> {
   const started = Date.now();
   const note = (outcome: string, status?: number, detail?: string) =>
@@ -174,11 +197,21 @@ async function openStream(
     return await withTimeout(
       (async () => {
         for (let round = 0; round < 2; round++) {
-          const thinking = caller.health.thinkingAllowed(c.model)
+          const groq = c.key.provider === 'GROQ';
+          const thinking = !groq && caller.health.thinkingAllowed(c.model)
             ? thinkingConfig(c.model)
             : undefined;
-          const res = await caller.fetchFn(
-            `${endpoint(c.model, 'streamGenerateContent')}?alt=sse`,
+          const res = await caller.fetchFn(...(groq
+            ? groqRequest({
+                model: c.model,
+                apiKey: c.key.apiKey,
+                system: compactSystem ?? '',
+                contents: body.contents as Record<string, unknown>[],
+                tools: allowsTools(body) ? (body.tools as Record<string, unknown>[]) : [],
+                stream: true,
+                signal: controller.signal,
+              })
+            : [`${endpoint(c.model, 'streamGenerateContent')}?alt=sse`,
             {
               method: 'POST',
               headers: {
@@ -193,8 +226,7 @@ async function openStream(
                   ...(thinking ? { thinkingConfig: thinking } : {}),
                 },
               }),
-            },
-          );
+            }] as [string, RequestInit]));
           if (res.status === 400 && thinking) {
             await res.text().catch(() => '');
             caller.health.disableThinking(c.model);
@@ -203,7 +235,7 @@ async function openStream(
           if (!res.ok || !res.body) {
             throw new GeminiError(await res.text().catch(() => ''), res.status || 502);
           }
-          const rest = sseJson(res.body);
+          const rest = groq ? groqChunks(sseJson(res.body)) : sseJson(res.body);
           while (true) {
             const next = await rest.next();
             if (next.done) throw new GeminiError('empty answer', 502);
@@ -229,7 +261,7 @@ async function openStream(
     } else {
       controller.abort();
       note(status === 504 ? 'timeout' : 'error', status, String((e as Error)?.message ?? e));
-      const cool = status === 404 ? 3_600_000 : status === 429 ? 60_000 : status === 401 || status === 403 ? 600_000 : 45_000;
+      const cool = status === 404 ? 3_600_000 : status === 429 || status === 413 ? 60_000 : status === 401 || status === 403 ? 600_000 : 45_000;
       if (status !== 400) caller.health.cool(c.model, c.key, cool);
     }
     throw e;
@@ -245,6 +277,7 @@ export function raceStream(
   body: Record<string, unknown>,
   caller: Caller,
   timing: Timing,
+  compactSystem?: string,
 ): Promise<OpenStream> {
   return new Promise((resolve, reject) => {
     const running = new Set<AbortController>();
@@ -265,7 +298,7 @@ export function raceStream(
       }
       const controller = new AbortController();
       running.add(controller);
-      openStream(c, body, caller, timing, controller).then(
+      openStream(c, body, caller, timing, controller, compactSystem).then(
         (stream) => {
           running.delete(controller);
           if (settled) {
@@ -373,6 +406,9 @@ export interface ConversationInput {
   stallMs: number;
   totalMs: number;
   maxToolRounds: number;
+  backup?: Backup;
+  /** Shorter system text for the backup's small per-minute limit. */
+  compactSystem?: string;
 }
 export interface ConversationResult {
   text: string;
@@ -400,7 +436,9 @@ export async function converse(input: ConversationInput): Promise<ConversationRe
       toolConfig: { functionCallingConfig: { mode: allowTools ? 'AUTO' : 'NONE' } },
       generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
     };
-    let queue = buildCandidates(input.models, input.keys, input.caller.health);
+    let queue = buildCandidates(
+      input.models, input.keys, input.caller.health, Date.now(), input.backup,
+    );
     if (winner && !input.caller.health.isCool(winner.model, winner.key)) {
       // Thought signatures belong to the model that wrote them: stay with it.
       const w = winner;
@@ -411,7 +449,7 @@ export async function converse(input: ConversationInput): Promise<ConversationRe
       firstChunkMs: input.firstChunkMs,
       stallMs: input.stallMs,
       deadlineAt,
-    });
+    }, input.compactSystem);
     winner = stream.candidate;
     const splitter = new ReplySplitter();
     const modelParts: Part[] = [];
@@ -497,35 +535,68 @@ export async function converse(input: ConversationInput): Promise<ConversationRe
   }
 }
 
-/** One short JSON-only call, used when the DATA block is missing or broken. */
+/** One short JSON-only question to one model. Throws with the real reason. */
+export async function askJson(
+  model: string,
+  key: ApiKey,
+  system: string,
+  contents: Content[],
+  fetchFn: typeof fetch,
+  timeoutMs: number,
+): Promise<Record<string, unknown> | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const groq = key.provider === 'GROQ';
+  try {
+    const res = await fetchFn(...(groq
+      ? groqRequest({
+          model, apiKey: key.apiKey, system, contents: contents as unknown as Record<string, unknown>[],
+          stream: false, json: true, signal: controller.signal,
+        })
+      : [endpoint(model, 'generateContent'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.apiKey },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents,
+            generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+          }),
+        }] as [string, RequestInit]));
+    if (!res.ok) throw new GeminiError(await res.text().catch(() => ''), res.status);
+    const json = await res.json();
+    return parseData(
+      groq ? groqText(json) : partsOf(json).map((p) => String(p.text ?? '')).join(''),
+    );
+  } catch (e) {
+    if (controller.signal.aborted) throw new GeminiError('no answer in time', 504);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Used when the DATA block is missing or broken. */
 export async function repairData(
   result: ConversationResult,
   system: string,
   fetchFn: typeof fetch,
   timeoutMs: number,
 ): Promise<Record<string, unknown> | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchFn(endpoint(result.model, 'generateContent'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': result.key.apiKey },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [
-          ...result.contents.filter((c) =>
-            c.parts.every((p) => !p.functionCall && !p.functionResponse)),
-          { role: 'user', parts: [{ text: 'Return only the DATA JSON object for your last reply.' }] },
-        ],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' },
-      }),
-    });
-    if (!res.ok) return null;
-    return parseData(partsOf(await res.json()).map((p) => String(p.text ?? '')).join(''));
+    return await askJson(
+      result.model,
+      result.key,
+      system,
+      [
+        ...result.contents.filter((c) =>
+          c.parts.every((p) => !p.functionCall && !p.functionResponse)),
+        { role: 'user', parts: [{ text: 'Return only the DATA JSON object for your last reply.' }] },
+      ],
+      fetchFn,
+      timeoutMs,
+    );
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }

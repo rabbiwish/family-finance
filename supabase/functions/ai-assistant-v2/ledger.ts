@@ -350,10 +350,26 @@ export interface SnapshotInput {
   recent: Row;
   dues: Row[];
   goals: Row[];
+  /** Names of categories used lately, and the question, for the short form. */
+  usedNames?: Set<string>;
+  question?: string;
 }
 
-/** Codes plus the few live numbers most questions need. */
-export function buildSnapshot(ctx: LedgerContext, d: SnapshotInput): string {
+/** Does any longer word of the question appear in the category name? */
+function mentioned(name: string, question: string): boolean {
+  const lower = name.toLowerCase();
+  return question
+    .toLowerCase()
+    .split(/[\s,.;:!?।()"']+/)
+    .some((w) => w.length >= 3 && (lower.includes(w) || (w.length >= 5 && lower.includes(w.slice(0, 4)))));
+}
+
+/** Codes plus the few live numbers most questions need. `short` lists only
+ *  the categories the family uses or the question names. */
+export function buildSnapshot(
+  ctx: LedgerContext,
+  d: SnapshotInput,
+): { full: string; short: string } {
   const { codes } = ctx;
   const memberName = new Map<string, string>();
   const members = d.members.map((m) => {
@@ -366,6 +382,10 @@ export function buildSnapshot(ctx: LedgerContext, d: SnapshotInput): string {
   const wallets: string[] = [];
   const expenses: string[] = [];
   const incomes: string[] = [];
+  const shortExpenses: string[] = [];
+  const shortIncomes: string[] = [];
+  const keep = (name: string) =>
+    (d.usedNames?.has(name) ?? true) || mentioned(name, d.question ?? '');
   let liquid = 0;
   for (const a of d.accounts) {
     const id = s(a.id);
@@ -385,9 +405,13 @@ export function buildSnapshot(ctx: LedgerContext, d: SnapshotInput): string {
         `${codes.account('W', id)}=${s(a.name)}(${sub},${owner}${bal == null ? '' : `,${taka(bal)}`})`,
       );
     } else if (a.account_type === 'EXPENSE') {
-      expenses.push(`${codes.account('E', id)}=${s(a.name)}`);
+      const line = `${codes.account('E', id)}=${s(a.name)}`;
+      expenses.push(line);
+      if (keep(s(a.name))) shortExpenses.push(line);
     } else if (a.account_type === 'INCOME') {
-      incomes.push(`${codes.account('I', id)}=${s(a.name)}`);
+      const line = `${codes.account('I', id)}=${s(a.name)}`;
+      incomes.push(line);
+      if (keep(s(a.name))) shortIncomes.push(line);
     }
   }
 
@@ -421,14 +445,22 @@ export function buildSnapshot(ctx: LedgerContext, d: SnapshotInput): string {
       })),
     )}`,
   ];
-  return `CODES
+  const render = (e: string[], i: string[], note: string) => `CODES
 Members: ${members.join(', ')}
 Wallets: ${wallets.join(', ')}
-Expense categories: ${expenses.join(', ')}
-Income categories: ${incomes.join(', ')}
+Expense categories: ${e.join(', ')}
+Income categories: ${i.join(', ')}${note}
 
 LIVE NUMBERS (taka)
 ${lines.join('\n')}`;
+  return {
+    full: render(expenses, incomes, ''),
+    short: render(
+      shortExpenses,
+      shortIncomes,
+      '\nThe family has more categories than these. If none fits, leave category out; the user will pick it.',
+    ),
+  };
 }
 
 export function instructions(p: {
