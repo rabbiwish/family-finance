@@ -855,3 +855,8 @@ Template for new entries:
 **Prompt (summary):** "What other features can we work on?"
 **What was done:** Checked the code for what does not exist yet (no app lock/biometrics, no CSV/Excel export or backup, no Android home-screen widget, no offline write queue, no budget-limit alerts, no income-tax helper) and replied with a short list of suggestions; nothing added to `PLAN.md` until the owner picks. Noted that PLAN #1 (faster deploy workflow) is now doable: the `gh` login on this PC has the `workflow` scope.
 **Verification / notes:** —
+
+### 2026-12-22 — Add suggestions 1, 2 and 10 to the plan
+**Prompt (summary):** "Put 1, 2 and 10 in the plan."
+**What was done:** `PLAN.md`: new #8 app lock (fingerprint/PIN), new #9 budget alerts at 80 %/100 %, and #1 (faster web deploy) marked unblocked. Plan only; waiting for "কোড করো".
+**Verification / notes:** —
