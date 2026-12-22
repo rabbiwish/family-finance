@@ -875,3 +875,8 @@ Template for new entries:
 **Prompt (summary):** "What other features can be added?"
 **What was done:** Re-checked the code (still none of: CSV/Excel export or backup, offline write queue, Android home widget, monthly summary push, income-tax helper, kids' allowance, calendar view) and replied with the remaining and new suggestions. Nothing added to `PLAN.md` until the owner picks.
 **Verification / notes:** —
+
+### 2026-12-22 — Add ideas 1, 4 and 5 to the plan
+**Prompt (summary):** "Put 1, 4 and 5 in the plan."
+**What was done:** `PLAN.md`: #10 Excel/CSV export + JSON backup, #11 calendar view of daily spend, #12 monthly summary push on the 1st. Plan only; waiting for "কোড করো".
+**Verification / notes:** —
