@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../offline/offline_sync.dart';
+import '../reports/year_review_screen.dart';
+import '../settings/member_limits_screen.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -204,6 +206,8 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 14),
         ],
         const OfflineQueueBanner(),
+        const MemberLimitHomeCard(),
+        const YearReviewHomeCard(),
         const AutoBankInboxBanner(),
         const CloudSmsInboxBanner(),
         HomeTodoCard(

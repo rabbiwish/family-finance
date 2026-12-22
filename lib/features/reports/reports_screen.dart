@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
@@ -475,6 +476,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('reports_year_review_button'),
+          onPressed: () => context.push('/year-review'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.celebration_outlined, size: 19),
+          label: Text(strings.isBengali ? 'বছরের সারাংশ' : 'Year in review'),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

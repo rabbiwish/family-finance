@@ -105,7 +105,7 @@ async function getGoogleFcmAccessToken(
 // Called by the database trigger `_budget_alert_after_line` (via pg_net) right
 // after a budget alert notification row is created. No user JWT: the request
 // only names a notification id, and the function sends a push only for a
-// fresh (<= 10 min) FAMILY 'ALERT' or 'REMINDER' notification (budget alerts, monthly summary) that has not been pushed yet,
+// fresh (<= 10 min) FAMILY or USER 'ALERT' or 'REMINDER' notification (budget alerts, monthly summary) that has not been pushed yet,
 // so a repeated or forged call cannot send anything new.
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
@@ -141,11 +141,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .update({ push_failed_count: -1 })
     .eq('id', notificationId)
     .in('category', ['ALERT', 'REMINDER'])
-    .eq('target_type', 'FAMILY')
+    .in('target_type', ['FAMILY', 'USER'])
     .eq('push_sent_count', 0)
     .eq('push_failed_count', 0)
     .gte('created_at', freshSince)
-    .select('id, title, body, category, target_id, action_route')
+    .select('id, title, body, category, target_type, target_id, action_route')
     .maybeSingle();
   if (claimErr) {
     return jsonResponse({ error: claimErr.message }, 500);
@@ -158,7 +158,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .from('device_push_tokens')
     .select('id, token')
     .eq('is_active', true)
-    .eq('family_id', claimed.target_id);
+    .eq(claimed.target_type === 'USER' ? 'user_id' : 'family_id', claimed.target_id);
   if (tokenErr) {
     return jsonResponse({ error: tokenErr.message }, 500);
   }

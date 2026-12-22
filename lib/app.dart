@@ -10,6 +10,7 @@ import 'core/theme/app_theme.dart';
 import 'features/admin_control/app_control_models.dart';
 import 'features/app_lock/app_lock.dart';
 import 'features/home_widget/home_widget_sync.dart';
+import 'features/settings/member_limits_screen.dart';
 import 'features/offline/offline_sync.dart';
 import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
@@ -37,6 +38,7 @@ import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
 import 'features/planning/planning_hub_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/reports/year_review_screen.dart';
 import 'features/planning/project_detail_screen.dart';
 import 'features/planning/shopping_list_detail_screen.dart';
 import 'features/reconciliation/daily_cash_reconciliation_screen.dart';
@@ -174,6 +176,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
           accountId: state.pathParameters['id'] ?? '',
           initialYearMonth: state.uri.queryParameters['month'],
         ),
+      ),
+      GoRoute(
+        path: '/year-review',
+        builder: (BuildContext context, GoRouterState state) =>
+            YearReviewScreen(
+              initialYear: int.tryParse(state.uri.queryParameters['year'] ?? ''),
+            ),
+      ),
+      GoRoute(
+        path: '/member-limits',
+        builder: (BuildContext context, GoRouterState state) =>
+            const MemberLimitsScreen(),
       ),
       GoRoute(
         path: '/loans',

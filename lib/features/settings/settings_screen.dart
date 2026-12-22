@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_lock/app_lock_settings_tile.dart';
 import 'budget_alerts_tile.dart';
+import 'delete_account_tile.dart';
+import 'member_limits_screen.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -686,6 +688,7 @@ class SettingsScreen extends ConsumerWidget {
                           },
                         ),
                         const BudgetAlertsSwitchTile(),
+                        const MemberLimitsSettingsTile(),
                         const AppLockSettingsTile(),
                         if (!kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.android)
@@ -889,6 +892,8 @@ class SettingsScreen extends ConsumerWidget {
                     icon: const Icon(Icons.logout_rounded),
                     label: Text(strings.logout),
                   ),
+                  const SizedBox(height: 8),
+                  const Center(child: DeleteAccountButton()),
                 ],
               ),
             ),
