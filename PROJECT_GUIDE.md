@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.3.0** (build 31), https://github.com/rabbiwish/family-finance/releases/tag/v1.3.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.3.0/family-finance-1.3.0.apk).
+Latest built APK: **1.4.4** (build 45), https://gofile.io/d/7Y1froeK.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -840,3 +840,8 @@ Template for new entries:
 - **Housekeeping:** `.gitignore` now ignores `*.apk` and `supabase/.temp/`. Duplicate migration numbers removed by renumbering in the same order: 022 transfer_fees→023, 023 account_statement→024, 023 personal_dues→025, 024 account_card_colors→026, 024 edit_personal_due→027, 025…040 → 028…043 (older guide entries keep the old numbers).
 - **Not changed:** Supabase's migration history (only 14 rows, timestamp versions) does not match the repo's numbered files, so **do not run `supabase db push`** (it would try to re-apply everything); keep applying new migrations through the Supabase MCP `apply_migration`. Leaked-password protection must be switched on by the owner in the Supabase dashboard (Authentication → Providers/Policies → "Prevent use of leaked passwords"; may need the Pro plan). No app code changed, so no new APK; 1.4.3 stays current.
 **Verification / notes:** advisor now lists only the 4 intended signed-out functions; rolled-back test: the head can still record a ধার-দেনা entry under the `authenticated` role; one EMI overload remains; `revalue_precious_metal` contains the head check; Edge Functions use the service role for the AI-key RPCs; analyze clean, 247/247 tests pass.
+
+### 2026-12-22 — APK 1.4.4 anyway
+**Prompt (summary):** "Build a new APK anyway and give the link."
+**What was done:** Bumped to **1.4.4+45** (`pubspec.yaml`, `kAppVersionName`/`kAppBuildNumber`, doc comment), built the release APK (84.9 MB; same features as 1.4.3, server-side security fixes need no app change) and uploaded it to Gofile: https://gofile.io/d/7Y1froeK. Live `app_remote_config` set to latest 1.4.4 / build 45 / min 9 / this link.
+**Verification / notes:** analyze clean, 247 tests pass on this code. Not published as a GitHub release (no `gh`/token here), so the GitHub-based in-app auto-updater still reports 1.4.3 as latest; the remote-config banner offers 1.4.4 via the Gofile page (opens in the browser, not the in-app downloader). Not installed on a phone.
