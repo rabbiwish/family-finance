@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.4.4** (build 45), https://gofile.io/d/7Y1froeK.
+Latest built APK: **1.4.4** (build 45), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.4.4 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.4.4/family-finance-1.4.4.apk; also on Gofile https://gofile.io/d/7Y1froeK).
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -845,3 +845,8 @@ Template for new entries:
 **Prompt (summary):** "Build a new APK anyway and give the link."
 **What was done:** Bumped to **1.4.4+45** (`pubspec.yaml`, `kAppVersionName`/`kAppBuildNumber`, doc comment), built the release APK (84.9 MB; same features as 1.4.3, server-side security fixes need no app change) and uploaded it to Gofile: https://gofile.io/d/7Y1froeK. Live `app_remote_config` set to latest 1.4.4 / build 45 / min 9 / this link.
 **Verification / notes:** analyze clean, 247 tests pass on this code. Not published as a GitHub release (no `gh`/token here), so the GitHub-based in-app auto-updater still reports 1.4.3 as latest; the remote-config banner offers 1.4.4 via the Gofile page (opens in the browser, not the in-app downloader). Not installed on a phone.
+
+### 2026-12-22 — Publish 1.4.4 as a GitHub release
+**Prompt (summary):** "Upload it to GitHub as a release."
+**What was done:** `gh` (installed and signed in on this PC) → `gh release create v1.4.4` on commit `4ffaf26` with `family-finance-1.4.4.apk` (89,059,543 bytes): https://github.com/rabbiwish/family-finance/releases/tag/v1.4.4. GitHub now reports v1.4.4 as the latest release, so the in-app auto-updater offers it and downloads in the app. Live `app_remote_config.update_url` switched to the direct GitHub APK link (latest 1.4.4 / build 45 / min 9).
+**Verification / notes:** `gh api …/releases/latest` → v1.4.4; the direct APK URL returns HTTP 200. Release process for the future: build → `gh release create vX.Y.Z <apk> --target <full sha>` (a short SHA is rejected) → set `app_remote_config`.
