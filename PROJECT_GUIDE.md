@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.4.9** (build 50), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.4.9 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.4.9/family-finance-1.4.9.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.0** (build 51), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.0/family-finance-1.5.0.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -967,5 +967,5 @@ Template for new entries:
 - **Order:** "Gemini first" (default: Groq starts after 2.5 s of silence or an error) or "Groq first". A used-up Groq limit falls back to Gemini.
 - **Database:** migration `202612030052_ai_backup_provider.sql`: `app_ai_backup_provider` plus `admin_get/save/delete_ai_backup`. Separate from `app_ai_api_keys` because the older functions send every key there to Google. The key can be written but never read back.
 - **App:** Super Admin card "দ্বিতীয় AI: Groq" (`ai_backup_provider_card.dart`): key, on/off, order, 7-day averages, and a speed + Bengali test on five sample sentences (no family data).
-- Version **1.5.0+51**. `web/privacy.html` names Groq.
+- Version **1.5.0+51**; APK (88 MB, same signature) published as GitHub release v1.5.0; live `app_remote_config` → 1.5.0 / build 51 / min 9. `web/privacy.html` names Groq.
 **Verification / notes:** live rollback test: non-admin refused, wrong key refused, key not readable, owner still sees 161 accounts. 22 Node and 284 Flutter tests pass. **No real Groq or Gemini v2 answer has been seen yet**: Groq is off until the owner adds a key, and `ai_assistant_events` is still empty.
