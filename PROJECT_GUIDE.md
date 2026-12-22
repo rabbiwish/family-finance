@@ -850,3 +850,8 @@ Template for new entries:
 **Prompt (summary):** "Upload it to GitHub as a release."
 **What was done:** `gh` (installed and signed in on this PC) → `gh release create v1.4.4` on commit `4ffaf26` with `family-finance-1.4.4.apk` (89,059,543 bytes): https://github.com/rabbiwish/family-finance/releases/tag/v1.4.4. GitHub now reports v1.4.4 as the latest release, so the in-app auto-updater offers it and downloads in the app. Live `app_remote_config.update_url` switched to the direct GitHub APK link (latest 1.4.4 / build 45 / min 9).
 **Verification / notes:** `gh api …/releases/latest` → v1.4.4; the direct APK URL returns HTTP 200. Release process for the future: build → `gh release create vX.Y.Z <apk> --target <full sha>` (a short SHA is rejected) → set `app_remote_config`.
+
+### 2026-12-22 — What else can be built? (suggestions only)
+**Prompt (summary):** "What other features can we work on?"
+**What was done:** Checked the code for what does not exist yet (no app lock/biometrics, no CSV/Excel export or backup, no Android home-screen widget, no offline write queue, no budget-limit alerts, no income-tax helper) and replied with a short list of suggestions; nothing added to `PLAN.md` until the owner picks. Noted that PLAN #1 (faster deploy workflow) is now doable: the `gh` login on this PC has the `workflow` scope.
+**Verification / notes:** —
