@@ -7,3 +7,7 @@ build/
 *.jks
 *.keystore
 android/key.properties
+
+# Built APKs (uploaded to Gofile / GitHub releases, never committed)
+*.apk
+supabase/.temp/
