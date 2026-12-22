@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_lock/app_lock_settings_tile.dart';
+import 'budget_alerts_tile.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -683,6 +685,8 @@ class SettingsScreen extends ConsumerWidget {
                               );
                           },
                         ),
+                        const BudgetAlertsSwitchTile(),
+                        const AppLockSettingsTile(),
                         if (!kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.android)
                           ...<Widget>[

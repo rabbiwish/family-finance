@@ -24,6 +24,8 @@ import '../../loans/loan_models.dart';
 import '../../loans/loan_repository.dart';
 import '../../loans/loans_screen.dart';
 import '../../planning/planning_hub_screen.dart';
+import '../../planning/planning_models.dart';
+import '../../planning/planning_repository.dart';
 import '../../receipts/receipt_models.dart';
 import '../../receipts/receipt_repository.dart';
 import '../../receipts/receipt_vault_screen.dart';
@@ -389,6 +391,14 @@ class HomeTodoCard extends ConsumerWidget {
     final InvestmentsData? investments = ref.watch(investmentsProvider).value;
     final LoansData? loans = ref.watch(loansProvider).value;
     final DuesSummary? dues = ref.watch(duesProvider).value;
+    final DateTime nowForBudget = DateTime.now();
+    final MonthlyBudgetsOverview? budgets = ref
+        .watch(
+          monthlyBudgetsProvider(
+            '${nowForBudget.year.toString().padLeft(4, '0')}-${nowForBudget.month.toString().padLeft(2, '0')}',
+          ),
+        )
+        .value;
     final List<RecurringBill> recurringBills =
         ref.watch(recurringBillsProvider).value ?? const <RecurringBill>[];
     final List<EntryReceipt> receipts =
@@ -571,6 +581,34 @@ class HomeTodoCard extends ConsumerWidget {
               : 'Installment ${money(loan.installmentPaisa)}',
           onTap: () =>
               openAppRoute(context, '/loans', (_) => const LoansScreen()),
+        ),
+      );
+    }
+    // Budget alerts: categories at 80 % or more of this month's budget.
+    for (final MonthlyBudgetCategory b
+        in budgets?.categories ?? const <MonthlyBudgetCategory>[]) {
+      if (!b.hasBudget || b.usedPercent < 80.0) {
+        continue;
+      }
+      final bool over = b.spentPaisa >= b.budgetPaisa;
+      final String pct = digits(b.usedPercent.floor());
+      items.add(
+        _TodoItem(
+          icon: Icons.pie_chart_outline_rounded,
+          urgent: over,
+          title: over
+              ? (bn ? 'বাজেট শেষ: ${b.name}' : 'Budget used up: ${b.name}')
+              : (bn
+                    ? 'বাজেটের $pct% খরচ: ${b.name}'
+                    : '$pct% of budget spent: ${b.name}'),
+          subtitle: bn
+              ? 'খরচ ${money(b.spentPaisa)} / বাজেট ${money(b.budgetPaisa)}'
+              : 'Spent ${money(b.spentPaisa)} of ${money(b.budgetPaisa)}',
+          onTap: () => openAppRoute(
+            context,
+            '/planning?tab=0',
+            (_) => const PlanningHubScreen(initialTab: 0),
+          ),
         ),
       );
     }

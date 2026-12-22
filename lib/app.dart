@@ -8,6 +8,7 @@ import 'core/l10n/app_strings.dart';
 import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/admin_control/app_control_models.dart';
+import 'features/app_lock/app_lock.dart';
 import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
@@ -374,7 +375,9 @@ class FamilyFinanceApp extends ConsumerWidget {
       theme: AppTheme.lightTheme(),
       routerConfig: router,
       builder: (BuildContext context, Widget? child) =>
-          RemoteControlGate(child: child ?? const SizedBox.shrink()),
+          AppLockGate(
+            child: RemoteControlGate(child: child ?? const SizedBox.shrink()),
+          ),
     );
   }
 }
