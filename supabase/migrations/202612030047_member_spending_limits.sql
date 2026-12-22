@@ -4,11 +4,11 @@
 -- USER 'ALERT' notification (pushed by `budget-alert-push`), once per
 -- threshold per month. Never blocks the ledger write.
 
-ALTER TABLE public.family_members
-  ADD COLUMN IF NOT EXISTS monthly_limit_paisa bigint CHECK (monthly_limit_paisa IS NULL OR monthly_limit_paisa > 0);
-
--- current_active_member listed the seven original columns, so the new column
--- made it fail ("too few columns"). Return the whole row instead.
+-- NOTE: the limit first lived in a family_members column; that broke every RLS
+-- policy (`current_active_member(..) IS NOT NULL` is false when any field is
+-- NULL). 202612030050 moved it to `member_monthly_limits`. Never add a
+-- nullable column to family_members.
+-- current_active_member returns the whole row (it used to list 7 columns).
 CREATE OR REPLACE FUNCTION public.current_active_member(p_family_id uuid)
  RETURNS family_members
  LANGUAGE sql
