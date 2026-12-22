@@ -75,7 +75,7 @@ class SupabaseCreditCardRepository implements CreditCardRepository {
           .from('journal_lines')
           .select(
             'debit_paisa, credit_paisa, '
-            'journal_entries!inner(entry_date, status)',
+            'journal_entries!inner(id, entry_date, status, description, tx_kind)',
           )
           .eq('account_id', card.accountId)
           .eq('journal_entries.status', 'POSTED')
@@ -89,6 +89,9 @@ class SupabaseCreditCardRepository implements CreditCardRepository {
           date: DateTime(int.parse(d[0]), int.parse(d[1]), int.parse(d[2])),
           debitPaisa: (row['debit_paisa'] as num).toInt(),
           creditPaisa: (row['credit_paisa'] as num).toInt(),
+          entryId: (entry['id'] ?? '').toString(),
+          description: (entry['description'] ?? '').toString(),
+          txKind: (entry['tx_kind'] ?? '').toString(),
         );
       }).toList();
     }

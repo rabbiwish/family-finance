@@ -219,6 +219,12 @@ void main() {
       expect(find.text('In EMI'), findsOneWidget);
       expect(find.text('Bank limit left'), findsOneWidget);
 
+      // Option 1 Upcoming Statement Bill Forecast card & expandable non-EMI spend
+      expect(find.byKey(const Key('upcoming_bill_forecast_card-1')), findsOneWidget);
+      expect(find.byKey(const Key('estimated_bill_total_card-1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('toggle_non_emi_spend_card-1')));
+      await tester.pumpAndSettle();
+
       // Inline active EMI cards and controls (including Edit & Post buttons)
       expect(find.text('Active EMIs (2)'), findsOneWidget);
       expect(find.text('Laptop 24M EMI'), findsOneWidget);

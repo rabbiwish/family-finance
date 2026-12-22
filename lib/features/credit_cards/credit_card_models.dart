@@ -46,18 +46,25 @@ class CreditCard {
       );
 }
 
-/// A ledger line on the card account (used to rebuild the last statement).
+/// A ledger line on the card account (used to rebuild the last statement and
+/// list non-EMI purchases in the current billing cycle).
 @immutable
 class CardLine {
   const CardLine({
     required this.date,
     required this.debitPaisa,
     required this.creditPaisa,
+    this.entryId = '',
+    this.description = '',
+    this.txKind = '',
   });
 
   final DateTime date;
   final int debitPaisa;
   final int creditPaisa;
+  final String entryId;
+  final String description;
+  final String txKind;
 }
 
 @immutable

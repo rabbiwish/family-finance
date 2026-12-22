@@ -201,6 +201,9 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                           card: card,
                           name: acc?.name ?? card.bankName,
                           status: status,
+                          cycleLines:
+                              data.linesByAccount[card.accountId] ??
+                              const <CardLine>[],
                           activeEmis: cardEmis,
                           isHead: isHead,
                           busy: _busy,
@@ -361,6 +364,7 @@ class _CardTile extends StatelessWidget {
     required this.card,
     required this.name,
     required this.status,
+    required this.cycleLines,
     required this.activeEmis,
     required this.isHead,
     required this.busy,
@@ -380,6 +384,7 @@ class _CardTile extends StatelessWidget {
   final CreditCard card;
   final String name;
   final CardStatus status;
+  final List<CardLine> cycleLines;
   final List<CreditCardEmi> activeEmis;
   final bool isHead;
   final bool busy;
@@ -513,6 +518,19 @@ class _CardTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+          if (regularNonEmiPaisa > 0 || activeEmis.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            _UpcomingBillForecastCard(
+              cardId: card.id,
+              nextStatementDate: status.nextStatement,
+              regularNonEmiPaisa: regularNonEmiPaisa,
+              cycleLines: cycleLines,
+              activeEmis: activeEmis,
+              money: money,
+              s: s,
+              locale: locale,
+            ),
+          ],
           if (activeEmis.isNotEmpty) ...<Widget>[
             const Divider(height: 22),
             Text(
@@ -722,6 +740,326 @@ class _CardTile extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
                   label: Text(tr(s, 'সেটিংস মুছুন', 'Remove')),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UpcomingBillForecastCard extends StatefulWidget {
+  const _UpcomingBillForecastCard({
+    required this.cardId,
+    required this.nextStatementDate,
+    required this.regularNonEmiPaisa,
+    required this.cycleLines,
+    required this.activeEmis,
+    required this.money,
+    required this.s,
+    required this.locale,
+  });
+
+  final String cardId;
+  final DateTime nextStatementDate;
+  final int regularNonEmiPaisa;
+  final List<CardLine> cycleLines;
+  final List<CreditCardEmi> activeEmis;
+  final String Function(int) money;
+  final AppStrings s;
+  final AppLocale locale;
+
+  @override
+  State<_UpcomingBillForecastCard> createState() =>
+      _UpcomingBillForecastCardState();
+}
+
+class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final Set<String> emiSourceIds = widget.activeEmis
+        .map((CreditCardEmi e) => e.sourceEntryId ?? '')
+        .where((String id) => id.isNotEmpty)
+        .toSet();
+
+    final List<CardLine> nonEmiPurchases = widget.cycleLines
+        .where(
+          (CardLine l) =>
+              l.creditPaisa > 0 &&
+              l.txKind == 'EXPENSE' &&
+              !emiSourceIds.contains(l.entryId),
+        )
+        .toList()
+      ..sort((CardLine a, CardLine b) => b.date.compareTo(a.date));
+
+    final int listedPurchasesPaisa = nonEmiPurchases.fold<int>(
+      0,
+      (int sum, CardLine l) => sum + l.creditPaisa,
+    );
+    final int carriedBalancePaisa =
+        (widget.regularNonEmiPaisa - listedPurchasesPaisa)
+            .clamp(0, widget.regularNonEmiPaisa);
+
+    final int monthlyEmiPaisa = widget.activeEmis.fold<int>(
+      0,
+      (int sum, CreditCardEmi e) => sum + e.monthlyInstallmentPaisa,
+    );
+    final int estimatedInterestPaisa = widget.activeEmis.fold<int>(
+      0,
+      (int sum, CreditCardEmi e) => sum + e.defaultInterestPaisa,
+    );
+    final int estimatedBillPaisa =
+        widget.regularNonEmiPaisa + monthlyEmiPaisa + estimatedInterestPaisa;
+
+    final String countDigits = PaisaFormatter.toLocalizedDigits(
+      nonEmiPurchases.length.toString(),
+      widget.locale,
+    );
+    final String emiCountDigits = PaisaFormatter.toLocalizedDigits(
+      widget.activeEmis.length.toString(),
+      widget.locale,
+    );
+
+    return Container(
+      key: Key('upcoming_bill_forecast_${widget.cardId}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF99F6E4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      tr(
+                        widget.s,
+                        'আসন্ন স্টেটমেন্টের সম্ভাব্য বিল',
+                        'Estimated Next Statement Bill',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF115E59),
+                      ),
+                    ),
+                    Text(
+                      '${tr(widget.s, 'স্টেটমেন্ট তারিখ', 'Statement date')}: ${formatDate(widget.nextStatementDate, widget.locale)}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF0F766E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '~${widget.money(estimatedBillPaisa)}',
+                key: Key('estimated_bill_total_${widget.cardId}'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.indigoStart,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 16, color: Color(0xFF99F6E4)),
+          InkWell(
+            key: Key('toggle_non_emi_spend_${widget.cardId}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      nonEmiPurchases.isNotEmpty
+                          ? tr(
+                              widget.s,
+                              'EMI-ব্যতীত সাধারণ খরচ ($countDigitsটি)',
+                              'Non-EMI regular spend ($countDigits)',
+                            )
+                          : tr(
+                              widget.s,
+                              'EMI-ব্যতীত সাধারণ খরচ',
+                              'Non-EMI regular spend',
+                            ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    widget.money(widget.regularNonEmiPaisa),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: const Color(0xFF0F766E),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded) ...<Widget>[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFCCFBF1)),
+              ),
+              child: Column(
+                children: <Widget>[
+                  for (final CardLine line in nonEmiPurchases)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              '${formatDate(line.date, widget.locale)} · '
+                              '${line.description.trim().isNotEmpty ? line.description.trim() : tr(widget.s, 'কার্ড খরচ', 'Card spend')}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.money(line.creditPaisa),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (carriedBalancePaisa > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              tr(
+                                widget.s,
+                                'পূর্ববর্তী / অবশিষ্ট ব্যালেন্স',
+                                'Prior / carried balance',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.money(carriedBalancePaisa),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (nonEmiPurchases.isEmpty && carriedBalancePaisa == 0)
+                    Text(
+                      tr(
+                        widget.s,
+                        'এই মাসে EMI-ব্যতীত কোনো সাধারণ খরচ নেই।',
+                        'No non-EMI regular spending in this cycle.',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (monthlyEmiPaisa > 0) ...<Widget>[
+            const SizedBox(height: 5),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    tr(
+                      widget.s,
+                      'এই মাসের EMI কিস্তি ($emiCountDigitsটি)',
+                      'Monthly EMI installments ($emiCountDigits)',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ),
+                Text(
+                  widget.money(monthlyEmiPaisa),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF7C3AED),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (estimatedInterestPaisa > 0) ...<Widget>[
+            const SizedBox(height: 5),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    tr(widget.s, 'সম্ভাব্য EMI সুদ', 'Estimated EMI interest'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ),
+                Text(
+                  widget.money(estimatedInterestPaisa),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.expenseRed,
+                  ),
                 ),
               ],
             ),
