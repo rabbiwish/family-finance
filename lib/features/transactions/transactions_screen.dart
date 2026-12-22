@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../export/export_sheet.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -14,6 +15,7 @@ import '../onboarding/onboarding_repository.dart';
 import '../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../reports/reports_repository.dart';
 import 'transaction_detail_sheet.dart';
+import 'transactions_calendar_screen.dart';
 import 'transactions_repository.dart';
 
 /// Date-grouped Transactions ledger screen with segmented type filters,
@@ -154,6 +156,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               _TransactionsHeader(
                 title: strings.navTransactions,
                 reconcileLabel: strings.reconcileQuickAction,
+                onOpenCalendar: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TransactionsCalendarScreen(),
+                  ),
+                ),
+                onOpenExport: () => showExportSheet(context),
                 monthLabel: strings.formatMonthYear(filter.yearMonth),
                 onPreviousMonth: () => ref
                     .read(transactionFilterProvider.notifier)
@@ -592,6 +600,8 @@ class _TransactionsHeader extends StatelessWidget {
     required this.onNextMonth,
     required this.onOpenReconcile,
     required this.isBengali,
+    this.onOpenCalendar,
+    this.onOpenExport,
   });
 
   final String title;
@@ -601,6 +611,8 @@ class _TransactionsHeader extends StatelessWidget {
   final VoidCallback onNextMonth;
   final VoidCallback onOpenReconcile;
   final bool isBengali;
+  final VoidCallback? onOpenCalendar;
+  final VoidCallback? onOpenExport;
 
   @override
   Widget build(BuildContext context) {
@@ -617,6 +629,28 @@ class _TransactionsHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (onOpenCalendar != null)
+              IconButton(
+                key: const Key('transactions_calendar_btn'),
+                visualDensity: VisualDensity.compact,
+                tooltip: isBengali ? 'খরচের ক্যালেন্ডার' : 'Spending calendar',
+                onPressed: onOpenCalendar,
+                icon: const Icon(
+                  Icons.calendar_month_rounded,
+                  color: AppColors.indigoStart,
+                ),
+              ),
+            if (onOpenExport != null)
+              IconButton(
+                key: const Key('transactions_export_btn'),
+                visualDensity: VisualDensity.compact,
+                tooltip: isBengali ? 'এক্সেল / CSV এক্সপোর্ট' : 'Excel / CSV export',
+                onPressed: onOpenExport,
+                icon: const Icon(
+                  Icons.table_chart_outlined,
+                  color: AppColors.indigoStart,
+                ),
+              ),
             const SizedBox(width: 8),
             Material(
               color: AppColors.cardWhite,

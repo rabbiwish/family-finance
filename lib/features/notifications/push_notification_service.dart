@@ -325,6 +325,36 @@ class PushNotificationService {
     }
   }
 
+  bool _openListening = false;
+
+  /// Opens a notification's `action_route` (e.g. `/reports?month=2026-11`)
+  /// when the user taps a push while the app is in the background or closed.
+  Future<void> listenForOpenedNotifications(
+    void Function(String route) open,
+  ) async {
+    if (_openListening || kIsWeb || Firebase.apps.isEmpty) {
+      return;
+    }
+    _openListening = true;
+    void handle(RemoteMessage m) {
+      final String route = ((m.data['action_route'] as String?) ?? '').trim();
+      if (route.startsWith('/') && route != '/notifications') {
+        open(route);
+      }
+    }
+
+    try {
+      FirebaseMessaging.onMessageOpenedApp.listen(handle);
+      final RemoteMessage? initial =
+          await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) {
+        handle(initial);
+      }
+    } catch (e) {
+      debugPrint('Opened-notification listener failed: $e');
+    }
+  }
+
   bool _tzReady = false;
 
   /// Replaces every scheduled ধার-দেনা reminder with [reminders] (Android).

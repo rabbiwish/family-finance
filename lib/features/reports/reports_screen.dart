@@ -19,6 +19,7 @@ import '../planning/planning_models.dart';
 import '../planning/planning_repository.dart';
 import '../planning/planning_widgets.dart';
 import 'monthly_trend_chart.dart';
+import '../export/export_sheet.dart';
 import 'pdf/html_print.dart';
 import 'pdf/monthly_report_pdf_builder.dart';
 import 'report_period.dart';
@@ -29,8 +30,29 @@ import 'reports_repository.dart';
 /// sheet verification badge, and Bengali/English PDF export & share actions.
 /// Full-screen route (`/reports`) around [ReportsScreen], opened from the Home
 /// header and feature grid now that Reports is no longer a bottom tab.
-class ReportsPage extends StatelessWidget {
-  const ReportsPage({super.key});
+class ReportsPage extends ConsumerStatefulWidget {
+  const ReportsPage({super.key, this.initialYearMonth});
+
+  /// `YYYY-MM` to open (e.g. from the monthly summary notification).
+  final String? initialYearMonth;
+
+  @override
+  ConsumerState<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends ConsumerState<ReportsPage> {
+  @override
+  void initState() {
+    super.initState();
+    final String? ym = widget.initialYearMonth;
+    if (ym != null && RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(ym)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(selectedYearMonthProvider.notifier).setYearMonth(ym);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -453,6 +475,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('reports_export_csv_button'),
+          onPressed: () => showExportSheet(context),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.table_chart_outlined, size: 19),
+          label: Text(
+            strings.isBengali
+                ? 'এক্সেল / CSV এক্সপোর্ট ও ব্যাকআপ'
+                : 'Excel / CSV export & backup',
+          ),
         ),
       ];
     }

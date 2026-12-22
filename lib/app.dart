@@ -143,8 +143,9 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: '/reports',
-        builder: (BuildContext context, GoRouterState state) =>
-            const ReportsPage(),
+        builder: (BuildContext context, GoRouterState state) => ReportsPage(
+          initialYearMonth: state.uri.queryParameters['month'],
+        ),
       ),
       GoRoute(
         path: '/spending-breakdown',
@@ -289,6 +290,11 @@ class FamilyFinanceApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(routerProvider);
+    unawaited(
+      ref
+          .read(pushNotificationServiceProvider)
+          .listenForOpenedNotifications((String route) => router.push(route)),
+    );
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
 
