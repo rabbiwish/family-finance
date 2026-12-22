@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../offline/offline_queue.dart';
 import '../../core/cache/local_cache_service.dart';
 import '../../core/widgets/calculator.dart';
 
@@ -1416,6 +1417,28 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         Navigator.of(context).pop(true);
       }
     } catch (error) {
+      // No connection: keep the new entry on the phone and post it later.
+      if (widget.editingEntry == null && isOfflineError(error)) {
+        await ref.read(offlineQueueProvider.notifier).enqueue(
+          request,
+          title: _txKind == TxKind.income ? fromAccount.name : toAccount.name,
+        );
+        _rememberRecentCategory();
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              strings.isBengali
+                  ? 'ইন্টারনেট নেই — এন্ট্রি ফোনে রাখা হলো, নেট এলে নিজে থেকে সিঙ্ক হবে'
+                  : 'No internet — saved on this phone, it will sync automatically',
+            ),
+          ),
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
       if (!mounted) {
         return;
       }

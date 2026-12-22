@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/local_cache_service.dart';
 import '../../core/models/accounting_models.dart';
+import '../../core/network/offline_error.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../auth/auth_repository.dart';
 
@@ -196,5 +198,32 @@ final FutureProvider<ActiveFamilyContext?> currentMembershipProvider =
   }
   final OnboardingRepository repository =
       ref.watch(onboardingRepositoryProvider);
-  return repository.fetchActiveFamilyContext(user.id);
+  final LocalCacheService cache = ref.read(localCacheServiceProvider);
+  const String key = 'cached_membership';
+  try {
+    final ActiveFamilyContext? ctx =
+        await repository.fetchActiveFamilyContext(user.id);
+    try {
+      if (ctx == null) {
+        await cache.remove(key);
+      } else {
+        await cache.saveJson(key, <String, dynamic>{
+          'user_id': user.id,
+          'family': ctx.family.toJson(),
+          'member': ctx.member.toJson(),
+        });
+      }
+    } catch (_) {}
+    return ctx;
+  } catch (e) {
+    // Offline: open with the last known family so entries can still be made.
+    final Map<String, dynamic>? c = cache.readJson(key);
+    if (isOfflineError(e) && c != null && c['user_id'] == user.id) {
+      return ActiveFamilyContext(
+        family: Family.fromJson(Map<String, dynamic>.from(c['family'] as Map)),
+        member: FamilyMember.fromJson(Map<String, dynamic>.from(c['member'] as Map)),
+      );
+    }
+    rethrow;
+  }
 });

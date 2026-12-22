@@ -9,6 +9,8 @@ import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/admin_control/app_control_models.dart';
 import 'features/app_lock/app_lock.dart';
+import 'features/home_widget/home_widget_sync.dart';
+import 'features/offline/offline_sync.dart';
 import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
@@ -42,6 +44,7 @@ import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/goals/dream_goals_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
+import 'features/transactions/quick_entry_sheet.dart';
 import 'features/sms_automation/iphone_shortcut_screen.dart';
 import 'features/wealth/wealth_vault_screen.dart';
 import 'features/zakat/zakat_calculator_screen.dart';
@@ -295,6 +298,15 @@ class FamilyFinanceApp extends ConsumerWidget {
           .read(pushNotificationServiceProvider)
           .listenForOpenedNotifications((String route) => router.push(route)),
     );
+    wireHomeWidget(ref);
+    unawaited(
+      listenHomeWidgetLaunches(() {
+        final BuildContext? ctx = router.routerDelegate.navigatorKey.currentContext;
+        if (ctx != null) {
+          showQuickEntrySheet(ctx);
+        }
+      }),
+    );
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
 
@@ -382,7 +394,9 @@ class FamilyFinanceApp extends ConsumerWidget {
       routerConfig: router,
       builder: (BuildContext context, Widget? child) =>
           AppLockGate(
-            child: RemoteControlGate(child: child ?? const SizedBox.shrink()),
+            child: OfflineSyncGate(
+              child: RemoteControlGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
     );
   }

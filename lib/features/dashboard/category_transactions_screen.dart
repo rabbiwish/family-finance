@@ -8,6 +8,7 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../assets/account_card_colors.dart';
 import '../onboarding/onboarding_repository.dart';
+import 'category_trend_card.dart';
 import '../transactions/transaction_detail_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'dashboard_provider.dart';
@@ -387,6 +388,15 @@ class _CategoryTransactionsScreenState
                     ),
                   ],
 
+                  if (accountsByName[widget.categoryName.trim()] != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    CategoryTrendCard(
+                      accountId: accountsByName[widget.categoryName.trim()]!.id,
+                      endMonth: widget.yearMonth,
+                      color: bucket.color,
+                      hideAmount: hideBalances,
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Vertical Timeline Ledger (Option 2)

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../offline/offline_sync.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -202,6 +203,7 @@ class DashboardScreen extends ConsumerWidget {
           _OfflineCacheBanner(message: strings.offlineBanner),
           const SizedBox(height: 14),
         ],
+        const OfflineQueueBanner(),
         const AutoBankInboxBanner(),
         const CloudSmsInboxBanner(),
         HomeTodoCard(

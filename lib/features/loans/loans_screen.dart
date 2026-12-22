@@ -14,6 +14,7 @@ import '../transactions/transactions_repository.dart';
 import 'loan_models.dart';
 import 'loan_repository.dart';
 import 'loan_sheets.dart';
+import 'payoff_planner_screen.dart';
 
 /// Loans: what is still owed, the monthly installment and next due date.
 /// Repayment (with interest as an expense) and new borrowing use the normal
@@ -105,7 +106,21 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr(s, 'লোন', 'Loans'))),
+      appBar: AppBar(
+        title: Text(tr(s, 'লোন', 'Loans')),
+        actions: <Widget>[
+          TextButton.icon(
+            key: const Key('open_payoff_planner'),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PayoffPlannerScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.insights_rounded, size: 18),
+            label: Text(tr(s, 'শোধের পরিকল্পনা', 'Payoff plan')),
+          ),
+        ],
+      ),
       body: Container(
         decoration: AppTheme.canvasBackgroundDecoration,
         child: SafeArea(

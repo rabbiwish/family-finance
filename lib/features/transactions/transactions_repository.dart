@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/demo/demo_ledger_store.dart';
+import '../../core/cache/local_cache_service.dart';
 import '../../core/models/accounting_models.dart';
+import '../../core/network/offline_error.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -1076,7 +1078,36 @@ final FutureProvider<FamilyLedgerMetadata> familyLedgerMetadataProvider =
     }
     final TransactionsRepository repository =
         ref.watch(transactionsRepositoryProvider);
-    return repository.fetchLedgerMetadata(membership.family.id);
+    final LocalCacheService cache = ref.read(localCacheServiceProvider);
+    final String key = 'cached_ledger_metadata_${membership.family.id}';
+    try {
+      final FamilyLedgerMetadata meta =
+          await repository.fetchLedgerMetadata(membership.family.id);
+      try {
+        await cache.saveJson(key, <String, dynamic>{
+          'accounts': meta.accounts.map((FamilyAccount a) => a.toJson()).toList(),
+          'members': meta.members.map((FamilyMember m) => m.toJson()).toList(),
+          'max_locked_month_end': meta.maxLockedMonthEnd?.toIso8601String(),
+        });
+      } catch (_) {}
+      return meta;
+    } catch (e) {
+      // Offline: last known accounts and members, so the entry form still works.
+      final Map<String, dynamic>? c = cache.readJson(key);
+      if (!isOfflineError(e) || c == null) {
+        rethrow;
+      }
+      final String? locked = c['max_locked_month_end'] as String?;
+      return FamilyLedgerMetadata(
+        accounts: ((c['accounts'] as List<dynamic>?) ?? const <dynamic>[])
+            .map((dynamic a) => FamilyAccount.fromJson(Map<String, dynamic>.from(a as Map)))
+            .toList(),
+        members: ((c['members'] as List<dynamic>?) ?? const <dynamic>[])
+            .map((dynamic m) => FamilyMember.fromJson(Map<String, dynamic>.from(m as Map)))
+            .toList(),
+        maxLockedMonthEnd: locked == null ? null : DateTime.tryParse(locked),
+      );
+    }
   },
   retry: (int _, Object _) => null,
 );

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../export/export_sheet.dart';
+import '../offline/offline_sync.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -183,6 +184,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 isBengali: strings.isBengali,
               ),
               const SizedBox(height: 12),
+              const OfflineQueueBanner(),
               _SegmentedTypeFilterBar(
                 selectedKind: filter.txKind,
                 strings: strings,
