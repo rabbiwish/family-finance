@@ -974,3 +974,8 @@ Template for new entries:
 **Prompt (summary):** "Install the Apple design skill in this folder."
 **What was done:** Copied the `apple-design` skill (dickwu/apple-design-skill, MIT, commit `c17a42f`, its `plugin` edition: Markdown only, no scripts, without Apple's own guideline text) to `.claude/skills/apple-design/`. Chosen over `emilkowalski/skills` (web/CSS only) because it covers Flutter. Local to this PC: `.claude/` is not committed.
 **Verification / notes:** all files read or scanned before installing; no app code changed, no new build.
+
+### 2026-12-23 — Design review of Home, Transactions and Reports
+**Prompt (summary):** "Yes, review and put the list in the plan."
+**What was done:** Reviewed the three pages with the `apple-design` skill; findings are `PLAN.md` #24 (must fix), #25 (easier to use), #26 (polish). No code changed.
+**Verification / notes:** demo web at 390 x 844 in Bengali; contrast computed from the hex values; tap sizes, labels and overflow measured with a throwaway widget test at text scale 1.0, 1.3 and 2.0 (deleted afterwards). Every tappable item has a screen-reader label. Not checked: a real phone, clipped text at large sizes, iPad. The skill edition has no Apple page text, so guideline points are paraphrased, not quoted.
