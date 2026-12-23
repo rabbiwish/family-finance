@@ -44,6 +44,13 @@ const FamilyLedgerMetadata _meta = FamilyLedgerMetadata(
       subtype: AccountSubtype.mfs,
       balancePaisa: 2000000,
     ),
+    FamilyAccount(
+      id: 'acc-card',
+      name: 'City Card',
+      accountType: AccountType.liability,
+      subtype: AccountSubtype.creditCard,
+      balancePaisa: 0,
+    ),
   ],
   members: <FamilyMember>[
     FamilyMember(
@@ -194,6 +201,39 @@ void main() {
       final DueContact karim = (await repo.listContacts('fam-1'))
           .firstWhere((DueContact c) => c.id == 'p1');
       expect(karim.receivablePaisa, 300000);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a credit card can be picked to lend, but not to borrow',
+        (WidgetTester tester) async {
+      repo = InMemoryDuesRepository(
+        seed: const <DueContact>[
+          DueContact(id: 'p1', name: 'করিম', receivablePaisa: 500000),
+        ],
+      );
+      await pump(tester);
+      await tester.tap(find.byKey(const Key('due_contact_p1')));
+      await tester.pumpAndSettle();
+
+      for (final (String action, bool hasCard) in <(String, bool)>[
+        ('LEND', true),
+        ('BORROW', false),
+      ]) {
+        await tester.tap(find.byKey(Key('due_action_$action')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('due_cash_account_dropdown')));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('City Card (ক্রেডিট কার্ড)'),
+          hasCard ? findsWidgets : findsNothing,
+          reason: action,
+        );
+        // Close the menu, then the sheet.
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+      }
       expect(tester.takeException(), isNull);
     });
 

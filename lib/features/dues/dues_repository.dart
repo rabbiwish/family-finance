@@ -505,6 +505,11 @@ String mapDueError(Object error, AppStrings s) {
         ? 'টাকার পরিমাণ বাকি থাকা টাকার চেয়ে বেশি'
         : 'The amount is more than what is open';
   }
+  if (msg.contains('CARD_OVERPAY')) {
+    return bn
+        ? 'কার্ডে যত বকেয়া আছে তার চেয়ে বেশি দেওয়া যাবে না'
+        : 'The amount is more than what is owed on the card';
+  }
   if (msg.contains('EDIT_WINDOW_EXPIRED') ||
       msg.contains('FORBIDDEN_OTHER_MEMBER_ENTRY')) {
     return bn

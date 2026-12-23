@@ -244,8 +244,10 @@ class AccountDropdown extends StatelessWidget {
     required this.onChanged,
     this.allowNone = true,
     this.noneLabel = '—',
+    this.itemLabel,
   });
 
+  final String Function(FamilyAccount account)? itemLabel;
   final Key fieldKey;
   final String label;
   final String? value;
@@ -269,7 +271,10 @@ class AccountDropdown extends StatelessWidget {
         ...accounts.map(
           (FamilyAccount a) => DropdownMenuItem<String?>(
             value: a.id,
-            child: Text(a.name, overflow: TextOverflow.ellipsis),
+            child: Text(
+              itemLabel?.call(a) ?? a.name,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ],

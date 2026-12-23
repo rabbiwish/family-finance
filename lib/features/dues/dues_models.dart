@@ -37,6 +37,13 @@ enum DueAction {
   bool get needsCashAccount =>
       this != DueAction.writeOff && this != DueAction.forgiven;
 
+  /// A card can pay out (lend, repay) or have its bill paid by the person
+  /// (collect). Matches `record_personal_due`.
+  bool get allowsCreditCard =>
+      this == DueAction.lend ||
+      this == DueAction.repay ||
+      this == DueAction.collect;
+
   /// Actions that reduce an open balance (cannot exceed it).
   bool get reducesBalance => switch (this) {
     DueAction.collect ||

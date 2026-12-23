@@ -1010,3 +1010,7 @@ Template for new entries:
 ### 2026-12-23 — Lending from a credit card (planned)
 **Prompt (summary, with screenshot of the ধার-দেনা account list):** "Credit cards are missing when lending; money can be lent from a card too."
 **What was done:** confirmed that both the app (`dues_sheets.dart`) and `record_personal_due` allow only cash, bank and mobile wallet. Added as `PLAN.md` #28. No code yet (waiting for the go-ahead).
+
+### 2026-12-23 — Lend from a credit card (1.5.3)
+**Prompt (summary):** "Start" (PLAN #28).
+**What was done:** migration `202612030053_dues_from_credit_card.sql` lets `record_personal_due` use a credit card for LEND, REPAY and COLLECT (COLLECT cannot exceed what is owed on the card: `CARD_OVERPAY`). The ধার-দেনা form lists cards after cash/bank/wallet, labelled. Checked on the live database inside a rolled-back block; 294 tests pass. Version 1.5.3+54.

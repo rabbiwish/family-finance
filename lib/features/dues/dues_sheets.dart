@@ -259,20 +259,31 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
     ActiveFamilyContext membership,
   ) {
     final bool isHead = membership.member.role == MemberRole.head;
-    return (meta?.accounts ?? const <FamilyAccount>[])
+    final List<FamilyAccount> usable = (meta?.accounts ?? const <FamilyAccount>[])
         .where(
           (FamilyAccount a) =>
-              a.accountType == AccountType.asset &&
-              (a.subtype == AccountSubtype.cash ||
-                  a.subtype == AccountSubtype.bank ||
-                  a.subtype == AccountSubtype.mfs) &&
               !a.isArchived &&
               (isHead ||
                   a.ownerMemberId == null ||
                   a.ownerMemberId == membership.member.id),
         )
         .toList();
+    // Cards come last so a cash or bank account stays the default.
+    return <FamilyAccount>[
+      ...usable.where(
+        (FamilyAccount a) =>
+            a.accountType == AccountType.asset &&
+            (a.subtype == AccountSubtype.cash ||
+                a.subtype == AccountSubtype.bank ||
+                a.subtype == AccountSubtype.mfs),
+      ),
+      if (widget.action.allowsCreditCard) ...usable.where(_isCard),
+    ];
   }
+
+  static bool _isCard(FamilyAccount a) =>
+      a.accountType == AccountType.liability &&
+      a.subtype == AccountSubtype.creditCard;
 
   Future<void> _pickDate({required bool due}) async {
     final DateTime now = DateTime.now();
@@ -425,6 +436,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                     value: cashValue,
                     accounts: cash,
                     allowNone: false,
+                    itemLabel: (FamilyAccount a) => _isCard(a)
+                        ? '${a.name} (${tr(s, 'ক্রেডিট কার্ড', 'Credit card')})'
+                        : a.name,
                     onChanged: (String? v) =>
                         setState(() => _cashAccountId = v),
                   ),
