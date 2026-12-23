@@ -969,3 +969,8 @@ Template for new entries:
 - **App:** Super Admin card "দ্বিতীয় AI: Groq" (`ai_backup_provider_card.dart`): key, on/off, order, 7-day averages, and a speed + Bengali test on five sample sentences (no family data).
 - Version **1.5.0+51**; APK (88 MB, same signature) published as GitHub release v1.5.0; live `app_remote_config` → 1.5.0 / build 51 / min 9. `web/privacy.html` names Groq.
 **Verification / notes:** live rollback test: non-admin refused, wrong key refused, key not readable, owner still sees 161 accounts. 22 Node and 284 Flutter tests pass. **No real Groq or Gemini v2 answer has been seen yet**: Groq is off until the owner adds a key, and `ai_assistant_events` is still empty.
+
+### 2026-12-23 — Install the Apple design skill
+**Prompt (summary):** "Install the Apple design skill in this folder."
+**What was done:** Copied the `apple-design` skill (dickwu/apple-design-skill, MIT, commit `c17a42f`, its `plugin` edition: Markdown only, no scripts, without Apple's own guideline text) to `.claude/skills/apple-design/`. Chosen over `emilkowalski/skills` (web/CSS only) because it covers Flutter. Local to this PC: `.claude/` is not committed.
+**Verification / notes:** all files read or scanned before installing; no app code changed, no new build.
