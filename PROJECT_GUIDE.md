@@ -998,3 +998,7 @@ Template for new entries:
 **Prompt (summary):** Start PLAN #27.
 **What was done:** quick entry no longer preselects an expense/income category (most-used stay as the first tiles) and refuses to save without one; voice direct-save, shared payments and auto inbox no longer fall back to the first category (voice checks every entry before posting any); `ai-parse-entry` gets categories by group plus grocery/transport rules. Tests updated; flutter analyze clean, 293 tests pass. The new AI prompt has not been tried with a real reply yet.
 - Released: https://github.com/rabbiwish/family-finance/releases/download/v1.5.2/family-finance-1.5.2.apk ; `ai-parse-entry` v10 pinned to b6d352a; remote config 1.5.2/53.
+
+### 2026-12-23 — Install the Superpowers skills
+**Prompt (summary):** "Install the superpower skill."
+**What was done:** copied the 15 skills of obra/superpowers (commit 522986d, MIT) into `.claude/skills/` after reviewing them. The plugin's session-start hook was not installed. `.claude/` is local only (not in git). No app code changed.
