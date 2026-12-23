@@ -1014,3 +1014,7 @@ Template for new entries:
 ### 2026-12-23 — Lend from a credit card (1.5.3)
 **Prompt (summary):** "Start" (PLAN #28).
 **What was done:** migration `202612030053_dues_from_credit_card.sql` lets `record_personal_due` use a credit card for LEND, REPAY and COLLECT (COLLECT cannot exceed what is owed on the card: `CARD_OVERPAY`). The ধার-দেনা form lists cards after cash/bank/wallet, labelled. Checked on the live database inside a rolled-back block; 294 tests pass. Version 1.5.3+54.
+
+### 2026-12-23 — What else can we work on? (brainstorming)
+**Prompt (summary):** "/brainstorming What else can be worked on?"
+**What was done:** compared the open plan items (#2 web push key, #26 design polish) with how much each feature is really used, shared the findings and asked the owner what bothers them most in daily use. No code, nothing added to the plan yet.
