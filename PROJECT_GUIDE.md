@@ -1018,3 +1018,7 @@ Template for new entries:
 ### 2026-12-23 — What else can we work on? (brainstorming)
 **Prompt (summary):** "/brainstorming What else can be worked on?"
 **What was done:** compared the open plan items (#2 web push key, #26 design polish) with how much each feature is really used, shared the findings and asked the owner what bothers them most in daily use. No code, nothing added to the plan yet.
+
+### 2026-12-23 — Auto messages get deleted and re-typed (designing)
+**Prompt (summary):** categories sometimes come out wrong, and a card purchase made for someone else on credit cannot be saved from the auto message, so messages are deleted and entered by hand.
+**What was done:** studied the message approval flow and why messages were dismissed; added `PLAN.md` #29 with the causes found and offered the owner three approaches. No code yet.
