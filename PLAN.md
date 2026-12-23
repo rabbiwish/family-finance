@@ -36,7 +36,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 26 | 2026-12-23 | **Design review, step 3: polish.** (a) Dark mode following the phone setting (none today; colours are fixed in `AppColors`). (b) Respect "reduce motion" and "bold text" phone settings (not read today). (c) Fewer text sizes: these three pages use 9.5 to 32 in about 16 steps; bring them to 7 named styles in the theme. (d) One meaning per colour: shortcut icons use seven colours without meaning. | planned (waiting for "কোড করো") |
 | 27 | 2026-12-23 | **Wrong category filled in silently:** an AI-read grocery purchase was saved under daily transport, most likely because no category came back and the form kept the most-used one preselected. Fix: never preselect or guess an expense/income category (most-used stay as the first tiles, one tap); require a pick before saving; same for voice direct-save, shared payments and auto inbox (they fall back to the first category); send category groups to `ai-parse-entry` so grocery words map to the grocery categories. | done (1.5.2) |
 | 28 | 2026-12-23 | **ধার-দেনা: pay from a credit card.** The account list offers only cash, bank and mobile wallet, but money can be lent from a credit card too. Offer active cards for LEND (I lend from the card), REPAY (I pay back what I borrowed with the card) and COLLECT (the person pays my card bill directly); not for BORROW, আমানত or দেয়া জমা. Server: `record_personal_due` must accept a LIABILITY/CREDIT_CARD account for those three (`edit_personal_due` goes through it). Show cards with a card label. Check that the card outstanding, available limit, statement and Reports count these lines correctly; COLLECT must not exceed what is owed on the card. Card cash-advance fees or interest stay a separate expense entry. | done (1.5.3) |
-| 29 | 2026-12-23 | **Auto messages: approve instead of delete and re-type.** Owner reports wrong categories, and card purchases made for someone else (on credit) that have to be dismissed and entered again under ধার-দেনা. Found: (a) message cards can only become expense/income/transfer, never a ধার-দেনা entry; (b) in the cloud SMS inbox "অ্যাড" still silently takes the first wallet and first category when none was recognised (missed in #27), and the server prompt forces the miscellaneous category instead of leaving it empty; (c) nothing remembers the category chosen earlier for the same shop; (d) one purchase can arrive twice (shop SMS and bank SMS). Approach being chosen with the owner. | designing |
+| 29 | 2026-12-23 | **Auto messages: approve instead of delete and re-type.** Owner reports wrong categories, and card purchases made for someone else (on credit) that have to be dismissed and entered again under ধার-দেনা. Found: (a) message cards can only become expense/income/transfer, never a ধার-দেনা entry; (b) in the cloud SMS inbox "অ্যাড" still silently takes the first wallet and first category when none was recognised (missed in #27), and the server prompt forces the miscellaneous category instead of leaving it empty; (c) nothing remembers the category chosen earlier for the same shop; (d) one purchase can arrive twice (shop SMS and bank SMS). Owner chose both ways (button on the message + converting a saved expense). Design below. | designed, waiting for approval |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
@@ -85,3 +85,32 @@ running "I will get / I will give" balance. Making an account per friend by hand
 
 **Delivery when coded:** migration + RPCs → app (models, repository, screens, quick entry, reports, demo
 data, tests) → GitHub push → server update (migration applied, app version/link) → APK next version.
+
+## #29 Auto messages: approve instead of delete and re-type — design
+
+**Why:** the owner deletes auto messages and types them again, because the category is wrong or because the card purchase was made for someone else on credit.
+**Success:** a real message is never deleted just to be re-entered by hand.
+
+**Approaches considered**
+- A. "ধারে দিয়েছি" on the message card: fixes the cause where it happens; does not help entries already saved.
+- B. Convert a saved expense into a loan to someone: also works for old entries, but two steps each time and the expense looks too high in between.
+- C. Both. **Chosen by the owner (2026-12-23).**
+
+**1. "ধারে দিয়েছি" on message cards** (cloud SMS inbox and the phone's own bank inbox; expense messages only)
+- Pick or add the person, then the existing ধার দেওয়া sheet opens with amount, account/card, date and note filled in; everything stays editable.
+- Saved with `record_personal_due` (LEND). Only after a successful save is the message closed (cloud: APPROVED with the entry id; phone: removed). Cancelling leaves the message waiting.
+
+**2. "এটা ধারে ছিল" on a saved expense** (transaction details)
+- Pick the person, confirm; one new server function voids the expense and records the loan in the same step, keeping amount, account, date, note, member, the replaced-entry link and the receipt photo.
+- Same rules as editing: members only their own entries within 24 hours, locked months refused. Not offered for expenses with a fee, interest or several paying accounts, nor when the paying account is not allowed for ধার-দেনা.
+
+**3. Categories**
+- Cloud inbox: never fill in the first wallet or category. If either is missing, "অ্যাড" opens the edit sheet with that field empty.
+- The server prompt returns no category when unsure, instead of the miscellaneous one. Auto-post already needs both accounts, so such messages wait for approval.
+- Remember shops: when a message is approved, keep shop name -> category per family, and use it before the AI's choice next time. The latest choice wins. Bank transfers and messages without a shop name are not remembered.
+
+**4. Same purchase, two messages**
+- Two waiting messages, or a message and a saved entry, with the same amount within one day show "একই কেনাকাটা হতে পারে" with a link to the other one. A warning only; nothing is dropped automatically, because two equal purchases can be real. Auto-post leaves a suspected duplicate waiting.
+
+**Not included:** splitting one purchase between own expense and a loan; guessing the person automatically.
+**Checks:** the new function tested on the live database in a rolled-back block (balances, member rules, locked month); widget tests for the new button, cancel, missing category and duplicate warning.

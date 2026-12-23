@@ -1022,3 +1022,7 @@ Template for new entries:
 ### 2026-12-23 — Auto messages get deleted and re-typed (designing)
 **Prompt (summary):** categories sometimes come out wrong, and a card purchase made for someone else on credit cannot be saved from the auto message, so messages are deleted and entered by hand.
 **What was done:** studied the message approval flow and why messages were dismissed; added `PLAN.md` #29 with the causes found and offered the owner three approaches. No code yet.
+
+### 2026-12-23 — Auto messages: both ways chosen (design written)
+**Prompt (summary):** "গ" (both: a loan button on the message, and converting a saved expense).
+**What was done:** wrote the #29 design in `PLAN.md`. No code yet (waiting for approval).
