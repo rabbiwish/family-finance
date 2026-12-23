@@ -60,7 +60,7 @@ void main() {
     });
 
     testWidgets(
-        'QuickEntrySheet auto-selects #1 frequent expense category and shows Option 1 count badges at 360px',
+        'QuickEntrySheet puts the #1 frequent expense category first without selecting it, shows Option 1 count badges at 360px',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 820);
       tester.view.devicePixelRatio = 1.0;
@@ -103,7 +103,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // #1 frequent category (exp-transport) is auto-selected & shows 22× badge
+      // #1 frequent category (exp-transport) is offered first with its badge
       expect(
         find.byKey(const Key('category_tile_exp-transport')),
         findsOneWidget,
@@ -119,7 +119,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Selected category caption reflects exp-transport (NOT first alphabetical rent!)
+      // Nothing is preselected: a category is never guessed.
+      expect(find.byKey(const Key('selected_category_caption')), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const Key('category_tile_exp-transport')),
+      );
+      await tester.tap(find.byKey(const Key('category_tile_exp-transport')));
+      await tester.pumpAndSettle();
       final Text caption = tester.widget<Text>(
         find.byKey(const Key('selected_category_caption')),
       );

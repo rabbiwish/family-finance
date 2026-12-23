@@ -1043,7 +1043,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        // Selected default is exp-kacha (shopping_basket_rounded) and quick-pick chips include bolt, medication, local_cafe
+        // Nothing is preselected; quick-pick tiles include basket, bolt, medication, local_cafe
         expect(find.byIcon(Icons.shopping_basket_rounded), findsAtLeastNWidgets(1));
         expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
         expect(find.byIcon(Icons.medication_rounded), findsOneWidget);
@@ -1056,8 +1056,17 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Expand ইউটিলিটি ও মাসিক বিল -> shows bolt_rounded and local_fire_department_rounded chips
-        await tester.tap(find.text('ইউটিলিটি ও মাসিক বিল'));
-        await tester.pumpAndSettle();
+        // With nothing selected the picker opens its first group by itself.
+        if (find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byIcon(Icons.local_fire_department_rounded),
+            )
+            .evaluate()
+            .isEmpty) {
+          await tester.tap(find.text('ইউটিলিটি ও মাসিক বিল'));
+          await tester.pumpAndSettle();
+        }
         expect(
           find.descendant(
             of: find.byType(BottomSheet),

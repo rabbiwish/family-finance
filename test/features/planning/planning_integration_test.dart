@@ -731,6 +731,9 @@ void main() {
         await tester.tap(find.byKey(const Key('quick_chip_5000')));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),
         );
@@ -765,6 +768,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byKey(const Key('quick_chip_500')));
         await tester.tap(find.byKey(const Key('quick_chip_500')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-food')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),
@@ -838,6 +844,9 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('quick_chip_1000')));
         await tester.tap(find.byKey(const Key('quick_chip_1000')));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),
         );
@@ -891,6 +900,9 @@ void main() {
 
         await tester.ensureVisible(find.byKey(const Key('quick_chip_500')));
         await tester.tap(find.byKey(const Key('quick_chip_500')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-food')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),

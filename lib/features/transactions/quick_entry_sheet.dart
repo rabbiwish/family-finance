@@ -132,8 +132,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _interestExpenseAccountId;
   String? _feeExpenseAccountId;
   bool _feeCategoryManuallyChosen = false;
-  bool _userPickedExpenseCategory = false;
-  bool _userPickedIncomeCategory = false;
   String? _attributedMemberId;
   String? _selectedProjectId;
   String? _selectedProjectTaskId;
@@ -332,24 +330,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _fromAccountId =
             _findByName(expenseSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(expenseSources, me)?.id;
+        // A category is never guessed: the user picks it (most-used ones are
+        // the first tiles). Only an edited entry keeps its own.
         _toAccountId =
-            _findByName(expenseCats, editing?.primaryAccountName)?.id ??
-            _pickTopFrequentCategoryId(
-              expenseCats,
-              ref.read(frequentCategoriesProvider(TxKind.expense)).value,
-              _recentExpenseCategoryIds,
-            ) ??
-            expenseCats.firstOrNull?.id;
+            _findByName(expenseCats, editing?.primaryAccountName)?.id;
 
       case TxKind.income:
         _fromAccountId =
-            _findByName(incomeCats, editing?.primaryAccountName)?.id ??
-            _pickTopFrequentCategoryId(
-              incomeCats,
-              ref.read(frequentCategoriesProvider(TxKind.income)).value,
-              _recentIncomeCategoryIds,
-            ) ??
-            incomeCats.firstOrNull?.id;
+            _findByName(incomeCats, editing?.primaryAccountName)?.id;
         _toAccountId =
             _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
             _pickDefaultLiquidAccount(liquidSources, me)?.id;
@@ -421,26 +409,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
   }
 
-  String? _pickTopFrequentCategoryId(
-    List<FamilyAccount> categories,
-    List<CategoryUsageStat>? frequent,
-    List<String> recentIds,
-  ) {
-    if (frequent != null) {
-      for (final CategoryUsageStat stat in frequent) {
-        if (categories.any((FamilyAccount a) => a.id == stat.accountId)) {
-          return stat.accountId;
-        }
-      }
-    }
-    for (final String id in recentIds) {
-      if (categories.any((FamilyAccount a) => a.id == id)) {
-        return id;
-      }
-    }
-    return null;
-  }
-
   void _ensureSelectionsValid({
     required FamilyLedgerMetadata metadata,
     required FamilyMember me,
@@ -450,8 +418,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _splitController.syncAvailableAccounts(fromList);
     }
     if (!fromList.any((FamilyAccount a) => a.id == _fromAccountId)) {
+      // Income's "from" is the category: leave it for the user.
       _fromAccountId = (_txKind == TxKind.income)
-          ? fromList.firstOrNull?.id
+          ? null
           : (_pickDefaultLiquidAccount(fromList, me)?.id ??
                 fromList.firstOrNull?.id);
     }
@@ -468,7 +437,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _toAccountId = (_txKind == TxKind.income || _txKind == TxKind.loanBorrow)
           ? (_pickDefaultLiquidAccount(toList, me)?.id ??
                 toList.firstOrNull?.id)
-          : toList.firstOrNull?.id;
+          // Expense's "to" is the category: leave it for the user.
+          : (_txKind == TxKind.expense ? null : toList.firstOrNull?.id);
     }
 
     final List<FamilyAccount> expenseCats = _activeCategories(
@@ -819,15 +789,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (item.fromAccountId != null) {
           _fromAccountId = item.fromAccountId;
         }
-        if (item.categoryId != null) {
-          _toAccountId = item.categoryId;
-          _userPickedExpenseCategory = true;
-        }
+        _toAccountId = item.categoryId;
       } else if (_txKind == TxKind.income) {
-        if (item.categoryId != null) {
-          _fromAccountId = item.categoryId;
-          _userPickedIncomeCategory = true;
-        }
+        _fromAccountId = item.categoryId;
         if (item.toAccountId != null) {
           _toAccountId = item.toAccountId;
         }
@@ -1177,6 +1141,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       fromAccount = metadata.accounts
           .where((FamilyAccount a) => a.id == _fromAccountId)
           .firstOrNull;
+    }
+
+    if ((_txKind == TxKind.expense && toAccount == null) ||
+        (_txKind == TxKind.income && fromAccount == null)) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'ক্যাটাগরি বেছে নিন'
+            : 'Please choose a category';
+      });
+      return;
     }
 
     if (fromAccount == null ||
@@ -1670,40 +1644,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ref.watch(frequentCategoriesProvider(TxKind.income)).value ??
             const <CategoryUsageStat>[];
     _syncDefaultsIfNeeded(metadata, me);
-    if (widget.editingEntry == null) {
-      if (_txKind == TxKind.expense &&
-          !_userPickedExpenseCategory &&
-          frequentExpense.isNotEmpty) {
-        final List<FamilyAccount> expCats = _activeCategories(
-          metadata.accounts,
-          AccountType.expense,
-        );
-        final String? topId = _pickTopFrequentCategoryId(
-          expCats,
-          frequentExpense,
-          _recentExpenseCategoryIds,
-        );
-        if (topId != null && _toAccountId != topId) {
-          _toAccountId = topId;
-        }
-      } else if (_txKind == TxKind.income &&
-          !_userPickedIncomeCategory &&
-          frequentIncome.isNotEmpty) {
-        final List<FamilyAccount> incCats = _activeCategories(
-          metadata.accounts,
-          AccountType.income,
-        );
-        final String? topId = _pickTopFrequentCategoryId(
-          incCats,
-          frequentIncome,
-          _recentIncomeCategoryIds,
-        );
-        if (topId != null && _fromAccountId != topId) {
-          _fromAccountId = topId;
-        }
-      }
-    }
-
     final List<FamilyAccount> fromList = _fromCandidates(metadata.accounts, me);
     final List<FamilyAccount> toList = _toCandidates(
       metadata.accounts,
@@ -2509,8 +2449,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             recentIds: _recentExpenseCategoryIds,
             frequentStats: frequentExpense,
             onSelect: (String id) => setState(() {
-              _userPickedExpenseCategory = true;
               _toAccountId = id;
+              _errorMessage = null;
             }),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: toList,
@@ -2518,7 +2458,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               locale: locale,
               accountType: AccountType.expense,
               onSelected: (String id) {
-                _userPickedExpenseCategory = true;
+                _errorMessage = null;
                 _toAccountId = id;
               },
             ),
@@ -2541,8 +2481,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             recentIds: _recentIncomeCategoryIds,
             frequentStats: frequentIncome,
             onSelect: (String id) => setState(() {
-              _userPickedIncomeCategory = true;
               _fromAccountId = id;
+              _errorMessage = null;
             }),
             onOpenAllPicker: () => _openCategoryPicker(
               categories: fromList,
@@ -2550,7 +2490,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               locale: locale,
               accountType: AccountType.income,
               onSelected: (String id) {
-                _userPickedIncomeCategory = true;
+                _errorMessage = null;
                 _fromAccountId = id;
               },
             ),

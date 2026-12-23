@@ -109,7 +109,7 @@ function buildCompactPrompt(body: ParseRequestBody): CodeMaps {
   const memberByCode = new Map<string, string>();
 
   const walletLines: string[] = [];
-  const expenseLines: string[] = [];
+  const expenseGroups = new Map<string, string[]>();
   const incomeLines: string[] = [];
   const memberLines: string[] = [];
 
@@ -130,7 +130,10 @@ function buildCompactPrompt(body: ParseRequestBody): CodeMaps {
     } else if (a.type === 'EXPENSE') {
       const code = `E${eIdx++}`;
       accountByCode.set(code, a.id);
-      expenseLines.push(`${code}:${a.name}`);
+      const group = (a.group ?? '').trim() || 'Other';
+      const lines = expenseGroups.get(group) ?? [];
+      lines.push(`${code}:${a.name}`);
+      expenseGroups.set(group, lines);
     } else if (a.type === 'INCOME') {
       const code = `I${iIdx++}`;
       accountByCode.set(code, a.id);
@@ -151,6 +154,8 @@ Rules:
 - Convert Taka to integer paisa (*100). Never use SMS Balance/phone or receipt VAT/change/cash-tendered as amount; for receipts ALWAYS use the final Net Payable / Grand Total.
 - For receipt photos: set transcript to the shop/merchant name + short summary, note to "Merchant — key items", and pick the best matching Expense category code.
 - Return ONLY codes from lists below ("" if unknown).
+- cat_code must match WHAT was bought or paid for. If nothing fits, return "" (the user will choose). Never pick a transport category unless a fare, ride or fuel is mentioned.
+- Grocery / গ্রোসারি / মুদি / বাজার / household supplies => the grocery category (মুদি বাজার); fresh vegetables, fish or meat => কাঁচাবাজার.
 - EXPENSE: from_code=W*, cat_code=E*, to_code="".
 - INCOME: to_code=W*, cat_code=I*, from_code="".
 - TRANSFER (Cash Out/ATM/between wallets): from_code=W*, to_code=W* (CASH for Cash Out), fee_paisa=fee*100, cat_code="".
@@ -159,7 +164,8 @@ Rules:
 - Dates from ${today}: আজ=${today}, গতকাল=yesterday, পরশু=-2d. Default=${today}.
 
 Wallets: ${walletLines.join(', ')}
-Expenses: ${expenseLines.join(', ')}
+Expenses by group:
+${[...expenseGroups].map(([group, lines]) => `[${group}] ${lines.join(', ')}`).join('\n')}
 Incomes: ${incomeLines.join(', ')}
 Members: ${memberLines.join(', ')}`;
 

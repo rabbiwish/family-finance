@@ -352,12 +352,19 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
               !a.isArchived && a.accountType == AccountType.expense,
         )
         .firstOrNull;
-    final FamilyAccount? defaultIncomeCat = allAccounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived && a.accountType == AccountType.income,
-        )
-        .firstOrNull;
+    // Checked for every entry first, so nothing is half-saved. A category is
+    // never guessed.
+    if (entries.any(
+      (AiParsedEntryItem e) =>
+          e.txKind != TxKind.transfer && e.categoryId == null,
+    )) {
+      setState(() {
+        _errorText = bn
+            ? 'ক্যাটাগরি বোঝা যায়নি — "এডিট" চেপে বেছে নিন।'
+            : 'Category not recognised — tap Edit to choose it.';
+      });
+      return;
+    }
 
     setState(() {
       _isSaving = true;
@@ -376,9 +383,9 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
           fromId = item.fromAccountId ??
               (item.isSplit ? item.fundingSplits.first.accountId : null) ??
               defaultWallet?.id;
-          toId = item.categoryId ?? defaultExpenseCat?.id;
+          toId = item.categoryId;
         } else if (item.txKind == TxKind.income) {
-          fromId = item.categoryId ?? defaultIncomeCat?.id;
+          fromId = item.categoryId;
           toId = item.toAccountId ?? defaultWallet?.id;
         } else {
           fromId = item.fromAccountId ?? defaultWallet?.id;
@@ -1258,7 +1265,7 @@ class _SmartActionCard extends StatelessWidget {
       amountColor = AppColors.indigoStart;
       amountPrefix = '⇄ ';
     } else if (entry.txKind == TxKind.income) {
-      title = category?.name ?? (bn ? 'আয়' : 'Income');
+      title = category?.name ?? (bn ? 'আয় — ক্যাটাগরি বাকি' : 'Income — no category');
       icon = iconForSubCategory(
         name: title,
         group: category?.categoryGroup,

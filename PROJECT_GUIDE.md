@@ -993,3 +993,7 @@ Template for new entries:
 ### 2026-12-23 — Why was a grocery purchase under transport?
 **Prompt (summary):** Screenshot of an expense with a grocery note but the transport category.
 **What was done:** read-only check. `ai-parse-entry` ran, then the entry was saved from the app shortly after. Quick entry preselects the most-used expense category and keeps it when the AI returns none; that is the likely cause (the AI reply itself is not stored). Added PLAN #27; no app code changed. The owner can correct the entry with Edit.
+
+### 2026-12-23 — No more guessed categories (1.5.2)
+**Prompt (summary):** Start PLAN #27.
+**What was done:** quick entry no longer preselects an expense/income category (most-used stay as the first tiles) and refuses to save without one; voice direct-save, shared payments and auto inbox no longer fall back to the first category (voice checks every entry before posting any); `ai-parse-entry` gets categories by group plus grocery/transport rules. Tests updated; flutter analyze clean, 293 tests pass. The new AI prompt has not been tried with a real reply yet.

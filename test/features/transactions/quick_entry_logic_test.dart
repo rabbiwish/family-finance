@@ -779,6 +779,17 @@ void main() {
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
 
+        // Saving without a category is refused: it is never guessed.
+        await tester.ensureVisible(find.byKey(const Key('quick_entry_save_button')));
+        await tester.tap(find.byKey(const Key('quick_entry_save_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(RegExp('ক্যাটাগরি বেছে নিন|choose a category')),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.byKey(const Key('quick_entry_save_button')));
         await tester.tap(find.byKey(const Key('quick_entry_save_button')));
         await tester.pumpAndSettle();
@@ -842,6 +853,9 @@ void main() {
         expect(amountField.controller?.text, '৫০০');
 
         // First attempt (fails)
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.byKey(const Key('quick_entry_save_button')));
         await tester.tap(find.byKey(const Key('quick_entry_save_button')));
         await tester.pumpAndSettle();
@@ -987,6 +1001,9 @@ void main() {
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),
         );
@@ -1092,6 +1109,9 @@ void main() {
         await tester.tap(find.byKey(const Key('quick_chip_500')));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.tap(find.byKey(const Key('category_tile_cat-exp-food')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('quick_entry_save_button')),
         );

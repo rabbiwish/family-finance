@@ -240,20 +240,14 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
               !a.isArchived && a.accountType == AccountType.expense,
         )
         .firstOrNull;
-    final FamilyAccount? defaultIncomeCat = accounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived && a.accountType == AccountType.income,
-        )
-        .firstOrNull;
 
     String? fromId;
     String? toId;
     if (kind == TxKind.expense) {
       fromId = parsed.fromAccount?.id ?? defaultWallet?.id;
-      toId = parsed.category?.id ?? defaultExpenseCat?.id;
+      toId = parsed.category?.id;
     } else if (kind == TxKind.income) {
-      fromId = parsed.category?.id ?? defaultIncomeCat?.id;
+      fromId = parsed.category?.id;
       toId = parsed.toAccount?.id ?? defaultWallet?.id;
     } else {
       fromId = parsed.fromAccount?.id ?? defaultWallet?.id;
@@ -263,8 +257,8 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
     if (fromId == null || toId == null || fromId == toId) {
       setState(() {
         _error = bn
-            ? 'অ্যাকাউন্ট মেলানো যায়নি — "এডিট" চেপে অ্যাকাউন্ট সিলেক্ট করুন।'
-            : 'Could not match both accounts — tap Edit to select.';
+            ? 'ক্যাটাগরি বা অ্যাকাউন্ট বোঝা যায়নি — "এডিট" চেপে বেছে নিন।'
+            : 'Category or account not recognised — tap Edit to choose.';
       });
       return;
     }

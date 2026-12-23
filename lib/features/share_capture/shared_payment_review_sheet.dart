@@ -139,13 +139,6 @@ class _SharedPaymentReviewSheetState
         accounts,
         membership?.member.id,
       );
-      final FamilyAccount? defaultExpenseCat = accounts
-          .where(
-            (FamilyAccount a) =>
-                !a.isArchived && a.accountType == AccountType.expense,
-          )
-          .firstOrNull;
-
       if (first != null) {
         _txKind = first.txKind;
         _amountCtrl.text = (first.amountPaisa / 100)
@@ -157,7 +150,7 @@ class _SharedPaymentReviewSheetState
         _fromAccountId = first.fromAccountId ?? defaultWallet?.id;
         _toAccountId = first.toAccountId ??
             (first.txKind == TxKind.income ? defaultWallet?.id : null);
-        _categoryId = first.categoryId ?? defaultExpenseCat?.id;
+        _categoryId = first.categoryId;
         _entryDate = first.entryDate;
         _noteCtrl.text = first.note.isNotEmpty ? first.note : res.transcript;
         _summaryTitle = first.summary.isNotEmpty
@@ -165,7 +158,7 @@ class _SharedPaymentReviewSheetState
             : (first.note.isNotEmpty ? first.note : res.transcript);
       } else {
         _fromAccountId = defaultWallet?.id;
-        _categoryId = defaultExpenseCat?.id;
+        _categoryId = null;
         _noteCtrl.text = res.transcript;
         _summaryTitle = res.transcript.isNotEmpty
             ? res.transcript
@@ -665,7 +658,11 @@ class _SharedPaymentReviewSheetState
                         ],
                         selected: <TxKind>{_txKind},
                         onSelectionChanged: (Set<TxKind> s) =>
-                            setState(() => _txKind = s.first),
+                            setState(() {
+                              // An expense category is not an income one.
+                              if (_txKind != s.first) _categoryId = null;
+                              _txKind = s.first;
+                            }),
                       ),
                       const SizedBox(height: 12),
                       Row(

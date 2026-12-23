@@ -606,6 +606,9 @@ void main() {
       );
       expect(secondField.controller?.text, '3000');
 
+      await tester.ensureVisible(find.byKey(const Key('category_tile_acc-exp-food')));
+      await tester.tap(find.byKey(const Key('category_tile_acc-exp-food')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const Key('quick_entry_save_button')),
       );
