@@ -1006,3 +1006,7 @@ Template for new entries:
 ### 2026-12-23 — Is Superpowers in this project folder?
 **Prompt (summary):** "Has Superpowers been added to the current project folder?"
 **Answer:** yes, its 15 skills are in this project's `.claude/skills/` (checked on disk). No changes.
+
+### 2026-12-23 — Lending from a credit card (planned)
+**Prompt (summary, with screenshot of the ধার-দেনা account list):** "Credit cards are missing when lending; money can be lent from a card too."
+**What was done:** confirmed that both the app (`dues_sheets.dart`) and `record_personal_due` allow only cash, bank and mobile wallet. Added as `PLAN.md` #28. No code yet (waiting for the go-ahead).
