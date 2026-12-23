@@ -989,3 +989,7 @@ Template for new entries:
 - Not as planned: shortcuts are not reordered automatically by usage, because buttons that move by themselves are harder to find; the user arranges them.
 - New test `test/design_rules_test.dart`: 44-pt touch areas and no overflow at double text size on the three pages (real fonts), to-do order, shortcut order. Version **1.5.1+52**.
 **Verification / notes:** analyze clean, 293 tests pass; demo web 390 px checked (Home, all-features sheet, Transactions, filter sheet, Reports chart). APK (88 MB, same signature) released as v1.5.1; live `app_remote_config` → 1.5.1 / build 52 / min 9. Not tried on a real phone.
+
+### 2026-12-23 — Why was a grocery purchase under transport?
+**Prompt (summary):** Screenshot of an expense with a grocery note but the transport category.
+**What was done:** read-only check. `ai-parse-entry` ran, then the entry was saved from the app shortly after. Quick entry preselects the most-used expense category and keeps it when the AI returns none; that is the likely cause (the AI reply itself is not stored). Added PLAN #27; no app code changed. The owner can correct the entry with Edit.
