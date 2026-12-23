@@ -1002,3 +1002,7 @@ Template for new entries:
 ### 2026-12-23 — Install the Superpowers skills
 **Prompt (summary):** "Install the superpower skill."
 **What was done:** copied the 15 skills of obra/superpowers (commit 522986d, MIT) into `.claude/skills/` after reviewing them. The plugin's session-start hook was not installed. `.claude/` is local only (not in git). No app code changed.
+
+### 2026-12-23 — Is Superpowers in this project folder?
+**Prompt (summary):** "Has Superpowers been added to the current project folder?"
+**Answer:** yes, its 15 skills are in this project's `.claude/skills/` (checked on disk). No changes.
