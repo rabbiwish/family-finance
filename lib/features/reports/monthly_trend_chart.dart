@@ -109,15 +109,15 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
     String compact;
     if (absVal >= 10000000) {
       final double cr = absVal / 10000000.0;
-      final String unit = strings.isBengali ? 'কো' : 'Cr';
+      final String unit = strings.isBengali ? ' কোটি' : 'Cr';
       compact = '${cr.toStringAsFixed(cr >= 10 ? 0 : 1)}$unit';
     } else if (absVal >= 100000) {
       final double lakh = absVal / 100000.0;
-      final String unit = strings.isBengali ? 'ল' : 'L';
+      final String unit = strings.isBengali ? ' লাখ' : 'L';
       compact = '${lakh.toStringAsFixed(lakh >= 10 ? 0 : 1)}$unit';
     } else if (absVal >= 1000) {
       final double k = absVal / 1000.0;
-      compact = '${k.toStringAsFixed(0)}k';
+      compact = '${k.toStringAsFixed(0)}${strings.isBengali ? ' হাজার' : 'k'}';
     } else {
       compact = absVal.round().toString();
     }
@@ -141,7 +141,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
           isCurved: true,
           curveSmoothness: 0.32,
           preventCurveOverShooting: true,
-          color: AppColors.incomeGreen,
+          color: AppColors.incomeBright,
           barWidth: 3,
           isStrokeCapRound: true,
           dotData: FlDotData(
@@ -149,7 +149,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
             getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
                 FlDotCirclePainter(
                   radius: 3.2,
-                  color: AppColors.incomeGreen,
+                  color: AppColors.incomeBright,
                   strokeWidth: 1.5,
                   strokeColor: Colors.white,
                 ),
@@ -160,8 +160,8 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                AppColors.incomeGreen.withValues(alpha: 0.16),
-                AppColors.incomeGreen.withValues(alpha: 0.0),
+                AppColors.incomeBright.withValues(alpha: 0.16),
+                AppColors.incomeBright.withValues(alpha: 0.0),
               ],
             ),
           ),
@@ -171,7 +171,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
           isCurved: true,
           curveSmoothness: 0.32,
           preventCurveOverShooting: true,
-          color: AppColors.expenseRed,
+          color: AppColors.expenseBright,
           barWidth: 3,
           isStrokeCapRound: true,
           dotData: FlDotData(
@@ -179,7 +179,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
             getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
                 FlDotCirclePainter(
                   radius: 3.2,
-                  color: AppColors.expenseRed,
+                  color: AppColors.expenseBright,
                   strokeWidth: 1.5,
                   strokeColor: Colors.white,
                 ),
@@ -190,8 +190,8 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                AppColors.expenseRed.withValues(alpha: 0.14),
-                AppColors.expenseRed.withValues(alpha: 0.0),
+                AppColors.expenseBright.withValues(alpha: 0.14),
+                AppColors.expenseBright.withValues(alpha: 0.0),
               ],
             ),
           ),
@@ -296,11 +296,11 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
             children: _mode == _TrendMode.cashflow
                 ? <Widget>[
                     _LegendItem(
-                      color: AppColors.incomeGreen,
+                      color: AppColors.incomeBright,
                       label: strings.monthlyIncome,
                     ),
                     _LegendItem(
-                      color: AppColors.expenseRed,
+                      color: AppColors.expenseBright,
                       label: strings.monthlyExpense,
                     ),
                   ]
@@ -359,7 +359,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 44,
+                        reservedSize: 58,
                         interval: bounds.interval,
                         getTitlesWidget: (double value, TitleMeta meta) {
                           return SideTitleWidget(
@@ -490,6 +490,8 @@ class _ModeTabButton extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.indigoStart : Colors.transparent,

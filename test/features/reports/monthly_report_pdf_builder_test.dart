@@ -924,7 +924,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final Finder reportsTile = find.text('রিপোর্ট');
+        final Finder reportsTile = find.byKey(const Key('dashboard_reports_button'));
         await tester.ensureVisible(reportsTile);
         await tester.pumpAndSettle();
         await tester.tap(reportsTile);

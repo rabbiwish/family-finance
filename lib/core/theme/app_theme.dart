@@ -13,15 +13,20 @@ class AppColors {
   static const Color indigoStart = Color(0xFF0B6E5F);
   static const Color indigoEnd = Color(0xFF0E8A76);
   static const Color royalBlue = Color(0xFF0D9488);
-  static const Color incomeGreen = Color(0xFF16A34A);
+  /// Dark enough to read as text (4.5:1). Charts and bars use the bright pair.
+  static const Color incomeGreen = Color(0xFF15803D);
+  static const Color incomeBright = Color(0xFF16A34A);
   static const Color incomeSoft = Color(0xFFDCFCE7);
-  static const Color expenseRed = Color(0xFFEF4444);
+  static const Color expenseRed = Color(0xFFB91C1C);
+  static const Color expenseBright = Color(0xFFEF4444);
+  static const Color warningText = Color(0xFF92400E);
+  static const Color warningBright = Color(0xFFD97706);
   static const Color expenseSoft = Color(0xFFFEE2E2);
-  static const Color transferBlue = Color(0xFF3B82F6);
+  static const Color transferBlue = Color(0xFF1D4ED8);
   static const Color transferSoft = Color(0xFFDBEAFE);
   static const Color navyHeader = Color(0xFF141B2D);
   static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF6B7280);
+  static const Color textSecondary = Color(0xFF5F6673);
   static const Color borderSubtle = Color(0xFFE5E7EB);
 
   static const List<Color> chartPalette = <Color>[

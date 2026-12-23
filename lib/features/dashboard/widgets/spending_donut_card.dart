@@ -224,7 +224,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -269,7 +269,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
 
                       return Padding(
                         padding: EdgeInsets.only(
-                          bottom: index == slices.length - 1 ? 0 : 6,
+                          bottom: index == slices.length - 1 ? 0 : 2,
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(10),
@@ -278,6 +278,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                           }),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
+                            constraints: const BoxConstraints(minHeight: 44),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 5,

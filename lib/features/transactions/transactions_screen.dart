@@ -131,9 +131,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final FamilyAccount? selectedAccount = filter.accountId == null
         ? null
         : filterableAccounts.cast<FamilyAccount?>().firstWhere(
-              (FamilyAccount? a) => a?.id == filter.accountId,
-              orElse: () => null,
-            );
+            (FamilyAccount? a) => a?.id == filter.accountId,
+            orElse: () => null,
+          );
 
     return SafeArea(
       bottom: false,
@@ -193,52 +193,84 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     .setTxKind(kind),
               ),
               const SizedBox(height: 12),
-              TextField(
-                key: const Key('tx_search_input'),
-                controller: _searchController,
-                onChanged: (String value) => ref
-                    .read(transactionFilterProvider.notifier)
-                    .setSearchQuery(value),
-                decoration: InputDecoration(
-                  hintText: strings.searchHint,
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: AppColors.textSecondary,
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      key: const Key('tx_search_input'),
+                      controller: _searchController,
+                      onChanged: (String value) => ref
+                          .read(transactionFilterProvider.notifier)
+                          .setSearchQuery(value),
+                      decoration: InputDecoration(
+                        hintText: strings.searchHint,
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.textSecondary,
+                        ),
+                        suffixIcon: filter.searchQuery.isNotEmpty
+                            ? IconButton(
+                                key: const Key('tx_search_clear'),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  ref
+                                      .read(transactionFilterProvider.notifier)
+                                      .setSearchQuery('');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              )
+                            : null,
+                      ),
+                    ),
                   ),
-                  suffixIcon: filter.searchQuery.isNotEmpty
-                      ? IconButton(
-                          key: const Key('tx_search_clear'),
-                          onPressed: () {
-                            _searchController.clear();
-                            ref
-                                .read(transactionFilterProvider.notifier)
-                                .setSearchQuery('');
-                          },
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                        )
-                      : null,
-                ),
+                  if (members.length > 1 ||
+                      filterableAccounts.isNotEmpty) ...<Widget>[
+                    const SizedBox(width: 8),
+                    _FilterButton(
+                      count:
+                          (filter.memberId == null ? 0 : 1) +
+                          (filter.accountId == null ? 0 : 1),
+                      tooltip: strings.isBengali ? 'ফিল্টার' : 'Filter',
+                      onTap: () => _openFilters(
+                        members.length > 1 ? members : const <FamilyMember>[],
+                        filterableAccounts,
+                        strings,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (members.length > 1) ...<Widget>[
-                const SizedBox(height: 10),
-                _MemberFilterStrip(
-                  members: members,
-                  selectedMemberId: filter.memberId,
-                  strings: strings,
-                  onSelected: (String? id) => ref
-                      .read(transactionFilterProvider.notifier)
-                      .setMemberId(id),
-                ),
-              ],
-              if (filterableAccounts.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                _AccountFilterStrip(
-                  accounts: filterableAccounts,
-                  selectedAccountId: filter.accountId,
-                  strings: strings,
-                  onSelected: (String? id) => ref
-                      .read(transactionFilterProvider.notifier)
-                      .setAccountId(id),
+              if (filter.memberId != null ||
+                  selectedAccount != null) ...<Widget>[
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  children: <Widget>[
+                    if (filter.memberId != null)
+                      InputChip(
+                        key: const Key('tx_active_member_chip'),
+                        label: Text(
+                          members
+                                  .where(
+                                    (FamilyMember m) => m.id == filter.memberId,
+                                  )
+                                  .firstOrNull
+                                  ?.displayName ??
+                              '',
+                        ),
+                        onDeleted: () => ref
+                            .read(transactionFilterProvider.notifier)
+                            .setMemberId(null),
+                      ),
+                    if (selectedAccount != null)
+                      InputChip(
+                        key: const Key('tx_active_account_chip'),
+                        label: Text(selectedAccount.name),
+                        onDeleted: () => ref
+                            .read(transactionFilterProvider.notifier)
+                            .setAccountId(null),
+                      ),
+                  ],
                 ),
               ],
               if (selectedAccount != null && entriesAsync.hasValue) ...<Widget>[
@@ -284,6 +316,21 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  void _openFilters(
+    List<FamilyMember> members,
+    List<FamilyAccount> accounts,
+    AppStrings strings,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.cardWhite,
+      builder: (_) =>
+          _FilterSheet(members: members, accounts: accounts, strings: strings),
     );
   }
 
@@ -371,7 +418,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           ),
                           isFilteredLiability:
                               selectedAccount?.accountType ==
-                                  AccountType.liability,
+                              AccountType.liability,
                           currencySymbol: currencySymbol,
                           locale: locale,
                           hideAmount: hideAmount,
@@ -634,7 +681,6 @@ class _TransactionsHeader extends StatelessWidget {
             if (onOpenCalendar != null)
               IconButton(
                 key: const Key('transactions_calendar_btn'),
-                visualDensity: VisualDensity.compact,
                 tooltip: isBengali ? 'খরচের ক্যালেন্ডার' : 'Spending calendar',
                 onPressed: onOpenCalendar,
                 icon: const Icon(
@@ -645,8 +691,9 @@ class _TransactionsHeader extends StatelessWidget {
             if (onOpenExport != null)
               IconButton(
                 key: const Key('transactions_export_btn'),
-                visualDensity: VisualDensity.compact,
-                tooltip: isBengali ? 'এক্সেল / CSV এক্সপোর্ট' : 'Excel / CSV export',
+                tooltip: isBengali
+                    ? 'এক্সেল / CSV এক্সপোর্ট'
+                    : 'Excel / CSV export',
                 onPressed: onOpenExport,
                 icon: const Icon(
                   Icons.table_chart_outlined,
@@ -662,6 +709,7 @@ class _TransactionsHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 onTap: onOpenReconcile,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
                     vertical: 7,
@@ -700,7 +748,7 @@ class _TransactionsHeader extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(
               color: AppColors.cardWhite,
               borderRadius: BorderRadius.circular(999),
@@ -713,11 +761,10 @@ class _TransactionsHeader extends StatelessWidget {
                   key: const Key('tx_prev_month_button'),
                   onPressed: onPreviousMonth,
                   tooltip: isBengali ? 'আগের মাস' : 'Previous month',
-                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
                   icon: const Icon(Icons.chevron_left_rounded, size: 20),
                 ),
@@ -736,11 +783,10 @@ class _TransactionsHeader extends StatelessWidget {
                   key: const Key('tx_next_month_button'),
                   onPressed: onNextMonth,
                   tooltip: isBengali ? 'পরের মাস' : 'Next month',
-                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
                   icon: const Icon(Icons.chevron_right_rounded, size: 20),
                 ),
@@ -824,6 +870,7 @@ class _TypeFilterPill extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
             color: selected ? AppColors.indigoStart : Colors.transparent,
@@ -848,6 +895,105 @@ class _TypeFilterPill extends StatelessWidget {
   }
 }
 
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    required this.count,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final int count;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text('$count'),
+      backgroundColor: AppColors.indigoStart,
+      child: IconButton(
+        key: const Key('tx_filter_button'),
+        tooltip: tooltip,
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(52, 52),
+          backgroundColor: AppColors.cardWhite,
+          side: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        icon: const Icon(Icons.tune_rounded, color: AppColors.indigoStart),
+      ),
+    );
+  }
+}
+
+/// Member and account choice, applied as soon as it is tapped.
+class _FilterSheet extends ConsumerWidget {
+  const _FilterSheet({
+    required this.members,
+    required this.accounts,
+    required this.strings,
+  });
+
+  final List<FamilyMember> members;
+  final List<FamilyAccount> accounts;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TransactionFilter filter = ref.watch(transactionFilterProvider);
+    final bool bn = strings.isBengali;
+    final TextStyle? title = Theme.of(context).textTheme.titleMedium;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (members.isNotEmpty) ...<Widget>[
+                Text(bn ? 'সদস্য' : 'Member', style: title),
+                const SizedBox(height: 4),
+                _MemberFilterStrip(
+                  members: members,
+                  selectedMemberId: filter.memberId,
+                  strings: strings,
+                  onSelected: (String? id) => ref
+                      .read(transactionFilterProvider.notifier)
+                      .setMemberId(id),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (accounts.isNotEmpty) ...<Widget>[
+                Text(bn ? 'অ্যাকাউন্ট' : 'Account', style: title),
+                const SizedBox(height: 4),
+                _AccountFilterStrip(
+                  accounts: accounts,
+                  selectedAccountId: filter.accountId,
+                  strings: strings,
+                  onSelected: (String? id) => ref
+                      .read(transactionFilterProvider.notifier)
+                      .setAccountId(id),
+                ),
+                const SizedBox(height: 16),
+              ],
+              FilledButton(
+                key: const Key('tx_filter_done'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(bn ? 'দেখুন' : 'Show'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MemberFilterStrip extends StatelessWidget {
   const _MemberFilterStrip({
     required this.members,
@@ -863,30 +1009,24 @@ class _MemberFilterStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          _MemberFilterChip(
-            label: strings.isBengali ? 'সব সদস্য' : 'All Members',
-            selected: selectedMemberId == null,
-            onTap: () => onSelected(null),
-          ),
-          const SizedBox(width: 8),
-          ...members.map((FamilyMember member) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _MemberFilterChip(
-                label: member.isActive
-                    ? member.displayName
-                    : '${member.displayName} ${strings.formerMemberTag}',
-                selected: selectedMemberId == member.id,
-                onTap: () => onSelected(member.id),
-              ),
-            );
-          }),
-        ],
-      ),
+    return Wrap(
+      spacing: 8,
+      children: <Widget>[
+        _MemberFilterChip(
+          label: strings.isBengali ? 'সব সদস্য' : 'All Members',
+          selected: selectedMemberId == null,
+          onTap: () => onSelected(null),
+        ),
+        ...members.map((FamilyMember member) {
+          return _MemberFilterChip(
+            label: member.isActive
+                ? member.displayName
+                : '${member.displayName} ${strings.formerMemberTag}',
+            selected: selectedMemberId == member.id,
+            onTap: () => onSelected(member.id),
+          );
+        }),
+      ],
     );
   }
 }
@@ -907,21 +1047,29 @@ class _MemberFilterChip extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : AppColors.cardWhite,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? Colors.white : AppColors.textPrimary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected
+                    ? AppColors.indigoStart
+                    : AppColors.borderSubtle,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? Colors.white : AppColors.textPrimary,
+              ),
+            ),
           ),
         ),
       ),
@@ -972,8 +1120,8 @@ class _TransactionLedgerRow extends StatelessWidget {
       final Color deltaColor = hideAmount
           ? AppColors.textSecondary
           : (isFilteredLiability
-              ? (isPositive ? AppColors.expenseRed : AppColors.incomeGreen)
-              : (isPositive ? AppColors.incomeGreen : AppColors.expenseRed));
+                ? (isPositive ? AppColors.expenseRed : AppColors.incomeGreen)
+                : (isPositive ? AppColors.incomeGreen : AppColors.expenseRed));
       final String formatted = hideAmount
           ? '••••'
           : '${isPositive ? '+' : '-'}${PaisaFormatter.format(delta.abs(), symbol: currencySymbol, locale: locale)}';
@@ -1018,23 +1166,41 @@ class _TransactionLedgerRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    _title(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _title(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        amountDisplay.text,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: amountDisplay.color,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 3),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       if (entry.attributedMemberName
                           .trim()
                           .isNotEmpty) ...<Widget>[
-                        Flexible(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -1060,50 +1226,37 @@ class _TransactionLedgerRow extends StatelessWidget {
                         ),
                         if (detailText.isNotEmpty) const SizedBox(width: 6),
                       ],
-                      if (detailText.isNotEmpty)
-                        Expanded(
-                          child: Text(
-                            detailText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
+                      Expanded(
+                        child: Text(
+                          detailText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
                           ),
                         ),
+                      ),
                     ],
                   ),
+                  if (entry.txKind == TxKind.transfer &&
+                      entry.feePaisa > 0) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
+                        key: Key('tx_row_fee_${entry.id}'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.expenseRed,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  amountDisplay.text,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: amountDisplay.color,
-                  ),
-                ),
-                if (entry.txKind == TxKind.transfer &&
-                    entry.feePaisa > 0) ...<Widget>[
-                  const SizedBox(height: 2),
-                  Text(
-                    '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
-                    key: Key('tx_row_fee_${entry.id}'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.expenseRed,
-                    ),
-                  ),
-                ],
-              ],
             ),
           ],
         ),
@@ -1127,38 +1280,32 @@ class _AccountFilterStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          _AccountFilterChip(
-            key: const Key('account_filter_chip_all'),
-            label: strings.allAccounts,
-            icon: Icons.account_balance_wallet_outlined,
-            selected: selectedAccountId == null,
-            onTap: () => onSelected(null),
-          ),
-          const SizedBox(width: 8),
-          ...accounts.map((FamilyAccount account) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _AccountFilterChip(
-                key: Key('account_filter_chip_${account.id}'),
-                label: account.name,
-                icon: account.subtype == AccountSubtype.bank
-                    ? Icons.account_balance_rounded
-                    : account.subtype == AccountSubtype.creditCard
-                        ? Icons.credit_card_rounded
-                        : account.subtype == AccountSubtype.mfs
-                            ? Icons.phone_android_rounded
-                            : Icons.payments_outlined,
-                selected: selectedAccountId == account.id,
-                onTap: () => onSelected(account.id),
-              ),
-            );
-          }),
-        ],
-      ),
+    return Wrap(
+      spacing: 8,
+      children: <Widget>[
+        _AccountFilterChip(
+          key: const Key('account_filter_chip_all'),
+          label: strings.allAccounts,
+          icon: Icons.account_balance_wallet_outlined,
+          selected: selectedAccountId == null,
+          onTap: () => onSelected(null),
+        ),
+        ...accounts.map((FamilyAccount account) {
+          return _AccountFilterChip(
+            key: Key('account_filter_chip_${account.id}'),
+            label: account.name,
+            icon: account.subtype == AccountSubtype.bank
+                ? Icons.account_balance_rounded
+                : account.subtype == AccountSubtype.creditCard
+                ? Icons.credit_card_rounded
+                : account.subtype == AccountSubtype.mfs
+                ? Icons.phone_android_rounded
+                : Icons.payments_outlined,
+            selected: selectedAccountId == account.id,
+            onTap: () => onSelected(account.id),
+          );
+        }),
+      ],
     );
   }
 }
@@ -1182,33 +1329,41 @@ class _AccountFilterChip extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : AppColors.cardWhite,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              icon,
-              size: 14,
-              color: selected ? Colors.white : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? Colors.white : AppColors.textPrimary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected
+                    ? AppColors.indigoStart
+                    : AppColors.borderSubtle,
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? Colors.white : AppColors.textSecondary,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? Colors.white : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1248,14 +1403,18 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
       }
     }
 
-    final String inLabel =
-        isLiability ? strings.statementTotalCharges : strings.statementTotalIn;
-    final String outLabel =
-        isLiability ? strings.statementTotalPaid : strings.statementTotalOut;
-    final Color inColor =
-        isLiability ? AppColors.expenseRed : AppColors.incomeGreen;
-    final Color outColor =
-        isLiability ? AppColors.incomeGreen : AppColors.expenseRed;
+    final String inLabel = isLiability
+        ? strings.statementTotalCharges
+        : strings.statementTotalIn;
+    final String outLabel = isLiability
+        ? strings.statementTotalPaid
+        : strings.statementTotalOut;
+    final Color inColor = isLiability
+        ? AppColors.expenseRed
+        : AppColors.incomeGreen;
+    final Color outColor = isLiability
+        ? AppColors.incomeGreen
+        : AppColors.expenseRed;
 
     return Container(
       key: const Key('account_filter_summary_strip'),

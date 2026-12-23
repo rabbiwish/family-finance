@@ -315,11 +315,10 @@ class NetWorthHeroCard extends StatelessWidget {
                             IconButton(
                               key: const Key('privacy_eye_toggle'),
                               onPressed: onTogglePrivacy,
-                              visualDensity: VisualDensity.compact,
                               padding: const EdgeInsets.all(4),
                               constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
                               tooltip: bn
                                   ? 'ব্যালেন্স দেখান/লুকান'
@@ -541,7 +540,7 @@ class _LiquidBucketLegendItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.88),
                   ),
@@ -552,7 +551,7 @@ class _LiquidBucketLegendItem extends StatelessWidget {
                 Text(
                   pctLabel,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: dotColor,
                   ),

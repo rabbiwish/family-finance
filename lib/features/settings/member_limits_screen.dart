@@ -52,7 +52,7 @@ String currentYearMonth([DateTime? now]) {
 Color memberLimitColor(double ratio) => ratio >= 1
     ? AppColors.expenseRed
     : ratio >= 0.8
-        ? const Color(0xFFE0A100)
+        ? AppColors.warningText
         : AppColors.incomeGreen;
 
 /// Head: every active member. Member: only themself. Null offline / demo.
@@ -136,7 +136,11 @@ class _LimitBar extends StatelessWidget {
             child: LinearProgressIndicator(
               value: row.ratio.clamp(0, 1).toDouble(),
               minHeight: 8,
-              color: c,
+              color: row.ratio >= 1
+                  ? AppColors.expenseBright
+                  : row.ratio >= 0.8
+                  ? AppColors.warningBright
+                  : AppColors.incomeBright,
               backgroundColor: c.withValues(alpha: 0.15),
             ),
           )

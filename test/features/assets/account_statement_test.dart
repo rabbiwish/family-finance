@@ -377,6 +377,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('tx_filter_button')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('account_filter_chip_all')), findsOneWidget);
       expect(find.byKey(const Key('account_filter_chip_acc-bank')),
           findsOneWidget);
@@ -385,6 +387,8 @@ void main() {
 
       // Tap Bank account filter chip
       await tester.tap(find.byKey(const Key('account_filter_chip_acc-bank')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tx_filter_done')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('account_filter_summary_strip')),

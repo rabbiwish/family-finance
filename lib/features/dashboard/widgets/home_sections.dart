@@ -37,6 +37,7 @@ import '../../assistant/ai_assistant_screen.dart';
 import '../../goals/dream_goals_screen.dart';
 import '../../reports/reports_screen.dart';
 import '../../wealth/wealth_vault_screen.dart';
+import '../home_shortcuts.dart';
 import '../../zakat/zakat_calculator_screen.dart';
 
 /// Pushes [path] with go_router when available, otherwise [fallback] with a
@@ -61,7 +62,7 @@ class HomeFeatureGrid extends ConsumerWidget {
     final bool bn = strings.isBengali;
     final AppRemoteConfig config =
         ref.watch(appControlStateProvider).value?.config ??
-            AppRemoteConfig.defaults();
+        AppRemoteConfig.defaults();
 
     final List<_Feature> allFeatures = <_Feature>[
       _Feature(
@@ -169,8 +170,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         bg: const Color(0xFFE8F5E9),
         fg: AppColors.incomeGreen,
         label: bn ? 'ধার-দেনা' : 'Dues',
-        onTap: () =>
-            openAppRoute(context, '/dues', (_) => const DuesScreen()),
+        onTap: () => openAppRoute(context, '/dues', (_) => const DuesScreen()),
       ),
       _Feature(
         flagKey: 'planning',
@@ -218,11 +218,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         bg: const Color(0xFFFFFBEB),
         fg: const Color(0xFFB45309),
         label: bn ? 'স্বর্ণ ও জমি' : 'Gold & Land',
-        onTap: () => openAppRoute(
-          context,
-          '/wealth',
-          (_) => const WealthVaultScreen(),
-        ),
+        onTap: () =>
+            openAppRoute(context, '/wealth', (_) => const WealthVaultScreen()),
       ),
       _Feature(
         flagKey: 'planning',
@@ -231,11 +228,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         bg: const Color(0xFFF3E8FF),
         fg: const Color(0xFF7C3AED),
         label: bn ? 'ড্রিম গোলস' : 'Goals',
-        onTap: () => openAppRoute(
-          context,
-          '/goals',
-          (_) => const DreamGoalsScreen(),
-        ),
+        onTap: () =>
+            openAppRoute(context, '/goals', (_) => const DreamGoalsScreen()),
       ),
       _Feature(
         flagKey: 'planning',
@@ -252,26 +246,31 @@ class HomeFeatureGrid extends ConsumerWidget {
       ),
     ];
 
-    final List<_Feature> features = allFeatures
-        .where((_Feature f) => config.isFeatureEnabled(f.flagKey))
-        .toList(growable: false);
+    final List<_Feature> features = orderedByKeys(
+      allFeatures
+          .where((_Feature f) => config.isFeatureEnabled(f.flagKey))
+          .toList(growable: false),
+      ref.watch(homeShortcutOrderProvider),
+      (_Feature f) => f.key,
+    );
     if (features.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    Widget row(List<_Feature> items) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (final _Feature f in items) Expanded(child: _FeatureTile(f)),
-        for (int i = items.length; i < 4; i++)
-          const Expanded(child: SizedBox.shrink()),
-      ],
-    );
-
-    final List<List<_Feature>> rows = <List<_Feature>>[];
-    for (int i = 0; i < features.length; i += 4) {
-      rows.add(features.sublist(i, (i + 4).clamp(0, features.length)));
-    }
+    final List<_Feature> onHome = features.length <= 8
+        ? features
+        : <_Feature>[
+            ...features.take(7),
+            _Feature(
+              flagKey: '',
+              key: 'quick_action_all',
+              icon: Icons.apps_rounded,
+              bg: const Color(0xFFEEF0F3),
+              fg: AppColors.textPrimary,
+              label: bn ? 'সব' : 'All',
+              onTap: () => _openAll(context, features, bn),
+            ),
+          ];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 14, 6, 10),
@@ -286,13 +285,144 @@ class HomeFeatureGrid extends ConsumerWidget {
           ),
         ],
       ),
-      child: Column(
+      child: _featureRows(onHome),
+    );
+  }
+
+  void _openAll(BuildContext context, List<_Feature> features, bool bn) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.cardWhite,
+      builder: (_) => _AllShortcutsSheet(features: features, bn: bn),
+    );
+  }
+}
+
+Widget _featureRows(List<_Feature> items) => Column(
+  mainAxisSize: MainAxisSize.min,
+  children: <Widget>[
+    for (int start = 0; start < items.length; start += 4) ...<Widget>[
+      if (start > 0) const SizedBox(height: 8),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          for (int i = 0; i < rows.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: 8),
-            row(rows[i]),
-          ],
+          for (int i = start; i < start + 4; i++)
+            Expanded(
+              child: i < items.length
+                  ? _FeatureTile(items[i])
+                  : const SizedBox.shrink(),
+            ),
         ],
+      ),
+    ],
+  ],
+);
+
+/// Every shortcut, and the place to choose which seven sit on Home.
+class _AllShortcutsSheet extends ConsumerStatefulWidget {
+  const _AllShortcutsSheet({required this.features, required this.bn});
+
+  final List<_Feature> features;
+  final bool bn;
+
+  @override
+  ConsumerState<_AllShortcutsSheet> createState() => _AllShortcutsSheetState();
+}
+
+class _AllShortcutsSheetState extends ConsumerState<_AllShortcutsSheet> {
+  late final List<_Feature> _items = List<_Feature>.of(widget.features);
+  bool _arranging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool bn = widget.bn;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      bn ? 'সব ফিচার' : 'All features',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('shortcuts_arrange'),
+                    onPressed: () => setState(() => _arranging = !_arranging),
+                    child: Text(
+                      _arranging
+                          ? (bn ? 'শেষ' : 'Done')
+                          : (bn ? 'সাজান' : 'Arrange'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_arranging)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Text(
+                  bn
+                      ? 'টেনে ওপর-নিচ করুন। প্রথম ৭টা হোমে থাকবে।'
+                      : 'Drag to reorder. The first 7 stay on Home.',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            Flexible(
+              child: _arranging
+                  ? ReorderableListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _items.length,
+                      onReorderItem: (int from, int to) {
+                        setState(
+                          () => _items.insert(to, _items.removeAt(from)),
+                        );
+                        ref.read(homeShortcutOrderProvider.notifier).save(
+                          <String>[for (final _Feature f in _items) f.key],
+                        );
+                      },
+                      itemBuilder: (BuildContext context, int i) => ListTile(
+                        key: ValueKey<String>(_items[i].key),
+                        leading: Icon(_items[i].icon, color: _items[i].fg),
+                        title: Text(_items[i].label),
+                        subtitle: i < 7
+                            ? Text(bn ? 'হোমে আছে' : 'On Home')
+                            : null,
+                        trailing: const Icon(Icons.drag_handle_rounded),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 12),
+                      child: _featureRows(<_Feature>[
+                        for (final _Feature f in _items)
+                          _Feature(
+                            flagKey: f.flagKey,
+                            key: 'sheet_${f.key}',
+                            icon: f.icon,
+                            bg: f.bg,
+                            fg: f.fg,
+                            label: f.label,
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              f.onTap();
+                            },
+                          ),
+                      ]),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -366,7 +496,7 @@ class _FeatureTile extends StatelessWidget {
 /// "What needs doing" card: card bills due within a week (or overdue) and
 /// DPS accounts with no deposit yet this month. Hidden when nothing is due or
 /// while the data is unavailable.
-class HomeTodoCard extends ConsumerWidget {
+class HomeTodoCard extends ConsumerStatefulWidget {
   const HomeTodoCard({
     super.key,
     required this.accounts,
@@ -383,7 +513,22 @@ class HomeTodoCard extends ConsumerWidget {
   final bool hideAmount;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeTodoCard> createState() => _HomeTodoCardState();
+}
+
+class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
+  static const int _shown = 4;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final HomeTodoCard(
+      :accounts,
+      :currencySymbol,
+      :locale,
+      :hideAmount,
+      :strings,
+    ) = widget;
     final bool bn = strings.isBengali;
     final CreditCardsData? cards = ref.watch(creditCardsProvider).value;
     final List<CreditCardEmi> allEmis =
@@ -424,7 +569,11 @@ class HomeTodoCard extends ConsumerWidget {
             .where((CreditCardEmi e) => e.creditCardId == c.id && e.isActive)
             .toList();
         if (cardEmis.isEmpty) continue;
-        final DateTime stmt = clampedDay(today.year, today.month, c.statementDay);
+        final DateTime stmt = clampedDay(
+          today.year,
+          today.month,
+          c.statementDay,
+        );
         final int diff = stmt.difference(today).inDays.abs();
         if (diff <= 3) {
           final String cardTitle = byId[c.accountId]?.name ?? c.bankName;
@@ -452,8 +601,10 @@ class HomeTodoCard extends ConsumerWidget {
       if (!bill.isActive) {
         continue;
       }
-      final RecurringBillStatus status =
-          computeRecurringBillStatus(bill, today);
+      final RecurringBillStatus status = computeRecurringBillStatus(
+        bill,
+        today,
+      );
       if (!status.shouldHighlightOnHome(bill.remindDaysBefore)) {
         continue;
       }
@@ -613,7 +764,8 @@ class HomeTodoCard extends ConsumerWidget {
       );
     }
     for (final DueContact c in dues?.contacts ?? const <DueContact>[]) {
-      if (c.dueDate == null || (c.receivablePaisa <= 0 && c.payablePaisa <= 0)) {
+      if (c.dueDate == null ||
+          (c.receivablePaisa <= 0 && c.payablePaisa <= 0)) {
         continue;
       }
       final int days = c.dueDate!.difference(today).inDays;
@@ -635,8 +787,12 @@ class HomeTodoCard extends ConsumerWidget {
               ? '${c.name} — ${weGet ? 'পাওনা' : 'দেনা'} $when'
               : '${c.name} — ${weGet ? 'to collect' : 'to repay'} $when',
           subtitle: weGet
-              ? (bn ? 'পাবো ${money(c.receivablePaisa)}' : 'To get ${money(c.receivablePaisa)}')
-              : (bn ? 'দেবো ${money(c.payablePaisa)}' : 'To give ${money(c.payablePaisa)}'),
+              ? (bn
+                    ? 'পাবো ${money(c.receivablePaisa)}'
+                    : 'To get ${money(c.receivablePaisa)}')
+              : (bn
+                    ? 'দেবো ${money(c.payablePaisa)}'
+                    : 'To give ${money(c.payablePaisa)}'),
           onTap: () => openDuePerson(context, c.id),
         ),
       );
@@ -678,6 +834,12 @@ class HomeTodoCard extends ConsumerWidget {
     if (items.isEmpty) {
       return const SizedBox.shrink();
     }
+    // Overdue and used-up items first; the order inside each group stays.
+    final List<_TodoItem> ordered = <_TodoItem>[
+      ...items.where((_TodoItem i) => i.urgent),
+      ...items.where((_TodoItem i) => !i.urgent),
+    ];
+    final int hidden = ordered.length - _shown;
     return Container(
       key: const Key('home_todo_card'),
       decoration: BoxDecoration(
@@ -700,7 +862,7 @@ class HomeTodoCard extends ConsumerWidget {
               ),
             ),
           ),
-          for (final _TodoItem item in items.take(4))
+          for (final _TodoItem item in _all ? ordered : ordered.take(_shown))
             InkWell(
               onTap: item.onTap,
               child: Padding(
@@ -748,6 +910,22 @@ class HomeTodoCard extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+          if (hidden > 0)
+            TextButton(
+              key: const Key('home_todo_more'),
+              onPressed: () => setState(() => _all = !_all),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF7A4B00),
+                minimumSize: const Size(44, 44),
+              ),
+              child: Text(
+                _all
+                    ? (bn ? 'কম দেখুন' : 'Show less')
+                    : (bn
+                          ? 'আরও ${digits(hidden)}টা দেখুন'
+                          : 'Show $hidden more'),
               ),
             ),
         ],

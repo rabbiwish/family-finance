@@ -610,43 +610,46 @@ class _ReportsHeader extends StatelessWidget {
                 children: <Widget>[
                   Text(title, style: Theme.of(context).textTheme.titleLarge),
                   if (isLocked != null) ...<Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isLocked!
-                            ? const Color(0xFFFEF3C7)
-                            : AppColors.incomeSoft,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            isLocked!
-                                ? Icons.lock_rounded
-                                : Icons.lock_open_rounded,
-                            size: 12,
-                            color: isLocked!
-                                ? const Color(0xFFB45309)
-                                : AppColors.incomeGreen,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isLocked!
-                                ? strings.statusLocked
-                                : strings.statusOpen,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isLocked!
+                              ? const Color(0xFFFEF3C7)
+                              : AppColors.incomeSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              isLocked!
+                                  ? Icons.lock_rounded
+                                  : Icons.lock_open_rounded,
+                              size: 12,
                               color: isLocked!
-                                  ? const Color(0xFF92400E)
+                                  ? const Color(0xFFB45309)
                                   : AppColors.incomeGreen,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              isLocked!
+                                  ? strings.statusLocked
+                                  : strings.statusOpen,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: isLocked!
+                                    ? const Color(0xFF92400E)
+                                    : AppColors.incomeGreen,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -713,11 +716,10 @@ class _ReportsHeader extends StatelessWidget {
                         key: const Key('reports_prev_month_button'),
                         onPressed: onPreviousMonth,
                         tooltip: period.previousTooltip(strings),
-                        visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
+                          minWidth: 44,
+                          minHeight: 44,
                         ),
                         icon: const Icon(Icons.chevron_left_rounded, size: 20),
                       ),
@@ -753,11 +755,10 @@ class _ReportsHeader extends StatelessWidget {
                         key: const Key('reports_next_month_button'),
                         onPressed: onNextMonth,
                         tooltip: period.nextTooltip(strings),
-                        visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
+                          minWidth: 44,
+                          minHeight: 44,
                         ),
                         icon: const Icon(Icons.chevron_right_rounded, size: 20),
                       ),
@@ -800,6 +801,7 @@ class _ReportsHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               onTap: onOpenPlanning,
               child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 7,
@@ -1308,8 +1310,7 @@ class _BudgetVsActualCard extends StatelessWidget {
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.indigoStart,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size(0, 44),
               ),
               icon: const Icon(Icons.tune_rounded, size: 15),
               label: Text(
@@ -2162,6 +2163,7 @@ class _PeriodSelector extends StatelessWidget {
                 onTap: () => onSelect(p),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: BoxDecoration(
                     color: p == period

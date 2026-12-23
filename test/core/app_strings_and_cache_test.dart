@@ -37,15 +37,15 @@ void main() {
       expect(AppColors.indigoStart, const Color(0xFF0B6E5F));
       expect(AppColors.indigoEnd, const Color(0xFF0E8A76));
       expect(AppColors.royalBlue, const Color(0xFF0D9488));
-      expect(AppColors.incomeGreen, const Color(0xFF16A34A));
+      expect(AppColors.incomeGreen, const Color(0xFF15803D));
       expect(AppColors.incomeSoft, const Color(0xFFDCFCE7));
-      expect(AppColors.expenseRed, const Color(0xFFEF4444));
+      expect(AppColors.expenseRed, const Color(0xFFB91C1C));
       expect(AppColors.expenseSoft, const Color(0xFFFEE2E2));
-      expect(AppColors.transferBlue, const Color(0xFF3B82F6));
+      expect(AppColors.transferBlue, const Color(0xFF1D4ED8));
       expect(AppColors.transferSoft, const Color(0xFFDBEAFE));
       expect(AppColors.navyHeader, const Color(0xFF141B2D));
       expect(AppColors.textPrimary, const Color(0xFF111827));
-      expect(AppColors.textSecondary, const Color(0xFF6B7280));
+      expect(AppColors.textSecondary, const Color(0xFF5F6673));
       expect(AppColors.borderSubtle, const Color(0xFFE5E7EB));
       expect(AppColors.chartPalette.length, 8);
 

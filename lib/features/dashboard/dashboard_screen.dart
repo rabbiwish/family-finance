@@ -57,8 +57,12 @@ class DashboardScreen extends ConsumerWidget {
     final String memberName = membership?.member.displayName ?? '';
     final String familyName = membership?.family.name ?? strings.appTitle;
     final String currencySymbol = membership?.family.currencySymbol ?? r'$';
+    // "রকিব (প্রধান)" greets as "রকিব": the role only takes room here.
+    final String firstName = memberName
+        .replaceFirst(RegExp(r'\s*\([^)]*\)\s*$'), '')
+        .trim();
     final String greetingText = memberName.isNotEmpty
-        ? '${strings.greetingForHour(DateTime.now().hour, memberName)} 👋'
+        ? '${strings.greetingForHour(DateTime.now().hour, firstName.isEmpty ? memberName : firstName)} 👋'
         : strings.appTitle;
 
     final double topInset = MediaQuery.of(context).padding.top;
@@ -329,7 +333,7 @@ class _DashboardHeader extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     greetingText,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 20,
@@ -381,7 +385,7 @@ class _DashboardHeader extends StatelessWidget {
                               : unreadNotificationsCount.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 9.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -408,7 +412,7 @@ class _DashboardHeader extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(999),
@@ -475,9 +479,8 @@ class _MonthNavButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       icon: Icon(icon, size: 20, color: Colors.white),
     );
   }
@@ -756,8 +759,7 @@ class _SectionHeader extends StatelessWidget {
           style: TextButton.styleFrom(
             foregroundColor: AppColors.indigoStart,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: const Size(44, 44),
           ),
           child: Text(
             actionLabel,

@@ -15,9 +15,20 @@ Color planningProgressColor(double usedPercent) {
     return AppColors.expenseRed;
   }
   if (usedPercent >= 80.0) {
-    return const Color(0xFFD97706);
+    return AppColors.warningText;
   }
   return AppColors.incomeGreen;
+}
+
+/// The brighter fill for progress bars, same thresholds.
+Color planningBarColor(double usedPercent) {
+  if (usedPercent >= 100.0) {
+    return AppColors.expenseBright;
+  }
+  if (usedPercent >= 80.0) {
+    return AppColors.warningBright;
+  }
+  return AppColors.incomeBright;
 }
 
 /// Returns a soft pastel background tint matching [planningProgressColor].
@@ -51,7 +62,7 @@ class PlanningProgressBar extends StatelessWidget {
     final double clampedRatio =
         hasBudget ? (usedPercent.clamp(0.0, 100.0) / 100.0) : 0.0;
     final Color fillColor = overrideColor ??
-        (hasBudget ? planningProgressColor(usedPercent) : AppColors.borderSubtle);
+        (hasBudget ? planningBarColor(usedPercent) : AppColors.borderSubtle);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),

@@ -979,3 +979,13 @@ Template for new entries:
 **Prompt (summary):** "Yes, review and put the list in the plan."
 **What was done:** Reviewed the three pages with the `apple-design` skill; findings are `PLAN.md` #24 (must fix), #25 (easier to use), #26 (polish). No code changed.
 **Verification / notes:** demo web at 390 x 844 in Bengali; contrast computed from the hex values; tap sizes, labels and overflow measured with a throwaway widget test at text scale 1.0, 1.3 and 2.0 (deleted afterwards). Every tappable item has a screen-reader label. Not checked: a real phone, clipped text at large sizes, iPad. The skill edition has no Apple page text, so guideline points are paraphrased, not quoted.
+
+### 2026-12-23 — Design fixes from the review (PLAN #24, #25) + 1.5.1
+**Prompt (summary):** "Start coding 24 and 25."
+**What was done:**
+- **Home:** to-do card shows overdue / used-up items first with "আরও Nটা দেখুন"; seven shortcuts plus "সব" (sheet with every feature and "সাজান" drag-to-reorder, saved per phone in `home_shortcut_order`, `lib/features/dashboard/home_shortcuts.dart`); greeting drops the "(role)" part and may use two lines.
+- **Transactions:** member and account filters moved into one filter button (sheet, count badge, removable chips when active); rows show the amount beside the title and the note on up to two full-width lines.
+- **All three pages:** darker text colours (`AppColors.incomeGreen/expenseRed/transferBlue/textSecondary/warningText`; bright versions for charts and bars), text at least 11, touch areas at least 44 pt, Reports lock badge no longer overflows, chart axis in হাজার / লাখ / কোটি.
+- Not as planned: shortcuts are not reordered automatically by usage, because buttons that move by themselves are harder to find; the user arranges them.
+- New test `test/design_rules_test.dart`: 44-pt touch areas and no overflow at double text size on the three pages (real fonts), to-do order, shortcut order. Version **1.5.1+52**.
+**Verification / notes:** analyze clean, 293 tests pass; demo web 390 px checked (Home, all-features sheet, Transactions, filter sheet, Reports chart). Not tried on a real phone.
