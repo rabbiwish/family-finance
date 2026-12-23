@@ -50,6 +50,13 @@ abstract class DuesRepository {
   /// Voids [entryId] (balances go back as if it never happened).
   Future<void> delete(String entryId);
 
+  /// Voids a saved expense and records it as lent to [contactId], in one step.
+  Future<String> convertExpense({
+    required String entryId,
+    required String clientTxId,
+    required String contactId,
+  });
+
   /// The person a dues entry belongs to, or null.
   Future<String?> contactIdForEntry(String entryId);
 }
@@ -187,6 +194,23 @@ class SupabaseDuesRepository implements DuesRepository {
       params: <String, dynamic>{'p_entry_id': entryId},
     );
     return id as String?;
+  }
+
+  @override
+  Future<String> convertExpense({
+    required String entryId,
+    required String clientTxId,
+    required String contactId,
+  }) async {
+    final dynamic id = await _require().rpc(
+      'convert_expense_to_due',
+      params: <String, dynamic>{
+        'p_entry_id': entryId,
+        'p_client_tx_id': clientTxId,
+        'p_contact_id': contactId,
+      },
+    );
+    return id as String;
   }
 }
 
@@ -433,6 +457,14 @@ class InMemoryDuesRepository implements DuesRepository {
   @override
   Future<String?> contactIdForEntry(String entryId) async =>
       _find(entryId)?.contactId;
+
+  /// Not available offline: this version never touches the demo ledger.
+  @override
+  Future<String> convertExpense({
+    required String entryId,
+    required String clientTxId,
+    required String contactId,
+  }) async => throw StateError('NOT_CONVERTIBLE');
 }
 
 final Provider<DuesRepository> duesRepositoryProvider =
@@ -504,6 +536,11 @@ String mapDueError(Object error, AppStrings s) {
     return bn
         ? 'টাকার পরিমাণ বাকি থাকা টাকার চেয়ে বেশি'
         : 'The amount is more than what is open';
+  }
+  if (msg.contains('NOT_CONVERTIBLE')) {
+    return bn
+        ? 'এই খরচটি ধারে বদলানো যাবে না (একাধিক অংশ আছে বা অন্য হিসাবের সাথে যুক্ত)'
+        : 'This expense cannot become a loan (it has several parts or is linked to something else)';
   }
   if (msg.contains('CARD_OVERPAY')) {
     return bn

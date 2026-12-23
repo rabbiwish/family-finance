@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.3** (build 54), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.3/family-finance-1.5.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.4** (build 55), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.3/family-finance-1.5.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1026,3 +1026,7 @@ Template for new entries:
 ### 2026-12-23 — Auto messages: both ways chosen (design written)
 **Prompt (summary):** "গ" (both: a loan button on the message, and converting a saved expense).
 **What was done:** wrote the #29 design in `PLAN.md`. No code yet (waiting for approval).
+
+### 2026-12-24 — Approve auto messages instead of re-typing (1.5.4)
+**Prompt (summary):** "Do it" (PLAN #29).
+**What was done:** message cards (cloud SMS and phone inbox) got "ধারে দিয়েছি": pick the person, amount/account/date/note are filled in, the message closes only after saving. A saved plain expense has "এটা ধারে ছিল", using the new `convert_expense_to_due` (void + LEND in one step, receipt moved). Neither inbox fills in a first wallet or category any more; the webhook prompt leaves the category empty when unsure and reads the shop name (`pending_sms_entries.merchant`). `_merchant_category` reuses the category last chosen for a shop (derived from saved entries, follows edits); `_message_duplicate` drives the "একই কেনাকাটা হতে পারে" notice and stops auto-post. The app reads both through `review_messages`. Webhook dates are now Bangladesh dates. Migration `202612030054_auto_message_review.sql`. Checked on the live database in a rolled-back block; 300 tests pass. Version 1.5.4+55.

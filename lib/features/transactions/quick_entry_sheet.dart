@@ -69,6 +69,10 @@ Future<bool?> showQuickEntrySheet(
   TxKind? initialKind,
   String? initialLoanAccountId,
   int? initialAmountPaisa,
+  String? initialAccountId,
+  String? initialCategoryId,
+  String? initialNote,
+  DateTime? initialDate,
 }) {
   return showBlurredModalSheet<bool>(
     context,
@@ -79,6 +83,10 @@ Future<bool?> showQuickEntrySheet(
       initialKind: initialKind,
       initialLoanAccountId: initialLoanAccountId,
       initialAmountPaisa: initialAmountPaisa,
+      initialAccountId: initialAccountId,
+      initialCategoryId: initialCategoryId,
+      initialNote: initialNote,
+      initialDate: initialDate,
     ),
   );
 }
@@ -94,6 +102,10 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
     this.initialKind,
     this.initialLoanAccountId,
     this.initialAmountPaisa,
+    this.initialAccountId,
+    this.initialCategoryId,
+    this.initialNote,
+    this.initialDate,
   });
 
   final JournalEntrySummary? editingEntry;
@@ -108,6 +120,12 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
 
   /// Prefills the amount (paisa), e.g. the EMI.
   final int? initialAmountPaisa;
+
+  /// Values an auto message already knows, for an expense or income.
+  final String? initialAccountId;
+  final String? initialCategoryId;
+  final String? initialNote;
+  final DateTime? initialDate;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -157,7 +175,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _txKind = editing == null && widget.initialKind != null
         ? widget.initialKind!
         : _initialTxKind(editing);
-    _entryDate = editing?.entryDate ?? DateTime.now();
+    _entryDate =
+        editing?.entryDate ?? widget.initialDate ?? DateTime.now();
     _attributedMemberId = editing?.attributedMemberId;
     _selectedProjectId = widget.initialProjectId;
     _selectedProjectTaskId = widget.initialProjectId != null
@@ -186,7 +205,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _feeExpenseAccountId = editing.feeAccountId;
       _feeCategoryManuallyChosen = true;
     }
-    _noteController = TextEditingController(text: editing?.description ?? '');
+    _noteController = TextEditingController(
+      text: editing?.description ?? widget.initialNote ?? '',
+    );
     _splitController.addListener(_onSplitChanged);
     _amountController.addListener(_onAmountOrInterestChanged);
     _interestController.addListener(_onAmountOrInterestChanged);
@@ -286,6 +307,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _ensureSelectionsValid(metadata: metadata, me: me);
   }
 
+  /// [id] when it is offered in [list] and nothing is being edited.
+  static String? _initialId(
+    List<FamilyAccount> list,
+    String? id,
+    JournalEntrySummary? editing,
+  ) => editing == null && list.any((FamilyAccount a) => a.id == id) ? id : null;
+
   void _applySelectionDefaults({
     required FamilyLedgerMetadata metadata,
     required FamilyMember me,
@@ -329,17 +357,21 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             .toList();
         _fromAccountId =
             _findByName(expenseSources, editing?.secondaryAccountName)?.id ??
+            _initialId(expenseSources, widget.initialAccountId, editing) ??
             _pickDefaultLiquidAccount(expenseSources, me)?.id;
         // A category is never guessed: the user picks it (most-used ones are
         // the first tiles). Only an edited entry keeps its own.
         _toAccountId =
-            _findByName(expenseCats, editing?.primaryAccountName)?.id;
+            _findByName(expenseCats, editing?.primaryAccountName)?.id ??
+            _initialId(expenseCats, widget.initialCategoryId, editing);
 
       case TxKind.income:
         _fromAccountId =
-            _findByName(incomeCats, editing?.primaryAccountName)?.id;
+            _findByName(incomeCats, editing?.primaryAccountName)?.id ??
+            _initialId(incomeCats, widget.initialCategoryId, editing);
         _toAccountId =
             _findByName(liquidSources, editing?.secondaryAccountName)?.id ??
+            _initialId(liquidSources, widget.initialAccountId, editing) ??
             _pickDefaultLiquidAccount(liquidSources, me)?.id;
 
       case TxKind.transfer:

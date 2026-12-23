@@ -22,6 +22,12 @@ abstract class SmsAutomationRepository {
 
   Future<void> markApproved(String entryId, String journalEntryId);
 
+  /// Hints per [MessageReviewItem.key]; empty when they cannot be loaded.
+  Future<Map<String, MessageHint>> reviewMessages(
+    String familyId,
+    List<MessageReviewItem> items,
+  );
+
   Future<Map<String, dynamic>> sendTestSms({
     required String webhookUrl,
     required String sender,
@@ -107,6 +113,37 @@ class SupabaseSmsAutomationRepository implements SmsAutomationRepository {
   }
 
   @override
+  Future<Map<String, MessageHint>> reviewMessages(
+    String familyId,
+    List<MessageReviewItem> items,
+  ) async {
+    final SupabaseClient? c = _client;
+    if (c == null || items.isEmpty) return const <String, MessageHint>{};
+    try {
+      final dynamic raw = await c.rpc(
+        'review_messages',
+        params: <String, dynamic>{
+          'p_family_id': familyId,
+          'p_items': items
+              .take(60)
+              .map((MessageReviewItem i) => i.toJson())
+              .toList(),
+        },
+      );
+      return <String, MessageHint>{
+        for (final Map<dynamic, dynamic> r
+            in (raw as List<dynamic>).whereType<Map<dynamic, dynamic>>())
+          r['key'] as String: MessageHint.fromJson(
+            Map<String, dynamic>.from(r),
+          ),
+      };
+    } catch (_) {
+      // Hints are a bonus: the inbox works without them.
+      return const <String, MessageHint>{};
+    }
+  }
+
+  @override
   Future<Map<String, dynamic>> sendTestSms({
     required String webhookUrl,
     required String sender,
@@ -163,6 +200,35 @@ final FutureProvider<List<PendingSmsEntry>> pendingCloudSmsProvider =
     return ref
         .watch(smsAutomationRepositoryProvider)
         .listPending(membership.family.id);
+  },
+  retry: (int _, Object _) => null,
+);
+
+/// Shop category and possible duplicates for the waiting cloud messages.
+final FutureProvider<Map<String, MessageHint>> pendingCloudSmsHintsProvider =
+    FutureProvider<Map<String, MessageHint>>(
+  (Ref ref) async {
+    final ActiveFamilyContext? membership =
+        await ref.watch(currentMembershipProvider.future);
+    final List<PendingSmsEntry> pending =
+        await ref.watch(pendingCloudSmsProvider.future);
+    if (membership == null || pending.isEmpty) {
+      return const <String, MessageHint>{};
+    }
+    return ref.watch(smsAutomationRepositoryProvider).reviewMessages(
+      membership.family.id,
+      <MessageReviewItem>[
+        for (final PendingSmsEntry e in pending)
+          MessageReviewItem(
+            key: e.id,
+            messageId: e.id,
+            txKind: e.txKind,
+            amountPaisa: e.amountPaisa,
+            entryDate: e.entryDate,
+            merchant: e.merchant,
+          ),
+      ],
+    );
   },
   retry: (int _, Object _) => null,
 );

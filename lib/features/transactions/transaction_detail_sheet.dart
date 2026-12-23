@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
@@ -22,6 +23,7 @@ import '../receipts/receipt_models.dart';
 import '../receipts/receipt_repository.dart';
 import '../receipts/receipt_vault_screen.dart';
 import '../planning/planning_repository.dart';
+import '../investments/investment_sheets.dart' show tr;
 import '../reports/reports_repository.dart';
 import 'quick_entry_sheet.dart';
 import 'transactions_repository.dart';
@@ -179,6 +181,9 @@ class TransactionDetailSheet extends ConsumerStatefulWidget {
 class _TransactionDetailSheetState
     extends ConsumerState<TransactionDetailSheet> {
   bool _isVoiding = false;
+
+  /// Kept across retries so a lost reply never lends the money twice.
+  final String _convertTxId = const Uuid().v4();
   String? _errorMessage;
 
   String _kindLabel(TxKind kind, AppStrings strings) {
@@ -364,6 +369,79 @@ class _TransactionDetailSheetState
     showQuickEntrySheet(navigatorContext, editingEntry: widget.entry);
   }
 
+  /// "এটা ধারে ছিল": the expense becomes money lent to the chosen person.
+  Future<void> _convertToLoan(AppStrings s) async {
+    if (_isVoiding) {
+      return;
+    }
+    final DueContact? person = await showLendPersonPicker(context);
+    if (person == null || !mounted) {
+      return;
+    }
+    final String amount = PaisaFormatter.format(
+      widget.entry.amountPaisa,
+      symbol:
+          ref.read(currentMembershipProvider).value?.family.currencySymbol ??
+          r'$',
+      locale: s.locale,
+    );
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(tr(s, 'ধারে বদলাবেন?', 'Change to a loan?')),
+        content: Text(
+          tr(
+            s,
+            '$amount আর আপনার খরচে থাকবে না। ${person.name}-এর কাছে পাওনা হিসেবে লেখা হবে।',
+            '$amount will no longer be your expense. It will be recorded as owed to you by ${person.name}.',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm_convert_loan_button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(110, 42)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr(s, 'বদলান', 'Change')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() {
+      _isVoiding = true;
+      _errorMessage = null;
+    });
+    try {
+      await ref
+          .read(duesRepositoryProvider)
+          .convertExpense(
+            entryId: widget.entry.id,
+            clientTxId: _convertTxId,
+            contactId: person.id,
+          );
+      if (!mounted) {
+        return;
+      }
+      invalidateAfterDueMutation(ref);
+      ref.invalidate(monthlyBudgetsProvider);
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isVoiding = false;
+          _errorMessage = mapDueError(e, s);
+        });
+      }
+    }
+  }
+
   /// ধার-দেনা entries are edited with their own form (same person and action).
   Future<void> _openDueEdit(BuildContext navigatorContext) async {
     final AppStrings s = AppStrings.of(ref.read(appLocaleProvider));
@@ -479,6 +557,23 @@ class _TransactionDetailSheetState
         }
       }
     }
+    // A plain expense from one cash, bank, wallet or card account can become a
+    // loan; the server checks the rest.
+    final bool canConvertToLoan = canEditOrVoid &&
+        widget.entry.txKind == TxKind.expense &&
+        widget.entry.transferSubtype == null &&
+        widget.entry.status == EntryStatus.posted &&
+        widget.entry.feePaisa == 0 &&
+        widget.entry.fundingSplits.length <= 1 &&
+        linkedEmi == null &&
+        accounts.any(
+          (FamilyAccount a) =>
+              a.name == widget.entry.secondaryAccountName &&
+              (a.subtype == AccountSubtype.cash ||
+                  a.subtype == AccountSubtype.bank ||
+                  a.subtype == AccountSubtype.mfs ||
+                  a.subtype == AccountSubtype.creditCard),
+        );
     // Only show Convert-to-EMI CTA for EXPENSE entries; show status badge for both EXPENSE and reclassified TRANSFER.
     final bool showEmiBanner = matchedCreditCard != null &&
         creditCardAccount != null &&
@@ -844,6 +939,24 @@ class _TransactionDetailSheetState
                     symbol: symbol,
                     locale: locale,
                     isHead: me?.role == MemberRole.head,
+                  ),
+                ],
+                if (canConvertToLoan) ...<Widget>[
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    key: const Key('tx_detail_convert_loan_button'),
+                    onPressed:
+                        _isVoiding ? null : () => _convertToLoan(strings),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.handshake_outlined, size: 18),
+                    label: Text(
+                      tr(strings, 'এটা ধারে ছিল', 'This was lent to someone'),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),

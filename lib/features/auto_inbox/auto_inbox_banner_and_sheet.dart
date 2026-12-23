@@ -8,13 +8,101 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
+import '../dues/dues_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../reports/reports_repository.dart';
+import '../sms_automation/message_hint_widgets.dart';
+import '../sms_automation/sms_automation_models.dart';
+import '../sms_automation/sms_automation_repository.dart';
 import '../transactions/ai_voice_service.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/smart_entry_parser.dart';
 import '../transactions/transactions_repository.dart';
 import 'bank_notification_service.dart';
+
+SmartParsedEntry _parseNotification(
+  CapturedBankNotification item,
+  List<FamilyAccount> accounts,
+) => SmartEntryParser.parse(
+  '${item.source} ${item.title} ${item.text}',
+  accounts: accounts,
+  now: item.timestamp,
+);
+
+DateTime _entryDateOf(CapturedBankNotification item, SmartParsedEntry parsed) =>
+    parsed.entryDate ??
+    DateTime(item.timestamp.year, item.timestamp.month, item.timestamp.day);
+
+String _descriptionOf(CapturedBankNotification item, SmartParsedEntry parsed) =>
+    parsed.note?.isNotEmpty == true
+    ? '${item.source} · ${parsed.note}'
+    : item.source;
+
+/// [parsed] with the category last used for the same shop, when known.
+SmartParsedEntry _withKnownCategory(
+  SmartParsedEntry parsed,
+  MessageHint? hint,
+  List<FamilyAccount> accounts,
+) {
+  final FamilyAccount? known = accounts
+      .where((FamilyAccount a) => a.id == hint?.categoryAccountId)
+      .firstOrNull;
+  final AccountType wanted = parsed.txKind == TxKind.income
+      ? AccountType.income
+      : AccountType.expense;
+  if (known == null ||
+      known.accountType != wanted ||
+      parsed.txKind == TxKind.transfer) {
+    return parsed;
+  }
+  return SmartParsedEntry(
+    rawText: parsed.rawText,
+    isSms: parsed.isSms,
+    txKind: parsed.txKind,
+    amountPaisa: parsed.amountPaisa,
+    feePaisa: parsed.feePaisa,
+    fromAccount: parsed.fromAccount,
+    toAccount: parsed.toAccount,
+    category: known,
+    entryDate: parsed.entryDate,
+    note: parsed.note,
+  );
+}
+
+/// Shop category and possible duplicates for the waiting phone messages.
+final FutureProvider<Map<String, MessageHint>> pendingBankHintsProvider =
+    FutureProvider<Map<String, MessageHint>>((Ref ref) async {
+      final ActiveFamilyContext? membership = await ref.watch(
+        currentMembershipProvider.future,
+      );
+      final List<CapturedBankNotification> items = await ref.watch(
+        pendingBankNotificationsProvider.future,
+      );
+      if (membership == null || items.isEmpty) {
+        return const <String, MessageHint>{};
+      }
+      final FamilyLedgerMetadata meta = await ref.watch(
+        familyLedgerMetadataProvider.future,
+      );
+      return ref
+          .watch(smsAutomationRepositoryProvider)
+          .reviewMessages(
+            membership.family.id,
+            items.map((CapturedBankNotification item) {
+              final SmartParsedEntry p = _parseNotification(
+                item,
+                meta.accounts,
+              );
+              return MessageReviewItem(
+                key: item.id,
+                txKind: p.txKind ?? TxKind.expense,
+                amountPaisa: p.amountPaisa ?? 0,
+                entryDate: _entryDateOf(item, p),
+                merchant: p.note ?? '',
+              );
+            }).toList(),
+          );
+    }, retry: (int _, Object _) => null);
 
 /// Option 1: Non-intrusive Home Dashboard banner shown only when 1+ Android
 /// Bank/bKash/Nagad transaction notifications are waiting for 1-tap approval.
@@ -224,16 +312,6 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
 
     final TxKind kind = parsed.txKind ?? TxKind.expense;
     final List<FamilyAccount> accounts = meta.accounts;
-    final FamilyAccount? defaultWallet = accounts
-        .where(
-          (FamilyAccount a) =>
-              !a.isArchived &&
-              a.accountType == AccountType.asset &&
-              (a.subtype == AccountSubtype.bank ||
-                  a.subtype == AccountSubtype.mfs ||
-                  a.subtype == AccountSubtype.cash),
-        )
-        .firstOrNull;
     final FamilyAccount? defaultExpenseCat = accounts
         .where(
           (FamilyAccount a) =>
@@ -243,14 +321,15 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
 
     String? fromId;
     String? toId;
+    // Nothing is guessed: what is missing has to be chosen in Edit.
     if (kind == TxKind.expense) {
-      fromId = parsed.fromAccount?.id ?? defaultWallet?.id;
+      fromId = parsed.fromAccount?.id;
       toId = parsed.category?.id;
     } else if (kind == TxKind.income) {
       fromId = parsed.category?.id;
-      toId = parsed.toAccount?.id ?? defaultWallet?.id;
+      toId = parsed.toAccount?.id;
     } else {
-      fromId = parsed.fromAccount?.id ?? defaultWallet?.id;
+      fromId = parsed.fromAccount?.id;
       toId = parsed.toAccount?.id;
     }
 
@@ -294,16 +373,9 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
               amountPaisa: amountPaisa,
               fromAccountId: fromId,
               toAccountId: toId,
-              entryDate: parsed.entryDate ??
-                  DateTime(
-                    item.timestamp.year,
-                    item.timestamp.month,
-                    item.timestamp.day,
-                  ),
+              entryDate: _entryDateOf(item, parsed),
               attributedMemberId: membership.member.id,
-              description: parsed.note?.isNotEmpty == true
-                  ? '${item.source} · ${parsed.note}'
-                  : item.source,
+              description: _descriptionOf(item, parsed),
               feePaisa: feePaisa,
               feeExpenseAccountId: feeCatId,
             ),
@@ -335,8 +407,33 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
       context,
       initialKind: parsed.txKind ?? TxKind.expense,
       initialAmountPaisa: parsed.amountPaisa,
+      initialAccountId: parsed.txKind == TxKind.income
+          ? parsed.toAccount?.id
+          : parsed.fromAccount?.id,
+      initialCategoryId: parsed.category?.id,
+      initialNote: _descriptionOf(item, parsed),
+      initialDate: _entryDateOf(item, parsed),
     );
     if (posted == true) {
+      await _dismiss(item.id);
+    }
+  }
+
+  /// Saves the message as money lent; it stays waiting if cancelled.
+  Future<void> _lend(
+    CapturedBankNotification item,
+    SmartParsedEntry parsed,
+  ) async {
+    final bool saved = await showLendFromMessage(
+      context,
+      prefill: DuePrefill(
+        amountPaisa: parsed.amountPaisa ?? 0,
+        accountId: parsed.fromAccount?.id,
+        date: _entryDateOf(item, parsed),
+        note: _descriptionOf(item, parsed),
+      ),
+    );
+    if (saved && mounted) {
       await _dismiss(item.id);
     }
   }
@@ -352,6 +449,9 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
     final List<CapturedBankNotification> items =
         ref.watch(pendingBankNotificationsProvider).value ??
             const <CapturedBankNotification>[];
+    final Map<String, MessageHint> hints =
+        ref.watch(pendingBankHintsProvider).value ??
+            const <String, MessageHint>{};
     final String symbol = membership?.family.currencySymbol ?? r'$';
     final double bottomPad = MediaQuery.of(context).viewPadding.bottom + 16;
 
@@ -445,13 +545,15 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                           const SizedBox(height: 10),
                       itemBuilder: (BuildContext context, int index) {
                         final CapturedBankNotification item = items[index];
-                        final SmartParsedEntry parsed = _aiParsedCache[item.id] ??
-                            SmartEntryParser.parse(
-                              '${item.source} ${item.title} ${item.text}',
-                              accounts:
-                                  meta?.accounts ?? const <FamilyAccount>[],
-                              now: item.timestamp,
-                            );
+                        final List<FamilyAccount> accounts =
+                            meta?.accounts ?? const <FamilyAccount>[];
+                        final MessageHint? hint = hints[item.id];
+                        final SmartParsedEntry parsed = _withKnownCategory(
+                          _aiParsedCache[item.id] ??
+                              _parseNotification(item, accounts),
+                          hint,
+                          accounts,
+                        );
                         final bool busy = _busyIds.contains(item.id);
                         final bool aiBusy = _aiBusyIds.contains(item.id);
                         final bool aiMatched =
@@ -464,6 +566,10 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                           busy: busy,
                           aiBusy: aiBusy,
                           aiMatched: aiMatched,
+                          duplicate: hint?.duplicate,
+                          onLend: membership == null
+                              ? null
+                              : () => _lend(item, parsed),
                           onAiMatch: meta == null
                               ? null
                               : () => _enrichWithAi(item, meta, locale),
@@ -498,6 +604,8 @@ class _PendingBankCard extends StatelessWidget {
     this.aiBusy = false,
     this.aiMatched = false,
     this.onAiMatch,
+    this.duplicate,
+    this.onLend,
     required this.onDismiss,
     required this.onEdit,
     required this.onApprove,
@@ -511,6 +619,8 @@ class _PendingBankCard extends StatelessWidget {
   final bool aiBusy;
   final bool aiMatched;
   final VoidCallback? onAiMatch;
+  final MessageDuplicate? duplicate;
+  final VoidCallback? onLend;
   final VoidCallback onDismiss;
   final VoidCallback onEdit;
   final VoidCallback? onApprove;
@@ -670,6 +780,7 @@ class _PendingBankCard extends StatelessWidget {
               height: 1.35,
             ),
           ),
+          if (duplicate != null) DuplicateMessageNotice(duplicate: duplicate!),
           const SizedBox(height: 10),
           Row(
             children: <Widget>[
@@ -746,6 +857,12 @@ class _PendingBankCard extends StatelessWidget {
               ),
             ],
           ),
+          if (kind == TxKind.expense)
+            LendMessageButton(
+              key: Key('lend_bank_notif_${item.id}'),
+              bengali: bn,
+              onPressed: busy ? null : onLend,
+            ),
         ],
       ),
     );

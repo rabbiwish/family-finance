@@ -8,8 +8,11 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
 import '../assets/account_card_colors.dart';
+import '../dues/dues_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'message_hint_widgets.dart';
 import 'sms_automation_models.dart';
 import 'sms_automation_repository.dart';
 
@@ -130,35 +133,9 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
     AppLocale locale,
   ) async {
     final bool bn = locale == AppLocale.bn;
-    final List<FamilyAccount> accounts =
-        meta?.accounts ?? const <FamilyAccount>[];
-    String? fromId = entry.fromAccountId;
-    String? toId = entry.toAccountId;
-
-    if (fromId == null) {
-      for (final FamilyAccount a in accounts) {
-        if (!a.isArchived &&
-            !a.isSystem &&
-            a.accountType == AccountType.asset &&
-            a.isLiquid) {
-          fromId = a.id;
-          break;
-        }
-      }
-    }
-    if (toId == null) {
-      for (final FamilyAccount a in accounts) {
-        if (!a.isArchived &&
-            !a.isSystem &&
-            a.accountType ==
-                (entry.txKind == TxKind.income
-                    ? AccountType.income
-                    : AccountType.expense)) {
-          toId = a.id;
-          break;
-        }
-      }
-    }
+    // Nothing is guessed: a missing account or category opens the edit sheet.
+    final String? fromId = entry.fromAccountId;
+    final String? toId = entry.toAccountId;
 
     if (fromId == null || toId == null || entry.amountPaisa <= 0) {
       await _openEditAndApproveSheet(entry, membership, meta, locale);
@@ -194,12 +171,78 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
     }
   }
 
+  /// [item] with the category last used for the same shop, when known.
+  PendingSmsEntry _withKnownCategory(PendingSmsEntry item, MessageHint? hint) {
+    final String? known = hint?.categoryAccountId;
+    if (known == null || item.txKind == TxKind.transfer) {
+      return item;
+    }
+    final bool income = item.txKind == TxKind.income;
+    return PendingSmsEntry(
+      id: item.id,
+      familyId: item.familyId,
+      sender: item.sender,
+      rawMessage: item.rawMessage,
+      txKind: item.txKind,
+      amountPaisa: item.amountPaisa,
+      feePaisa: item.feePaisa,
+      fromAccountId: income ? known : item.fromAccountId,
+      toAccountId: income ? item.toAccountId : known,
+      description: item.description,
+      merchant: item.merchant,
+      entryDate: item.entryDate,
+      status: item.status,
+    );
+  }
+
+  /// Saves the message as money lent; it stays waiting if cancelled.
+  Future<void> _lend(PendingSmsEntry entry, AppLocale locale) async {
+    final bool saved = await showLendFromMessage(
+      context,
+      prefill: DuePrefill(
+        amountPaisa: entry.amountPaisa,
+        accountId: entry.fromAccountId,
+        date: entry.entryDate,
+        note: entry.description,
+        onSaved: (String entryId) => ref
+            .read(smsAutomationRepositoryProvider)
+            .markApproved(entry.id, entryId),
+      ),
+    );
+    if (!saved || !mounted) return;
+    ref.invalidate(pendingCloudSmsProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          locale == AppLocale.bn
+              ? '✓ ধার-দেনায় সেভ হয়েছে!'
+              : '✓ Saved as money lent!',
+        ),
+      ),
+    );
+  }
+
   Future<void> _openEditAndApproveSheet(
     PendingSmsEntry entry,
     ActiveFamilyContext membership,
     FamilyLedgerMetadata? meta,
     AppLocale locale,
   ) async {
+    if (entry.txKind == TxKind.transfer) {
+      // The sheet below only knows expense and income.
+      final bool? posted = await showQuickEntrySheet(
+        context,
+        initialKind: TxKind.transfer,
+        initialAmountPaisa: entry.amountPaisa,
+        initialNote: entry.description,
+        initialDate: entry.entryDate,
+      );
+      if (posted == true && mounted) {
+        await ref.read(smsAutomationRepositoryProvider).dismissEntry(entry.id);
+        ref.invalidate(pendingCloudSmsProvider);
+      }
+      return;
+    }
     final bool bn = locale == AppLocale.bn;
     final String symbol = membership.family.currencySymbol;
     final List<FamilyAccount> allAccounts =
@@ -243,10 +286,14 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
     final TextEditingController descCtrl =
         TextEditingController(text: entry.description);
 
+    final bool isIncome = kind == TxKind.income;
+    final String? knownWalletId =
+        isIncome ? entry.toAccountId : entry.fromAccountId;
+    // Left empty when unknown: the user picks, nothing is guessed.
     String? selectedWalletId =
-        wallets.any((FamilyAccount a) => a.id == entry.fromAccountId)
-            ? entry.fromAccountId
-            : (wallets.isNotEmpty ? wallets.first.id : null);
+        wallets.any((FamilyAccount a) => a.id == knownWalletId)
+            ? knownWalletId
+            : null;
 
     String? pickCategory(TxKind k, String? preferredId) {
       final List<FamilyAccount> list =
@@ -255,11 +302,15 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
           list.any((FamilyAccount a) => a.id == preferredId)) {
         return preferredId;
       }
-      return list.isNotEmpty ? list.first.id : null;
+      return null;
     }
 
-    String? selectedCategoryId = pickCategory(kind, entry.toAccountId);
+    String? selectedCategoryId = pickCategory(
+      kind,
+      isIncome ? entry.fromAccountId : entry.toAccountId,
+    );
     bool isSaving = false;
+    String? formError;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -805,6 +856,19 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                             ),
                             const SizedBox(height: 16),
 
+                            if (formError != null) ...<Widget>[
+                              Text(
+                                formError!,
+                                key: const Key('cloud_sms_edit_error'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.expenseRed,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+
                             // Primary Save CTA
                             ElevatedButton(
                               key: const Key('cloud_sms_edit_save_btn'),
@@ -819,9 +883,29 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           paisa <= 0 ||
                                           selectedWalletId == null ||
                                           selectedCategoryId == null) {
+                                        final String problem;
+                                        if (paisa == null || paisa <= 0) {
+                                          problem = bn
+                                              ? 'সঠিক টাকার পরিমাণ লিখুন'
+                                              : 'Enter a valid amount';
+                                        } else if (selectedWalletId == null) {
+                                          problem = bn
+                                              ? 'অ্যাকাউন্ট বেছে নিন'
+                                              : 'Choose an account';
+                                        } else {
+                                          problem = bn
+                                              ? 'ক্যাটাগরি বেছে নিন'
+                                              : 'Choose a category';
+                                        }
+                                        setModalState(
+                                          () => formError = problem,
+                                        );
                                         return;
                                       }
-                                      setModalState(() => isSaving = true);
+                                      setModalState(() {
+                                        isSaving = true;
+                                        formError = null;
+                                      });
                                       try {
                                         final PendingSmsEntry edited =
                                             PendingSmsEntry(
@@ -929,6 +1013,9 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
         ref.watch(familyLedgerMetadataProvider).value;
     final List<PendingSmsEntry> pending =
         ref.watch(pendingCloudSmsProvider).value ?? const <PendingSmsEntry>[];
+    final Map<String, MessageHint> hints =
+        ref.watch(pendingCloudSmsHintsProvider).value ??
+            const <String, MessageHint>{};
 
     final String symbol = membership?.family.currencySymbol ?? '৳';
     final Map<String, String> accNames = <String, String>{
@@ -1005,12 +1092,20 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                     itemCount: pending.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (BuildContext _, int i) {
-                      final PendingSmsEntry item = pending[i];
+                      final MessageHint? hint = hints[pending[i].id];
+                      final PendingSmsEntry item =
+                          _withKnownCategory(pending[i], hint);
                       final bool busy = _busyIds.contains(item.id);
-                      final String catName =
-                          accNames[item.toAccountId] ?? item.description;
-                      final String walletName =
-                          accNames[item.fromAccountId] ?? '';
+                      final bool income = item.txKind == TxKind.income;
+                      final String? catId =
+                          income ? item.fromAccountId : item.toAccountId;
+                      final String? walletId =
+                          income ? item.toAccountId : item.fromAccountId;
+                      final String catName = accNames[catId] ??
+                          (item.description.isNotEmpty
+                              ? item.description
+                              : item.sender);
+                      final String walletName = accNames[walletId] ?? '';
 
                       return Container(
                         padding: const EdgeInsets.all(13),
@@ -1066,6 +1161,10 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                 color: AppColors.textSecondary,
                               ),
                             ),
+                            if (hint?.duplicate != null)
+                              DuplicateMessageNotice(
+                                duplicate: hint!.duplicate!,
+                              ),
                             const SizedBox(height: 10),
                             Row(
                               children: <Widget>[
@@ -1167,6 +1266,14 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                 ),
                               ],
                             ),
+                            if (item.txKind == TxKind.expense)
+                              LendMessageButton(
+                                key: Key('cloud_sms_lend_btn_${item.id}'),
+                                bengali: bn,
+                                onPressed: busy || membership == null
+                                    ? null
+                                    : () => _lend(item, locale),
+                              ),
                           ],
                         ),
                       );

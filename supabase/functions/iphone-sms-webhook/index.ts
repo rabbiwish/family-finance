@@ -199,11 +199,12 @@ Bangladeshi Banking SMS Category Rules (IMPORTANT):
 - "Link3 / Carnival / Amber / Dot / ISP / Internet" => Internet Bill (ইন্টারনেট বিল).
 - "Foodpanda / KFC / Pizza / Restaurant / Cafe / Coffee" => Restaurant/Dining (রেস্টুরেন্টে খাওয়া).
 - "Uber / Pathao / CNG / Bus / Train / Shohoz" => Transport (যাতায়াত).
-- Only use Miscellaneous (খুচরা ও বিবিধ খরচ) if NO specific category matches.
+- If the SMS does not make the category clear (e.g. a plain "debited" or "credited" notice, or an unknown shop), set the category code to "". NEVER guess and never fall back to Miscellaneous: the user will choose.
+- If it is not clear which wallet was used, set that wallet code to "".
 - Credit Card EMI conversion notices ("converted to 12 EMI", "EMI conversion", "installment plan") are NOT regular income/expense transactions => return {"is_transaction":false}.
 
 Return ONLY valid JSON:
-{"is_transaction":true,"tx_kind":"EXPENSE"|"INCOME"|"TRANSFER","amount_taka":number,"fee_taka":number,"from_code":"W1|I1","to_code":"E1|W2","description":"short clean merchant/note"}
+{"is_transaction":true,"tx_kind":"EXPENSE"|"INCOME"|"TRANSFER","amount_taka":number,"fee_taka":number,"from_code":"W1|I1","to_code":"E1|W2","description":"short clean merchant/note","merchant":"shop or company name exactly as written in the SMS, or \"\" if none (never a bank, wallet, branch, person or phone number)"}
 If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":false}.`;
 
     let parsed: Record<string, unknown> | null = null;
@@ -268,16 +269,44 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
 
     const fromCode = String(parsed?.from_code ?? '').trim();
     const toCode = String(parsed?.to_code ?? '').trim();
-    const fromAccountId = codeToId[fromCode] ?? null;
-    const toAccountId = codeToId[toCode] ?? null;
+    let fromAccountId = codeToId[fromCode] ?? null;
+    let toAccountId = codeToId[toCode] ?? null;
+    const merchant = String(parsed?.merchant ?? '').trim().slice(0, 80);
     const description = String(parsed?.description ?? sender ?? 'SMS Transaction').trim().slice(0, 140);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    // Today in Bangladesh (UTC+6), not UTC: the two differ until 6 AM.
+    const todayStr = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // The category this family last chose for the shop wins over the AI's.
+    if (merchant && txKind !== 'TRANSFER') {
+      const { data: knownCategory } = await admin.rpc('_merchant_category', {
+        p_family_id: familyId,
+        p_merchant: merchant,
+        p_tx_kind: txKind,
+      });
+      if (typeof knownCategory === 'string' && knownCategory) {
+        if (txKind === 'INCOME') fromAccountId = knownCategory;
+        else toAccountId = knownCategory;
+      }
+    }
+
+    // A possible second message about the same purchase is never auto-posted.
+    // If the check itself fails, leave the message waiting too.
+    let maybeDuplicate = false;
+    if (autoPost && amountPaisa > 0) {
+      const { data: dup, error: dupErr } = await admin.rpc('_message_duplicate', {
+        p_family_id: familyId,
+        p_tx_kind: txKind,
+        p_amount_paisa: amountPaisa,
+        p_entry_date: todayStr,
+      });
+      maybeDuplicate = Boolean(dup) || Boolean(dupErr);
+    }
 
     let status = 'PENDING';
     let journalEntryId: string | null = null;
 
     // 5. Optional 100% hands-free Auto-Post when enabled and accounts matched
-    if (autoPost && amountPaisa > 0 && fromAccountId && toAccountId && fromAccountId !== toAccountId) {
+    if (autoPost && !maybeDuplicate && amountPaisa > 0 && fromAccountId && toAccountId && fromAccountId !== toAccountId) {
       const { data: jeRow, error: jeErr } = await admin
         .from('journal_entries')
         .insert({
@@ -318,6 +347,7 @@ If not a financial transaction (e.g. promo/OTP/info), return {"is_transaction":f
         from_account_id: fromAccountId,
         to_account_id: toAccountId,
         description,
+        merchant,
         entry_date: todayStr,
         status,
         journal_entry_id: journalEntryId,

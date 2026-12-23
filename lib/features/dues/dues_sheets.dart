@@ -176,16 +176,70 @@ class _DueContactSheetState extends ConsumerState<DueContactSheet> {
   }
 }
 
+/// Values an auto message already knows, so nothing is typed twice.
+class DuePrefill {
+  const DuePrefill({
+    required this.amountPaisa,
+    required this.date,
+    this.accountId,
+    this.note = '',
+    this.onSaved,
+  });
+
+  final int amountPaisa;
+  final DateTime date;
+
+  /// `null` when the message did not say; the user then has to choose.
+  final String? accountId;
+  final String note;
+
+  /// Runs with the new entry's id after saving, before the sheet closes.
+  final Future<void> Function(String entryId)? onSaved;
+}
+
+/// "ধারে দিয়েছি" on an auto message: pick the person, then save the loan with
+/// the message's own values. Returns `true` when saved.
+Future<bool> showLendFromMessage(
+  BuildContext context, {
+  required DuePrefill prefill,
+}) async {
+  final DueContact? contact = await showLendPersonPicker(context);
+  if (contact == null || !context.mounted) {
+    return false;
+  }
+  final bool? saved = await showDueEntrySheet(
+    context,
+    contact: contact,
+    action: DueAction.lend,
+    prefill: prefill,
+  );
+  return saved == true;
+}
+
+/// Picks (or adds) the person a purchase was made for.
+Future<DueContact?> showLendPersonPicker(BuildContext context) {
+  return showBlurredModalSheet<DueContact>(
+    context,
+    child: const _DuePersonPickerSheet(forLending: true),
+  );
+}
+
 /// Record one event for [contact]. Returns `true` when saved.
 Future<bool?> showDueEntrySheet(
   BuildContext context, {
   required DueContact contact,
   required DueAction action,
   DueHistoryItem? editing,
+  DuePrefill? prefill,
 }) {
   return showBlurredModalSheet<bool>(
     context,
-    child: DueEntrySheet(contact: contact, action: action, editing: editing),
+    child: DueEntrySheet(
+      contact: contact,
+      action: action,
+      editing: editing,
+      prefill: prefill,
+    ),
   );
 }
 
@@ -195,6 +249,7 @@ class DueEntrySheet extends ConsumerStatefulWidget {
     required this.contact,
     required this.action,
     this.editing,
+    this.prefill,
   });
 
   final DueContact contact;
@@ -202,6 +257,9 @@ class DueEntrySheet extends ConsumerStatefulWidget {
 
   /// When set, the sheet edits this entry instead of adding a new one.
   final DueHistoryItem? editing;
+
+  /// Starting values for a new entry, e.g. from an auto message.
+  final DuePrefill? prefill;
 
   @override
   ConsumerState<DueEntrySheet> createState() => _DueEntrySheetState();
@@ -231,6 +289,26 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
       _date = e.date;
       _dueDate = widget.contact.dueDate;
     }
+    final DuePrefill? p = widget.prefill;
+    if (e == null && p != null) {
+      if (p.amountPaisa > 0) {
+        _amount.text = plainAmount(p.amountPaisa);
+      }
+      _note.text = p.note;
+      _cashAccountId = p.accountId;
+      _date = p.date;
+    }
+  }
+
+  /// The chosen account. A message whose account is unknown (or not usable
+  /// here) gets no silent default: the user picks it.
+  String? _selectedCashId(List<FamilyAccount> cash) {
+    if (widget.prefill == null) {
+      return _cashAccountId ?? cash.firstOrNull?.id;
+    }
+    return cash.any((FamilyAccount a) => a.id == _cashAccountId)
+        ? _cashAccountId
+        : null;
   }
 
   @override
@@ -315,7 +393,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
       return;
     }
     final String? cashId = widget.action.needsCashAccount
-        ? (_cashAccountId ?? cash.firstOrNull?.id)
+        ? _selectedCashId(cash)
         : null;
     if (widget.action.needsCashAccount && cashId == null) {
       setState(
@@ -340,7 +418,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
           dueDate: widget.action.takesDueDate ? _dueDate : null,
         );
       } else {
-        await repo.record(
+        final String entryId = await repo.record(
           familyId: membership.family.id,
           clientTxId: _clientTxId,
           contactId: widget.contact.id,
@@ -351,6 +429,8 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
           description: _note.text.trim(),
           dueDate: widget.action.takesDueDate ? _dueDate : null,
         );
+        // Saving again after a failure here is safe: same client id.
+        await widget.prefill?.onSaved?.call(entryId);
       }
       invalidateAfterDueMutation(ref);
       if (mounted) {
@@ -379,7 +459,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
     final List<FamilyAccount> cash = membership == null
         ? const <FamilyAccount>[]
         : _cashAccounts(meta, membership);
-    final String? cashValue = _cashAccountId ?? cash.firstOrNull?.id;
+    final String? cashValue = _selectedCashId(cash);
 
     return SheetShell(
       title: _isEdit
@@ -417,7 +497,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                 TextField(
                   key: const Key('due_amount_input'),
                   controller: _amount,
-                  autofocus: true,
+                  autofocus: widget.prefill == null,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -544,7 +624,9 @@ Future<void> showDueQuickFlow(BuildContext context) async {
 }
 
 class _DuePersonPickerSheet extends ConsumerStatefulWidget {
-  const _DuePersonPickerSheet();
+  const _DuePersonPickerSheet({this.forLending = false});
+
+  final bool forLending;
 
   @override
   ConsumerState<_DuePersonPickerSheet> createState() =>
@@ -590,7 +672,9 @@ class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
         PaisaFormatter.format(p, symbol: symbol, locale: locale);
 
     return SheetShell(
-      title: tr(s, 'কার সাথে ধার-দেনা?', 'Who is it with?'),
+      title: widget.forLending
+          ? tr(s, 'কাকে ধারে দিয়েছেন?', 'Who was it for?')
+          : tr(s, 'কার সাথে ধার-দেনা?', 'Who is it with?'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -611,30 +695,33 @@ class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
           ),
           const SizedBox(height: 4),
           for (final DueContact c in list.take(30))
-            ListTile(
-              key: Key('due_picker_${c.id}'),
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: AppColors.indigoStart.withValues(alpha: 0.12),
-                child: Text(
-                  c.name.isEmpty ? '?' : c.name.characters.first,
-                  style: const TextStyle(color: AppColors.indigoStart),
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                key: Key('due_picker_${c.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.indigoStart.withValues(alpha: 0.12),
+                  child: Text(
+                    c.name.isEmpty ? '?' : c.name.characters.first,
+                    style: const TextStyle(color: AppColors.indigoStart),
+                  ),
                 ),
+                title: Text(c.name, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  <String>[
+                    if (c.receivablePaisa > 0)
+                      '${tr(s, 'পাবো', 'Get')} ${money(c.receivablePaisa)}',
+                    if (c.payablePaisa > 0)
+                      '${tr(s, 'দেবো', 'Give')} ${money(c.payablePaisa)}',
+                    if (c.heldPaisa > 0)
+                      '${tr(s, 'আমানত', 'Held')} ${money(c.heldPaisa)}',
+                    if (c.isSettled) tr(s, 'কোনো বাকি নেই', 'Nothing open'),
+                  ].join(' · '),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.of(context).pop(c),
               ),
-              title: Text(c.name, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                <String>[
-                  if (c.receivablePaisa > 0)
-                    '${tr(s, 'পাবো', 'Get')} ${money(c.receivablePaisa)}',
-                  if (c.payablePaisa > 0)
-                    '${tr(s, 'দেবো', 'Give')} ${money(c.payablePaisa)}',
-                  if (c.heldPaisa > 0)
-                    '${tr(s, 'আমানত', 'Held')} ${money(c.heldPaisa)}',
-                  if (c.isSettled) tr(s, 'কোনো বাকি নেই', 'Nothing open'),
-                ].join(' · '),
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => Navigator.of(context).pop(c),
             ),
         ],
       ),

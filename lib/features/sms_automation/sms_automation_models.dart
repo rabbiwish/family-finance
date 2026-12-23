@@ -54,6 +54,7 @@ class PendingSmsEntry {
     this.fromAccountId,
     this.toAccountId,
     this.description = '',
+    this.merchant = '',
     required this.entryDate,
     this.status = 'PENDING',
   });
@@ -68,6 +69,9 @@ class PendingSmsEntry {
   final String? fromAccountId;
   final String? toAccountId;
   final String description;
+
+  /// Shop name read from the message; empty when there is none.
+  final String merchant;
   final DateTime entryDate;
   final String status;
 
@@ -88,9 +92,93 @@ class PendingSmsEntry {
       fromAccountId: json['from_account_id'] as String?,
       toAccountId: json['to_account_id'] as String?,
       description: (json['description'] as String?) ?? '',
+      merchant: (json['merchant'] as String?) ?? '',
       entryDate: DateTime.tryParse((json['entry_date'] as String?) ?? '') ??
           DateTime.now(),
       status: (json['status'] as String?) ?? 'PENDING',
+    );
+  }
+}
+
+/// One waiting message to check against the ledger.
+@immutable
+class MessageReviewItem {
+  const MessageReviewItem({
+    required this.key,
+    required this.txKind,
+    required this.amountPaisa,
+    required this.entryDate,
+    this.merchant = '',
+    this.messageId,
+  });
+
+  final String key;
+  final TxKind txKind;
+  final int amountPaisa;
+  final DateTime entryDate;
+  final String merchant;
+
+  /// Row id of a cloud message, so it is not compared with itself.
+  final String? messageId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'key': key,
+    'tx_kind': txKind.dbValue,
+    'amount_paisa': amountPaisa,
+    'entry_date':
+        '${entryDate.year.toString().padLeft(4, '0')}-'
+        '${entryDate.month.toString().padLeft(2, '0')}-'
+        '${entryDate.day.toString().padLeft(2, '0')}',
+    'merchant': merchant,
+    'message_id': messageId,
+  };
+}
+
+/// What the ledger knows about a waiting message.
+@immutable
+class MessageHint {
+  const MessageHint({this.categoryAccountId, this.duplicate});
+
+  /// Category last used for the same shop.
+  final String? categoryAccountId;
+  final MessageDuplicate? duplicate;
+
+  factory MessageHint.fromJson(Map<String, dynamic> json) {
+    final dynamic dup = json['duplicate'];
+    return MessageHint(
+      categoryAccountId: json['category_account_id'] as String?,
+      duplicate: dup is Map
+          ? MessageDuplicate.fromJson(Map<String, dynamic>.from(dup))
+          : null,
+    );
+  }
+}
+
+/// Another message or saved entry with the same amount within a day.
+@immutable
+class MessageDuplicate {
+  const MessageDuplicate({
+    required this.id,
+    required this.isEntry,
+    required this.entryDate,
+    this.description = '',
+  });
+
+  final String id;
+
+  /// `true` for a saved entry, `false` for another waiting message.
+  final bool isEntry;
+  final DateTime entryDate;
+  final String description;
+
+  factory MessageDuplicate.fromJson(Map<String, dynamic> json) {
+    return MessageDuplicate(
+      id: (json['id'] as String?) ?? '',
+      isEntry: json['kind'] == 'ENTRY',
+      entryDate:
+          DateTime.tryParse((json['entry_date'] as String?) ?? '') ??
+          DateTime.now(),
+      description: (json['description'] as String?) ?? '',
     );
   }
 }
