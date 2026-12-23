@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.0** (build 51), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.0/family-finance-1.5.0.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.1** (build 52), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.1 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.1/family-finance-1.5.1.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -988,4 +988,4 @@ Template for new entries:
 - **All three pages:** darker text colours (`AppColors.incomeGreen/expenseRed/transferBlue/textSecondary/warningText`; bright versions for charts and bars), text at least 11, touch areas at least 44 pt, Reports lock badge no longer overflows, chart axis in হাজার / লাখ / কোটি.
 - Not as planned: shortcuts are not reordered automatically by usage, because buttons that move by themselves are harder to find; the user arranges them.
 - New test `test/design_rules_test.dart`: 44-pt touch areas and no overflow at double text size on the three pages (real fonts), to-do order, shortcut order. Version **1.5.1+52**.
-**Verification / notes:** analyze clean, 293 tests pass; demo web 390 px checked (Home, all-features sheet, Transactions, filter sheet, Reports chart). Not tried on a real phone.
+**Verification / notes:** analyze clean, 293 tests pass; demo web 390 px checked (Home, all-features sheet, Transactions, filter sheet, Reports chart). APK (88 MB, same signature) released as v1.5.1; live `app_remote_config` → 1.5.1 / build 52 / min 9. Not tried on a real phone.
