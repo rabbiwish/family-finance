@@ -1038,3 +1038,7 @@ Template for new entries:
 ### 2026-12-24 — Liquid money grouped by owner (1.5.5)
 **Prompt (summary):** design 1.
 **What was done:** `_LiquidMoneySection` in `assets_screen.dart` replaces the card grid for তরল অর্থ: signed-in member first, other members, then joint; each owner has a total (left out when there is one account) and a plain list with full account names. Tap opens the statement, ⋮ edits (head only). The share percentage and bar are gone here; savings and loans keep their cards. No server change. 300 tests pass; checked in the demo at 360px. Version 1.5.5+56.
+
+### 2026-12-25 — Four PDF designs to choose from
+**Prompt (summary):** improve PDF generation so every PDF is well designed and structured; send samples to choose from.
+**What was done:** reviewed the three PDF builders; sent four two-page A4 samples (monthly report + account statement, made-up data, not stored in the repo); PLAN #31 added. No app code changed.
