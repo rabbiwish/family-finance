@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.5** (build 56), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.3/family-finance-1.5.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.6** (build 57), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.6 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.6/family-finance-1.5.6.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1042,3 +1042,12 @@ Template for new entries:
 ### 2026-12-25 — Four PDF designs to choose from
 **Prompt (summary):** improve PDF generation so every PDF is well designed and structured; send samples to choose from.
 **What was done:** reviewed the three PDF builders; sent four two-page A4 samples (monthly report + account statement, made-up data, not stored in the repo); PLAN #31 added. No app code changed.
+
+### 2026-12-25 — Formal design for every PDF (v1.5.6)
+**Prompt (summary):** "4" — implement the formal statement design.
+**What was done:**
+- New shared `lib/core/pdf/formal_pdf_document.dart` (layout, tables, embedded fonts). The period report, account statement and zakat statement all use it; change the look there.
+- Report: spending and budget are one table (spent always comes from the report); accounts are grouped with subtotals and debts shown as minus, adding up to net worth; gold, silver and land are now listed.
+- Page numbers use CSS page margin boxes (`@bottom-right`), so an old browser engine simply leaves them out.
+- The web preview scales to fit a phone. All report CSS is scoped to `.ff-doc` because the web overlay injects it into the app page.
+- No server change apart from `app_remote_config`.

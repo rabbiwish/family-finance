@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
+import '../../core/pdf/formal_pdf_document.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/dashboard_provider.dart';
@@ -71,6 +72,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
           familyName: familyName,
           currencySymbol: currencySymbol,
           locale: locale,
+          fonts: await FormalPdfFonts.load(),
         );
         await printHtmlDocument(Future<String>.value(html));
         return;

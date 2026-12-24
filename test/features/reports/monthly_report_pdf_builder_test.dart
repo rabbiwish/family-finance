@@ -371,9 +371,53 @@ void main() {
         expect(html, contains('অভ্যন্তরীণ ট্রান্সফার'));
         expect(html, contains('৳১০,০০০'));
         expect(html, contains('(প্রাক্তন সদস্য)'));
-        expect(html, contains('Balanced'));
+        expect(html, contains('হিসাব মিলেছে'));
+        expect(html, contains('counter(page, bengali)'));
       },
     );
+
+    test('gold, silver and land are listed in the balance table', () {
+      final MonthlyReportData base = _sampleReport();
+      final MonthlyReportData report = MonthlyReportData.fromJson(
+        <String, dynamic>{
+          ...base.toJson(),
+          'balance_sheet_accounts': <Map<String, dynamic>>[
+            for (final FamilyAccount a in <FamilyAccount>[
+              ...base.balanceSheetAccounts,
+              const FamilyAccount(
+                id: 'acc-gold',
+                name: 'Gold bangles',
+                accountType: AccountType.asset,
+                subtype: AccountSubtype.preciousMetal,
+                balancePaisa: 30000000,
+              ),
+              const FamilyAccount(
+                id: 'acc-land',
+                name: 'Village plot',
+                accountType: AccountType.asset,
+                subtype: AccountSubtype.landProperty,
+                balancePaisa: 70000000,
+              ),
+            ])
+              a.toJson(),
+          ],
+        },
+      );
+      final String html = MonthlyReportPdfBuilder.buildHtml(
+        report,
+        familyName: 'Test',
+        currencySymbol: '৳',
+        locale: AppLocale.en,
+        bengaliRegularBase64: '',
+        bengaliBoldBase64: '',
+        interRegularBase64: '',
+        interBoldBase64: '',
+      );
+      expect(html, contains('Gold, silver &amp; land'));
+      expect(html, contains('Gold bangles'));
+      expect(html, contains('Village plot'));
+      expect(html, contains('৳10,00,000'));
+    });
 
     test(
       '2. Zero-spend month renders cleanly with ZERO NaN/Infinity, formats net worth ৳১২,৪৫,০০০, and lists all unspent categories',

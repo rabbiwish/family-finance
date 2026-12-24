@@ -170,7 +170,7 @@ void main() {
       locale: AppLocale.bn,
     );
     expect(html, contains('হক পরিবার'));
-    expect(html, contains('অটো যাকাত বিবরণী'));
+    expect(html, contains('যাকাত বিবরণী'));
     expect(html, contains('১২,৫০০')); // 2.5% of 5,00,000 = 12,500
   });
 

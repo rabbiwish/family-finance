@@ -1015,9 +1015,10 @@ void main() {
         expect(capturedHtml, isNotNull);
         expect(
           capturedHtml,
-          contains('বাজেট বনাম প্রকৃত খরচ (Budget vs. Actual)'),
+          contains('কোথায় খরচ হলো ও বাজেট'),
         );
-        expect(capturedHtml, contains('৮০%'));
+        // Spent comes from the report (৳52,000), so the row and total agree.
+        expect(capturedHtml, contains('৩৪৬.৭%'));
 
         // When budgets fail to load, ReportsScreen renders without errors
         final _FakePlanningRepository failingPlanningRepo =
@@ -1095,11 +1096,13 @@ void main() {
           budgets: budgets,
         );
 
-        expect(html, contains('বাজেট বনাম প্রকৃত খরচ (Budget vs. Actual)'));
+        expect(html, contains('কোথায় খরচ হলো ও বাজেট'));
         expect(html, contains('বাজার ও খাবার'));
-        expect(html, contains('৮০%'));
+        // Spent comes from the report (৳52,000), so the row and total agree.
+        expect(html, contains('৩৪৬.৭%'));
+        expect(html, contains('৳৩৭,০০০ বেশি'));
         expect(html, contains('১৫০%'));
-        expect(html, contains('বেশি ৳২,৫০০'));
+        expect(html, contains('৳২,৫০০ বেশি'));
         expect(html, contains('যাতায়াত &amp; &lt;script&gt;alert(1)&lt;/script&gt;'));
         expect(html, isNot(contains('<script>alert(1)</script>')));
         expect(html, isNot(contains('NaN')));
@@ -1118,7 +1121,7 @@ void main() {
         );
         expect(
           htmlWithoutBudgets,
-          isNot(contains('বাজেট বনাম প্রকৃত খরচ (Budget vs. Actual)')),
+          isNot(contains('কোথায় খরচ হলো ও বাজেট')),
         );
       },
     );
