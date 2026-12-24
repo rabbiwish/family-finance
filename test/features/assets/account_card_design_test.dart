@@ -158,16 +158,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Hybrid D card, share % and progress bar are visible without overflow
-      expect(find.byKey(const Key('account_card_acc-bank')), findsOneWidget);
-      expect(
-        find.byKey(const Key('account_share_pct_acc-bank')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('account_share_bar_acc-bank')),
-        findsOneWidget,
-      );
+      // Savings keep the Hybrid D card with share % and progress bar.
+      expect(find.byKey(const Key('account_card_acc-dps')), findsOneWidget);
+      expect(find.byKey(const Key('account_share_pct_acc-dps')), findsOneWidget);
+      expect(find.byKey(const Key('account_share_bar_acc-dps')), findsOneWidget);
+
+      // Liquid money: own accounts, then the other member's, then joint.
+      double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+      final List<double> order = <double>[
+        top('liquid_owner_member-head'),
+        top('account_card_acc-bank'),
+        top('account_card_acc-cash-head'),
+        top('liquid_owner_member-wife'),
+        top('account_card_acc-cash-wife'),
+        top('liquid_owner_joint'),
+        top('account_card_acc-bkash'),
+      ];
+      expect(order, List<double>.of(order)..sort());
+      expect(find.byKey(const Key('account_share_pct_acc-bank')), findsNothing);
+      expect(tester.takeException(), isNull);
 
       // Open EditAccountSheet for acc-bank and pick bKash Pink (#E2136E)
       final Finder editBtn = find.byKey(const Key('edit_account_acc-bank'));

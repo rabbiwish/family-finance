@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.4** (build 55), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.3/family-finance-1.5.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.5** (build 56), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.3/family-finance-1.5.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1034,3 +1034,7 @@ Template for new entries:
 ### 2026-12-24 — Five designs for liquid money by owner
 **Prompt (summary):** separate the accounts by person, joint separately too; give five samples following the Apple design skill, one will be picked for implementation.
 **What was done:** five phone-width mockups sent (not stored in the repo); PLAN #30 added. No app code changed.
+
+### 2026-12-24 — Liquid money grouped by owner (1.5.5)
+**Prompt (summary):** design 1.
+**What was done:** `_LiquidMoneySection` in `assets_screen.dart` replaces the card grid for তরল অর্থ: signed-in member first, other members, then joint; each owner has a total (left out when there is one account) and a plain list with full account names. Tap opens the statement, ⋮ edits (head only). The share percentage and bar are gone here; savings and loans keep their cards. No server change. 300 tests pass; checked in the demo at 360px. Version 1.5.5+56.

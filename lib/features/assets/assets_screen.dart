@@ -231,12 +231,14 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           ),
         ],
         const SizedBox(height: 16),
-        _AccountGroupCard(
-          title: strings.liquidMoneyGroup,
-          icon: Icons.account_balance_wallet_rounded,
-          accentColor: AppColors.royalBlue,
-          accentSoftColor: AppColors.transferSoft,
+        _LiquidMoneySection(
           accounts: liquidAccounts,
+          members: metadata.members,
+          currentMemberId: ref
+              .watch(currentMembershipProvider)
+              .value
+              ?.member
+              .id,
           currencySymbol: currencySymbol,
           locale: locale,
           strings: strings,
@@ -595,6 +597,394 @@ class _SummaryMetricTile extends StatelessWidget {
   }
 }
 
+IconData _subtypeIcon(AccountSubtype subtype) {
+  switch (subtype) {
+    case AccountSubtype.bank:
+      return Icons.account_balance_rounded;
+    case AccountSubtype.mfs:
+      return Icons.phone_android_rounded;
+    case AccountSubtype.cash:
+      return Icons.payments_outlined;
+    case AccountSubtype.savings:
+      return Icons.savings_outlined;
+    case AccountSubtype.fixedAsset:
+      return Icons.home_work_outlined;
+    case AccountSubtype.preciousMetal:
+      return Icons.diamond_outlined;
+    case AccountSubtype.landProperty:
+      return Icons.landscape_rounded;
+    case AccountSubtype.creditCard:
+      return Icons.credit_card_rounded;
+    case AccountSubtype.loan:
+      return Icons.receipt_long_rounded;
+    case AccountSubtype.receivable:
+    case AccountSubtype.payable:
+    case AccountSubtype.depositHeld:
+    case AccountSubtype.systemEquity:
+    case AccountSubtype.category:
+      return Icons.account_balance_wallet_outlined;
+  }
+}
+
+void _openStatement(BuildContext context, FamilyAccount account) {
+  final GoRouter? router = GoRouter.maybeOf(context);
+  if (router != null) {
+    router.push('/accounts/${account.id}/statement');
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AccountStatementScreen(accountId: account.id),
+      ),
+    );
+  }
+}
+
+/// Liquid money grouped by owner: the signed-in member first, then the other
+/// members, then joint accounts. Each owner has a total and one plain list.
+class _LiquidMoneySection extends StatelessWidget {
+  const _LiquidMoneySection({
+    required this.accounts,
+    required this.members,
+    required this.currentMemberId,
+    required this.currencySymbol,
+    required this.locale,
+    required this.strings,
+    required this.hideBalances,
+    required this.isHead,
+  });
+
+  final List<FamilyAccount> accounts;
+  final List<FamilyMember> members;
+  final String? currentMemberId;
+  final String currencySymbol;
+  final AppLocale locale;
+  final AppStrings strings;
+  final bool hideBalances;
+  final bool isHead;
+
+  static const Color _jointColor = Color(0xFF9A3412);
+  static const List<Color> _memberColors = <Color>[
+    Color(0xFF0B6E5F),
+    Color(0xFF4F46E5),
+    Color(0xFF0369A1),
+    Color(0xFFBE185D),
+    Color(0xFF7C3AED),
+    Color(0xFF334155),
+  ];
+
+  String _money(int paisa) => PaisaFormatter.format(
+    paisa,
+    symbol: currencySymbol,
+    locale: locale,
+    hideAmount: hideBalances,
+  );
+
+  static int _sum(List<FamilyAccount> list) =>
+      list.fold<int>(0, (int sum, FamilyAccount a) => sum + a.balancePaisa);
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String?, List<FamilyAccount>> byOwner =
+        <String?, List<FamilyAccount>>{};
+    for (final FamilyAccount a in accounts) {
+      (byOwner[a.ownerMemberId] ??= <FamilyAccount>[]).add(a);
+    }
+    final List<String> memberIds = members
+        .map((FamilyMember m) => m.id)
+        .toList();
+    final List<String?> owners = <String?>[
+      if (byOwner.containsKey(currentMemberId) && currentMemberId != null)
+        currentMemberId,
+      for (final String id in memberIds)
+        if (id != currentMemberId && byOwner.containsKey(id)) id,
+      // Former members may be missing from the member list.
+      for (final String? id in byOwner.keys)
+        if (id != null && id != currentMemberId && !memberIds.contains(id)) id,
+      if (byOwner.containsKey(null)) null,
+    ];
+    final Color totalColor = hideBalances
+        ? AppColors.textSecondary
+        : AppColors.textPrimary;
+
+    return Column(
+      key: const Key('liquid_money_section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Semantics(
+            header: true,
+            child: _NameAndAmount(
+              name: strings.liquidMoneyGroup,
+              amount: _money(_sum(accounts)),
+              nameStyle: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+              amountStyle: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: totalColor,
+              ),
+            ),
+          ),
+        ),
+        if (accounts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+            child: Text(
+              strings.isBengali
+                  ? 'এই বিভাগে কোনো অ্যাকাউন্ট নেই'
+                  : 'No accounts in this group',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        for (final String? owner in owners)
+          ..._ownerGroup(owner, byOwner[owner]!, memberIds, totalColor),
+      ],
+    );
+  }
+
+  List<Widget> _ownerGroup(
+    String? owner,
+    List<FamilyAccount> list,
+    List<String> memberIds,
+    Color totalColor,
+  ) {
+    final bool joint = owner == null;
+    final String name = joint
+        ? strings.jointAccountTag
+        : (members
+                  .where((FamilyMember m) => m.id == owner)
+                  .firstOrNull
+                  ?.displayName ??
+              list.first.ownerDisplayName ??
+              '');
+    final int index = joint ? 0 : memberIds.indexOf(owner);
+    final Color color = joint
+        ? _jointColor
+        : (index < 0
+              ? AppColors.textSecondary
+              : _memberColors[index % _memberColors.length]);
+    return <Widget>[
+      Padding(
+        key: Key('liquid_owner_${owner ?? 'joint'}'),
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
+        child: Row(
+          children: <Widget>[
+            ExcludeSemantics(
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: color,
+                child: joint || name.trim().isEmpty
+                    ? Icon(
+                        joint ? Icons.group_rounded : Icons.person_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      )
+                    : Text(
+                        name.trim().characters.first.toUpperCase(),
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: _NameAndAmount(
+                  name: name,
+                  // One account: its own row already shows the amount.
+                  amount: list.length > 1 ? _money(_sum(list)) : null,
+                  nameStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  amountStyle: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: totalColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (list.any((FamilyAccount a) => !joint && !a.ownerIsActive))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _SubtleBadge(label: strings.formerMemberTag),
+          ),
+        ),
+      Material(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: <Widget>[
+            for (int i = 0; i < list.length; i++) ...<Widget>[
+              if (i > 0)
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 62,
+                  color: AppColors.borderSubtle,
+                ),
+              _LiquidAccountRow(
+                account: list[i],
+                amount: _money(list[i].balancePaisa),
+                amountColor: totalColor,
+                strings: strings,
+                isHead: isHead,
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+/// Name on the left, amount on the right; the amount moves to the next line
+/// when both do not fit, so neither is cut off.
+class _NameAndAmount extends StatelessWidget {
+  const _NameAndAmount({
+    required this.name,
+    required this.amount,
+    required this.nameStyle,
+    required this.amountStyle,
+  });
+
+  final String name;
+  final String? amount;
+  final TextStyle nameStyle;
+  final TextStyle amountStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        children: <Widget>[
+          Text(name, style: nameStyle),
+          if (amount != null) Text(amount!, style: amountStyle),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiquidAccountRow extends StatelessWidget {
+  const _LiquidAccountRow({
+    required this.account,
+    required this.amount,
+    required this.amountColor,
+    required this.strings,
+    required this.isHead,
+  });
+
+  final FamilyAccount account;
+  final String amount;
+  final Color amountColor;
+  final AppStrings strings;
+  final bool isHead;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: Key('account_card_${account.id}'),
+      children: <Widget>[
+        Expanded(
+          child: InkWell(
+            key: Key('account_row_${account.id}'),
+            onTap: () => _openStatement(context, account),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 58),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(14, 8, isHead ? 0 : 14, 8),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: resolveAccountCardColor(account),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        _subtypeIcon(account.subtype),
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          _NameAndAmount(
+                            name: account.name,
+                            amount: amount,
+                            nameStyle: const TextStyle(
+                              fontSize: 14.5,
+                              height: 1.3,
+                              color: AppColors.textPrimary,
+                            ),
+                            amountStyle: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: amountColor,
+                            ),
+                          ),
+                          if (account.isArchived)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: _SubtleBadge(
+                                label: strings.isBengali
+                                    ? 'আর্কাইভড'
+                                    : 'Archived',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (isHead)
+          IconButton(
+            key: Key('edit_account_${account.id}'),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            padding: EdgeInsets.zero,
+            tooltip: strings.edit,
+            onPressed: () => showEditAccountSheet(context, account: account),
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _AccountGroupCard extends StatelessWidget {
   const _AccountGroupCard({
     required this.title,
@@ -763,35 +1153,6 @@ class _AccountRow extends StatelessWidget {
   final bool isHead;
   final bool isLiability;
 
-  IconData _subtypeIcon() {
-    switch (account.subtype) {
-      case AccountSubtype.bank:
-        return Icons.account_balance_rounded;
-      case AccountSubtype.mfs:
-        return Icons.phone_android_rounded;
-      case AccountSubtype.cash:
-        return Icons.payments_outlined;
-      case AccountSubtype.savings:
-        return Icons.savings_outlined;
-      case AccountSubtype.fixedAsset:
-        return Icons.home_work_outlined;
-      case AccountSubtype.preciousMetal:
-        return Icons.diamond_outlined;
-      case AccountSubtype.landProperty:
-        return Icons.landscape_rounded;
-      case AccountSubtype.creditCard:
-        return Icons.credit_card_rounded;
-      case AccountSubtype.loan:
-        return Icons.receipt_long_rounded;
-      case AccountSubtype.receivable:
-      case AccountSubtype.payable:
-      case AccountSubtype.depositHeld:
-      case AccountSubtype.systemEquity:
-      case AccountSubtype.category:
-        return Icons.account_balance_wallet_outlined;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isRevaluable =
@@ -825,18 +1186,7 @@ class _AccountRow extends StatelessWidget {
         ? '<0.1%'
         : '${PaisaFormatter.toLocalizedDigits(pct.toStringAsFixed(1), locale)}%';
 
-    void openStatement() {
-      final GoRouter? router = GoRouter.maybeOf(context);
-      if (router != null) {
-        router.push('/accounts/${account.id}/statement');
-      } else {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => AccountStatementScreen(accountId: account.id),
-          ),
-        );
-      }
-    }
+    void openStatement() => _openStatement(context, account);
 
     return Container(
       key: Key('account_card_${account.id}'),
@@ -870,7 +1220,7 @@ class _AccountRow extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Icon(_subtypeIcon(), size: 15, color: Colors.white),
+                Icon(_subtypeIcon(account.subtype), size: 15, color: Colors.white),
                 const SizedBox(width: 6),
                 Expanded(
                   child: GestureDetector(
