@@ -1030,3 +1030,7 @@ Template for new entries:
 ### 2026-12-24 — Approve auto messages instead of re-typing (1.5.4)
 **Prompt (summary):** "Do it" (PLAN #29).
 **What was done:** message cards (cloud SMS and phone inbox) got "ধারে দিয়েছি": pick the person, amount/account/date/note are filled in, the message closes only after saving. A saved plain expense has "এটা ধারে ছিল", using the new `convert_expense_to_due` (void + LEND in one step, receipt moved). Neither inbox fills in a first wallet or category any more; the webhook prompt leaves the category empty when unsure and reads the shop name (`pending_sms_entries.merchant`). `_merchant_category` reuses the category last chosen for a shop (derived from saved entries, follows edits); `_message_duplicate` drives the "একই কেনাকাটা হতে পারে" notice and stops auto-post. The app reads both through `review_messages`. Webhook dates are now Bangladesh dates. Migration `202612030054_auto_message_review.sql`. Checked on the live database in a rolled-back block; 300 tests pass. Version 1.5.4+55.
+
+### 2026-12-24 — Five designs for liquid money by owner
+**Prompt (summary):** separate the accounts by person, joint separately too; give five samples following the Apple design skill, one will be picked for implementation.
+**What was done:** five phone-width mockups sent (not stored in the repo); PLAN #30 added. No app code changed.
