@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/accounting_models.dart';
+import '../theme/app_theme.dart';
 
 /// Exact 13 Bangladeshi expense category group names seeded by Migration 0006.
 const List<String> standardExpenseCategoryGroups = <String>[
@@ -206,11 +207,13 @@ IconData iconForCategoryGroup(String? group) {
 /// Returns the harmonious accent/pastel base color associated with [group].
 Color colorForCategoryGroup(String? group) {
   if (group == null || group.trim().isEmpty) {
-    return _defaultGroupVisual.color;
+    return AppColors.readable(_defaultGroupVisual.color);
   }
-  return (_visualByNormalizedGroup[normalizeCategorySearchText(group)] ??
-          _defaultGroupVisual)
-      .color;
+  return AppColors.readable(
+    (_visualByNormalizedGroup[normalizeCategorySearchText(group)] ??
+            _defaultGroupVisual)
+        .color,
+  );
 }
 
 /// Returns the canonical standard group string if [group] matches one of
@@ -1323,7 +1326,7 @@ Color colorForSubCategory({
     final _CategoryGroupVisual? groupVisual =
         _visualByNormalizedGroup[normalizeCategorySearchText(group)];
     if (groupVisual != null) {
-      return groupVisual.color;
+      return AppColors.readable(groupVisual.color);
     }
   }
 
@@ -1336,7 +1339,7 @@ Color colorForSubCategory({
   }
 
   if (accountType == AccountType.income) {
-    return _defaultIncomeFallbackColor;
+    return AppColors.readable(_defaultIncomeFallbackColor);
   }
   return colorForCategoryGroup(group);
 }

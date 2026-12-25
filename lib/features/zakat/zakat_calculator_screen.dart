@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -166,15 +167,15 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: <Widget>[
-                    const Text('🪙', style: TextStyle(fontSize: 20)),
+                    const Text('🪙', style: TextStyle(fontSize: AppText.heading)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         bn
                             ? 'স্বর্ণ, রূপা ও বাজারদর (ভরি)'
                             : 'Gold, Silver & Market Rates (Vori)',
-                        style: const TextStyle(
-                          fontSize: 17,
+                        style: TextStyle(
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -187,8 +188,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                   bn
                       ? 'পরিবারের গহনা বা ব্যবসায়িক পণ্য থাকলে এখানে যোগ করুন এবং বাজারদর আপডেট করুন।'
                       : 'Add family gold/silver jewelry (in vori) or business inventory and adjust market rates.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -307,7 +308,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.indigoStart,
+                    backgroundColor: AppColors.brandFill,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -317,7 +318,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                   child: Text(
                     bn ? 'সংরক্ষণ করুন' : 'Save Values',
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -428,8 +429,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                     const SizedBox(height: 14),
                     Text(
                       bn ? '🌙 যাকাত পরিশোধ রেকর্ড করুন' : '🌙 Record Zakat Payment',
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -466,7 +467,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                               ? 'লেজারে খরচ হিসেবে এন্ট্রি দিন'
                               : 'Also record as expense in Ledger',
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -474,7 +475,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                           bn
                               ? 'আপনার নির্বাচিত অ্যাকাউন্ট থেকে টাকা স্বয়ংক্রিয়ভাবে বিয়োগ হবে'
                               : 'Automatically deducts balance from the selected account',
-                          style: const TextStyle(fontSize: 11.5),
+                          style: const TextStyle(fontSize: AppText.small),
                         ),
                         value: postToLedger,
                         activeThumbColor: AppColors.indigoStart,
@@ -631,7 +632,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -650,7 +651,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                           : Text(
                               bn ? '✓ যাকাত পরিশোধ নিশ্চিত করুন' : '✓ Confirm Zakat Payment',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -726,12 +727,13 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
           bn ? '🌙 যাকাত ক্যালকুলেটর' : '🌙 Zakat Calculator',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
         ),
         actions: <Widget>[
           PopupMenuButton<int>(
@@ -768,7 +770,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                       locale,
                     ),
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -883,7 +885,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                 .read(zakatConfigProvider.notifier)
                                 .toggleAccountInclusion(id),
                           ),
-                          const Divider(height: 1, color: AppColors.borderSubtle),
+                          Divider(height: 1, color: AppColors.borderSubtle),
                           _BreakdownGroupTile(
                             key: const Key('zakat_group_savings'),
                             emoji: '📈',
@@ -904,7 +906,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                 .toggleAccountInclusion(id),
                           ),
                           if (calc.receivableAccounts.isNotEmpty) ...<Widget>[
-                            const Divider(
+                            Divider(
                               height: 1,
                               color: AppColors.borderSubtle,
                             ),
@@ -932,7 +934,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                             ),
                           ],
                           if (calc.preciousMetalAccounts.isNotEmpty) ...<Widget>[
-                            const Divider(
+                            Divider(
                               height: 1,
                               color: AppColors.borderSubtle,
                             ),
@@ -947,7 +949,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                 symbol,
                                 locale,
                               ),
-                              amountColor: const Color(0xFFB45309),
+                              amountColor: AppColors.warningText,
                               accounts: calc.preciousMetalAccounts,
                               excludedIds: config.excludedAccountIds,
                               expanded: _expandTrackedMetals,
@@ -963,7 +965,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                             ),
                           ],
                           if (calc.zakatableLandAccounts.isNotEmpty) ...<Widget>[
-                            const Divider(
+                            Divider(
                               height: 1,
                               color: AppColors.borderSubtle,
                             ),
@@ -993,7 +995,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                   .toggleAccountInclusion(id),
                             ),
                           ],
-                          const Divider(height: 1, color: AppColors.borderSubtle),
+                          Divider(height: 1, color: AppColors.borderSubtle),
                           // Gold, Silver & Business Inventory Row
                           InkWell(
                             key: const Key('zakat_metals_row'),
@@ -1009,7 +1011,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                               ),
                               child: Row(
                                 children: <Widget>[
-                                  const Text('🪙', style: TextStyle(fontSize: 17)),
+                                  const Text('🪙', style: TextStyle(fontSize: AppText.title)),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
@@ -1020,8 +1022,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                           bn
                                               ? 'অতিরিক্ত স্বর্ণ/রূপা ও ব্যবসায়িক পণ্য'
                                               : 'Extra Gold/Silver & Business Stock',
-                                          style: const TextStyle(
-                                            fontSize: 14,
+                                          style: TextStyle(
+                                            fontSize: AppText.body,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.textPrimary,
                                           ),
@@ -1042,8 +1044,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                               if (config.businessInventoryPaisa > 0)
                                                 bn ? 'ব্যবসায়িক পণ্য' : 'Inventory',
                                             ].join(' · '),
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
+                                            style: TextStyle(
+                                              fontSize: AppText.small,
                                               color: AppColors.textSecondary,
                                             ),
                                           ),
@@ -1062,8 +1064,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                             locale,
                                           )
                                         : (bn ? '+ যোগ করুন' : '+ Add'),
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
+                                    style: TextStyle(
+                                      fontSize: AppText.body,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.indigoStart,
                                     ),
@@ -1072,7 +1074,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                               ),
                             ),
                           ),
-                          const Divider(height: 1, color: AppColors.borderSubtle),
+                          Divider(height: 1, color: AppColors.borderSubtle),
                           _BreakdownGroupTile(
                             key: const Key('zakat_group_liabilities'),
                             emoji: '💳',
@@ -1106,13 +1108,13 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
+                          color: AppColors.tealSoft,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF99F6E4)),
+                          border: Border.all(color: AppColors.tealLine),
                         ),
                         child: Row(
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.info_outline_rounded,
                               size: 16,
                               color: AppColors.indigoStart,
@@ -1123,8 +1125,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                 bn
                                     ? 'আপনার ${PaisaFormatter.toLocalizedDigits(calc.fixedAssetCount.toString(), locale)}টি স্থায়ী সম্পদ (বাড়ি/গাড়ি) স্বয়ংক্রিয়ভাবে যাকাতের বাইরে রাখা হয়েছে।'
                                     : '${calc.fixedAssetCount} fixed asset(s) (home/car) are automatically excluded from Zakat.',
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppText.small,
                                   color: AppColors.indigoStart,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1142,8 +1144,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                         bn
                             ? 'পরিশোধিত যাকাত (${PaisaFormatter.toLocalizedDigits(config.payments.length.toString(), locale)}টি)'
                             : 'Recorded Payments (${config.payments.length})',
-                        style: const TextStyle(
-                          fontSize: 14,
+                        style: TextStyle(
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -1160,7 +1162,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                             for (int i = 0; i < config.payments.length; i++)
                               ...<Widget>[
                                 if (i > 0)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
                                     color: AppColors.borderSubtle,
                                   ),
@@ -1178,8 +1180,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                           children: <Widget>[
                                             Text(
                                               config.payments[i].recipient,
-                                              style: const TextStyle(
-                                                fontSize: 13.5,
+                                              style: TextStyle(
+                                                fontSize: AppText.body,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppColors.textPrimary,
                                               ),
@@ -1196,8 +1198,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                                   config
                                                       .payments[i].accountName,
                                               ].join(' · '),
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
+                                              style: TextStyle(
+                                                fontSize: AppText.small,
                                                 color: AppColors.textSecondary,
                                               ),
                                             ),
@@ -1210,8 +1212,8 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                           symbol,
                                           locale,
                                         ),
-                                        style: const TextStyle(
-                                          fontSize: 14,
+                                        style: TextStyle(
+                                          fontSize: AppText.body,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.incomeGreen,
                                         ),
@@ -1219,7 +1221,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                       const SizedBox(width: 4),
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.close_rounded,
                                           size: 18,
                                           color: AppColors.textSecondary,
@@ -1245,7 +1247,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
               // 5. Sticky Bottom Action Row (Option 1: PDF Report + Pay Zakat)
               Container(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, bottomBarPad),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.cardWhite,
                   border: Border(
                     top: BorderSide(color: AppColors.borderSubtle),
@@ -1267,7 +1269,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                 ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.textPrimary,
-                          side: const BorderSide(color: AppColors.borderSubtle),
+                          side: BorderSide(color: AppColors.borderSubtle),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(13),
@@ -1277,7 +1279,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                         label: Text(
                           bn ? 'PDF রিপোর্ট' : 'PDF Report',
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1297,7 +1299,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                                   locale: locale,
                                 ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.indigoStart,
+                          backgroundColor: AppColors.brandFill,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(
@@ -1308,7 +1310,7 @@ class _ZakatCalculatorScreenState extends ConsumerState<ZakatCalculatorScreen> {
                         label: Text(
                           bn ? 'যাকাত পে করুন' : 'Pay Zakat',
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -1347,20 +1349,20 @@ class _ZakatHeroCard extends StatelessWidget {
       key: const Key('zakat_hero_card'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: <Color>[
-            Color(0xFF064E3B),
-            Color(0xFF0B6E5F),
-            Color(0xFFB45309),
+            AppColors.heroDeep,
+            AppColors.heroStart,
+            AppColors.heroTint(const Color(0xFFB45309)),
           ],
           stops: <double>[0.0, 0.62, 1.0],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: const Color(0xFF064E3B).withValues(alpha: 0.25),
+            color: (AppColors.dark ? Colors.black : const Color(0xFF064E3B)).withValues(alpha: 0.25),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -1375,7 +1377,7 @@ class _ZakatHeroCard extends StatelessWidget {
                 child: Text(
                   bn ? 'প্রদেয় যাকাত (২.৫%)' : 'Zakat Payable (2.5%)',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.92),
                   ),
@@ -1392,7 +1394,7 @@ class _ZakatHeroCard extends StatelessWidget {
                       ? (bn ? '✓ নিসাব পূর্ণ' : '✓ Above Nisab')
                       : (bn ? 'নিসাব পূর্ণ হয়নি' : 'Below Nisab'),
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -1409,7 +1411,7 @@ class _ZakatHeroCard extends StatelessWidget {
             ),
             key: const Key('zakat_payable_amount'),
             style: const TextStyle(
-              fontSize: 30,
+              fontSize: AppText.display,
               fontWeight: FontWeight.w800,
               color: Color(0xFFFDE68A),
               height: 1.1,
@@ -1421,7 +1423,7 @@ class _ZakatHeroCard extends StatelessWidget {
                 ? 'নিট যাকাতযোগ্য সম্পদ: ${PaisaFormatter.format(summary.netZakatableWealthPaisa, symbol: symbol, locale: locale)} · $nisabBasis (${PaisaFormatter.format(summary.nisabThresholdPaisa, symbol: symbol, locale: locale)})'
                 : 'Net Zakatable Wealth: ${PaisaFormatter.format(summary.netZakatableWealthPaisa, symbol: symbol, locale: locale)} · $nisabBasis (${PaisaFormatter.format(summary.nisabThresholdPaisa, symbol: symbol, locale: locale)})',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppText.small,
               color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
@@ -1445,7 +1447,7 @@ class _ZakatHeroCard extends StatelessWidget {
                       : 'Paid: ${PaisaFormatter.format(summary.paidPaisa, symbol: symbol, locale: locale)}',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.94),
                   ),
@@ -1460,7 +1462,7 @@ class _ZakatHeroCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFFFDE68A),
                   ),
@@ -1508,8 +1510,8 @@ class _NisabSwitcherBar extends StatelessWidget {
             bn
                 ? 'নিসাবের মানদণ্ড (যাকাত ফরজের ন্যূনতম সীমা)'
                 : 'Nisab Standard (Minimum Zakat Threshold)',
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: AppText.small,
               fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
             ),
@@ -1521,7 +1523,7 @@ class _NisabSwitcherBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE2E8F0),
+                  color: AppColors.borderSubtle,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1536,7 +1538,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                             horizontal: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: isSilver ? Colors.white : Colors.transparent,
+                            color: isSilver ? AppColors.cardWhite : Colors.transparent,
                             borderRadius: BorderRadius.circular(9),
                           ),
                           child: Column(
@@ -1547,7 +1549,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w800,
                                   color: isSilver
                                       ? AppColors.indigoStart
@@ -1564,7 +1566,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w600,
                                   color: isSilver
                                       ? AppColors.indigoStart
@@ -1586,7 +1588,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                             horizontal: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: !isSilver ? Colors.white : Colors.transparent,
+                            color: !isSilver ? AppColors.cardWhite : Colors.transparent,
                             borderRadius: BorderRadius.circular(9),
                           ),
                           child: Column(
@@ -1597,7 +1599,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w800,
                                   color: !isSilver
                                       ? AppColors.indigoStart
@@ -1614,7 +1616,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w600,
                                   color: !isSilver
                                       ? AppColors.indigoStart
@@ -1645,7 +1647,7 @@ class _NisabSwitcherBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.tune_rounded,
                       size: 16,
                       color: AppColors.indigoStart,
@@ -1653,8 +1655,8 @@ class _NisabSwitcherBar extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       bn ? 'দর' : 'Rates',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                         color: AppColors.indigoStart,
                       ),
@@ -1713,7 +1715,7 @@ class _BreakdownGroupTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: <Widget>[
-                Text(emoji, style: const TextStyle(fontSize: 17)),
+                Text(emoji, style: const TextStyle(fontSize: AppText.title)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1721,8 +1723,8 @@ class _BreakdownGroupTile extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         title,
-                        style: const TextStyle(
-                          fontSize: 14,
+                        style: TextStyle(
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
@@ -1732,8 +1734,8 @@ class _BreakdownGroupTile extends StatelessWidget {
                           bn
                               ? '${PaisaFormatter.toLocalizedDigits(includedCount.toString(), locale)}/${PaisaFormatter.toLocalizedDigits(accounts.length.toString(), locale)} অ্যাকাউন্ট অন্তর্ভুক্ত'
                               : '$includedCount/${accounts.length} account(s) included',
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: AppText.caption,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1744,7 +1746,7 @@ class _BreakdownGroupTile extends StatelessWidget {
                 Text(
                   amountText,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w800,
                     color: amountColor,
                   ),
@@ -1765,7 +1767,7 @@ class _BreakdownGroupTile extends StatelessWidget {
         ),
         if (expanded && accounts.isNotEmpty)
           Container(
-            color: const Color(0xFFF8FAFC),
+            color: AppColors.surfaceMuted,
             padding: const EdgeInsets.fromLTRB(12, 4, 14, 8),
             child: Column(
               children: accounts.map((FamilyAccount acc) {
@@ -1790,7 +1792,7 @@ class _BreakdownGroupTile extends StatelessWidget {
                           child: Text(
                             acc.name,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w600,
                               color: included
                                   ? AppColors.textPrimary
@@ -1810,7 +1812,7 @@ class _BreakdownGroupTile extends StatelessWidget {
                             locale: locale,
                           ),
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                             color: included
                                 ? AppColors.textPrimary

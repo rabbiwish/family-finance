@@ -188,10 +188,10 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFE3F2EF),
+                color: AppColors.tealSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.system_update_rounded,
                 color: AppColors.indigoStart,
                 size: 22,
@@ -205,14 +205,14 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                   Text(
                     isBn ? 'নতুন আপডেট এসেছে' : 'New Update Available',
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     'v${widget.versionName}${effectiveTotal > 0 ? ' · ${_formatMb(effectiveTotal)} MB' : ''}',
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
@@ -231,14 +231,14 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.canvasTop,
+                    color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.borderSubtle),
                   ),
                   child: Text(
                     widget.releaseNotes.trim(),
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       height: 1.4,
                       color: AppColors.textPrimary,
                     ),
@@ -250,8 +250,8 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                   isBn
                       ? 'নতুন ফিচার ও উন্নতির জন্য Family Finance v${widget.versionName} আপডেট করে নিন।'
                       : 'Update to Family Finance v${widget.versionName} for the latest features and fixes.',
-                  style: const TextStyle(
-                    fontSize: 13.5,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -276,8 +276,8 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                           ? 'ডাউনলোড হচ্ছে... ${_formatMb(_receivedBytes)} MB'
                           : 'Downloading... ${_formatMb(_receivedBytes)} MB'),
                   key: const Key('update_progress_label'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: AppColors.indigoStart,
                   ),
@@ -288,17 +288,17 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                   key: const Key('update_permission_notice'),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: AppColors.warningSoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     isBn
                         ? 'APK ডাউনলোড হয়ে গেছে! সেটিংস থেকে "Install unknown apps" অনুমতি চালু করে ফিরে আসুন এবং নিচের "ইনস্টল করুন" বাটনে ট্যাপ করুন।'
                         : 'APK downloaded! Enable "Install unknown apps" in Settings, return here, and tap "Install Now".',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF92400E),
+                      color: AppColors.warningText,
                     ),
                   ),
                 ),
@@ -315,8 +315,8 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                     isBn
                         ? 'ইনস্টলার খোলা হয়েছে। আপডেট সম্পন্ন করতে Android স্ক্রিনে "Update / Install" ট্যাপ করুন।'
                         : 'Installer opened. Tap "Update / Install" on the Android prompt to finish.',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w600,
                       color: AppColors.incomeGreen,
                     ),
@@ -332,8 +332,8 @@ class _InAppUpdateDialogState extends ConsumerState<_InAppUpdateDialog> {
                   ),
                   child: Text(
                     _errorText!,
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w600,
                       color: AppColors.expenseRed,
                     ),

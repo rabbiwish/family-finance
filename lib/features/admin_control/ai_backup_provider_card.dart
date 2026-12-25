@@ -265,8 +265,8 @@ class _AiBackupProviderCardState extends ConsumerState<AiBackupProviderCard> {
   @override
   Widget build(BuildContext context) {
     final AiBackupStatus? s = _status;
-    const TextStyle small = TextStyle(
-      fontSize: 12,
+    final TextStyle small = TextStyle(
+      fontSize: AppText.small,
       height: 1.45,
       color: AppColors.textSecondary,
     );
@@ -280,7 +280,7 @@ class _AiBackupProviderCardState extends ConsumerState<AiBackupProviderCard> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.bolt_rounded,
                   color: AppColors.indigoStart,
                   size: 20,
@@ -289,8 +289,8 @@ class _AiBackupProviderCardState extends ConsumerState<AiBackupProviderCard> {
                 Expanded(
                   child: Text(
                     bn ? 'দ্বিতীয় AI: Groq' : 'Second AI: Groq',
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: TextStyle(
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
@@ -429,8 +429,8 @@ class _AiBackupProviderCardState extends ConsumerState<AiBackupProviderCard> {
                     children: <Widget>[
                       Text(
                         r.model.replaceFirst('openai/', 'Groq · '),
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),

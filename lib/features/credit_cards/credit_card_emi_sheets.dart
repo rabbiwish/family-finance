@@ -33,7 +33,7 @@ Future<bool?> showAddCreditCardEmiSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.cardWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -282,7 +282,7 @@ class _AddCreditCardEmiSheetState
                         ? '✓ ক্রেডিট কার্ড EMI যুক্ত হয়েছে!'
                         : '✓ Credit Card EMI added!'),
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -337,14 +337,14 @@ class _AddCreditCardEmiSheetState
                                   ? 'ক্রেডিট কার্ড EMI যোগ করুন'
                                   : 'Add Credit Card EMI'),
                         style: const TextStyle(
-                          fontSize: 17,
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
                         widget.cardName,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -364,14 +364,14 @@ class _AddCreditCardEmiSheetState
                   value: true,
                   label: Text(
                     bn ? 'নতুন EMI কনভার্ট' : 'Convert Purchase',
-                    style: const TextStyle(fontSize: 12),
+                    style: const TextStyle(fontSize: AppText.small),
                   ),
                 ),
                 ButtonSegment<bool>(
                   value: false,
                   label: Text(
                     bn ? 'আগে থেকে চলমান' : 'Already Running',
-                    style: const TextStyle(fontSize: 12),
+                    style: const TextStyle(fontSize: AppText.small),
                   ),
                 ),
               ],
@@ -498,8 +498,8 @@ class _AddCreditCardEmiSheetState
                 ),
                 child: Text(
                   catLabel,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w700,
                     color: AppColors.indigoStart,
                   ),
@@ -510,7 +510,7 @@ class _AddCreditCardEmiSheetState
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDFA),
+                color: AppColors.tealSoft,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: AppColors.indigoStart.withValues(alpha: 0.25),
@@ -520,8 +520,8 @@ class _AddCreditCardEmiSheetState
                 bn
                     ? 'EMI আপনার কার্ডের মোট দায়েরই অংশ — আলাদা করে দায় বাড়াবে না। মোট দায়ের মধ্যে কত টাকা EMI-তে ব্লক আছে তা এখানে আলাদাভাবে ট্র্যাক হবে।'
                     : 'EMI is part of your card\'s total liability — it will never double-count your debt or available limit.',
-                style: const TextStyle(
-                  fontSize: 11.5,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -530,9 +530,9 @@ class _AddCreditCardEmiSheetState
               const SizedBox(height: 8),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.expenseRed,
-                  fontSize: 12,
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -542,7 +542,7 @@ class _AddCreditCardEmiSheetState
               key: const Key('emi_save_btn'),
               onPressed: _saving ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.indigoStart,
+                backgroundColor: AppColors.brandFill,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -581,7 +581,7 @@ Future<bool?> showEarlySettleEmiSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.cardWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -649,7 +649,7 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
                   ? '✓ EMI আগাম সেটেল সম্পন্ন হয়েছে!'
                   : '✓ EMI settled early!',
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -691,14 +691,14 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
                     Text(
                       bn ? 'EMI আগাম সেটেল করুন' : 'Early Settle EMI',
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       '${widget.emi.title} · ${widget.cardName}',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -715,7 +715,7 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF5F3FF),
+              color: AppColors.purpleSoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
@@ -726,9 +726,9 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
                   : (bn
                         ? 'এই EMI প্ল্যানটি সম্পন্ন (Completed) হিসেবে বন্ধ হয়ে যাবে।'
                         : 'This EMI plan will be marked Completed.'),
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF5B21B6),
+              style: TextStyle(
+                fontSize: AppText.small,
+                color: AppColors.purpleText,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -748,9 +748,9 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
             const SizedBox(height: 8),
             Text(
               _error!,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.expenseRed,
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -759,7 +759,7 @@ class _EarlySettleEmiSheetState extends ConsumerState<_EarlySettleEmiSheet> {
           FilledButton(
             onPressed: _saving ? null : _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: AppColors.purpleFill,
               padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -797,7 +797,7 @@ Future<bool?> showPostEmiInstallmentSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.cardWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -891,7 +891,7 @@ class _PostEmiInstallmentSheetState
                   ? '✓ কিস্তি #${widget.emi.billedInstallments + 1} কার্ড বিলে যোগ হয়েছে!'
                   : '✓ Installment #${widget.emi.billedInstallments + 1} posted to card bill!',
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -928,12 +928,12 @@ class _PostEmiInstallmentSheetState
             bn
                 ? '${widget.emi.title} · কিস্তি $nextNum/${widget.emi.totalInstallments}'
                 : '${widget.emi.title} · Installment $nextNum/${widget.emi.totalInstallments}',
-            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
           ),
           Text(
             widget.cardName,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               color: AppColors.textSecondary,
             ),
           ),
@@ -963,7 +963,7 @@ class _PostEmiInstallmentSheetState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: const Color(0xFFF5F3FF),
+              color: AppColors.purpleSoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -975,7 +975,7 @@ class _PostEmiInstallmentSheetState
                     Text(
                       bn ? 'মাসিক কিস্তি + সুদ' : 'Installment + Interest',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -985,10 +985,10 @@ class _PostEmiInstallmentSheetState
                         symbol: widget.currencySymbol,
                         locale: locale,
                       ),
-                      style: const TextStyle(
-                        fontSize: 14.5,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF7C3AED),
+                        color: AppColors.purpleText,
                       ),
                     ),
                   ],
@@ -1002,8 +1002,8 @@ class _PostEmiInstallmentSheetState
                       : (bn
                             ? 'আগে থেকে চলমান EMI — কিস্তি আপডেট হবে, শুধু সুদ থাকলেই লেজারে যোগ হবে।'
                             : 'Pre-existing EMI — advances count; only new interest posts to ledger.'),
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: AppText.caption,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1014,9 +1014,9 @@ class _PostEmiInstallmentSheetState
             const SizedBox(height: 8),
             Text(
               _error!,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.expenseRed,
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1025,7 +1025,7 @@ class _PostEmiInstallmentSheetState
           FilledButton(
             onPressed: _saving ? null : _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.indigoStart,
+              backgroundColor: AppColors.brandFill,
               padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

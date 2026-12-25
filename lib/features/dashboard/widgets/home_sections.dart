@@ -69,7 +69,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_budgets',
         icon: Icons.pie_chart_rounded,
-        bg: const Color(0xFFE3F2EF),
+        bg: AppColors.tealSoft,
         fg: AppColors.indigoStart,
         label: bn ? 'মাসিক বাজেট' : 'Budgets',
         onTap: () => openAppRoute(
@@ -82,8 +82,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_shopping',
         icon: Icons.shopping_basket_rounded,
-        bg: const Color(0xFFFDF0E3),
-        fg: const Color(0xFFB45309),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'বাজারের লিস্ট' : 'Shopping',
         onTap: () => openAppRoute(
           context,
@@ -95,8 +95,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_projects',
         icon: Icons.flag_rounded,
-        bg: const Color(0xFFEDEBFB),
-        fg: const Color(0xFF5B4BC4),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'প্রোজেক্ট' : 'Projects',
         onTap: () => openAppRoute(
           context,
@@ -108,7 +108,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'reconciliation',
         key: 'quick_action_reconcile',
         icon: Icons.fact_check_rounded,
-        bg: const Color(0xFFE3F2EF),
+        bg: AppColors.tealSoft,
         fg: AppColors.indigoStart,
         label: strings.reconcileQuickAction,
         onTap: () => openAppRoute(
@@ -121,8 +121,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'investments',
         key: 'quick_action_investments',
         icon: Icons.trending_up_rounded,
-        bg: const Color(0xFFEDEBFB),
-        fg: const Color(0xFF5B4BC4),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'বিনিয়োগ' : 'Invest',
         onTap: () => openAppRoute(
           context,
@@ -134,8 +134,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'credit_cards',
         key: 'quick_action_credit_cards',
         icon: Icons.credit_card_rounded,
-        bg: const Color(0xFFFDF0E3),
-        fg: const Color(0xFFB45309),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'ক্রেডিট কার্ড' : 'Credit cards',
         onTap: () => openAppRoute(
           context,
@@ -147,8 +147,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'loans',
         key: 'quick_action_loans',
         icon: Icons.request_quote_rounded,
-        bg: const Color(0xFFFBEAEA),
-        fg: const Color(0xFFB42318),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'লোন' : 'Loans',
         onTap: () =>
             openAppRoute(context, '/loans', (_) => const LoansScreen()),
@@ -157,8 +157,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'reports_pdf',
         key: 'quick_action_reports',
         icon: Icons.bar_chart_rounded,
-        bg: const Color(0xFFEDEBFB),
-        fg: const Color(0xFF5B4BC4),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'রিপোর্ট' : 'Reports',
         onTap: () =>
             openAppRoute(context, '/reports', (_) => const ReportsPage()),
@@ -167,8 +167,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'personal_dues',
         key: 'quick_action_dues',
         icon: Icons.handshake_rounded,
-        bg: const Color(0xFFE8F5E9),
-        fg: AppColors.incomeGreen,
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'ধার-দেনা' : 'Dues',
         onTap: () => openAppRoute(context, '/dues', (_) => const DuesScreen()),
       ),
@@ -176,8 +176,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_recurring_bills',
         icon: Icons.event_repeat_rounded,
-        bg: const Color(0xFFE0F2FE),
-        fg: const Color(0xFF0369A1),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'রেকারিং বিল' : 'Bills',
         onTap: () => openAppRoute(
           context,
@@ -189,8 +189,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_receipts',
         icon: Icons.verified_user_rounded,
-        bg: const Color(0xFFFFFBEB),
-        fg: const Color(0xFFB45309),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'রিসিট ভল্ট' : 'Receipts',
         onTap: () => openAppRoute(
           context,
@@ -202,8 +202,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_zakat',
         icon: Icons.mosque_rounded,
-        bg: const Color(0xFFECFDF5),
-        fg: const Color(0xFF047857),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'যাকাত' : 'Zakat',
         onTap: () => openAppRoute(
           context,
@@ -215,8 +215,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_wealth',
         icon: Icons.diamond_rounded,
-        bg: const Color(0xFFFFFBEB),
-        fg: const Color(0xFFB45309),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'স্বর্ণ ও জমি' : 'Gold & Land',
         onTap: () =>
             openAppRoute(context, '/wealth', (_) => const WealthVaultScreen()),
@@ -225,8 +225,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_goals',
         icon: Icons.auto_awesome_rounded,
-        bg: const Color(0xFFF3E8FF),
-        fg: const Color(0xFF7C3AED),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'ড্রিম গোলস' : 'Goals',
         onTap: () =>
             openAppRoute(context, '/goals', (_) => const DreamGoalsScreen()),
@@ -235,8 +235,8 @@ class HomeFeatureGrid extends ConsumerWidget {
         flagKey: 'planning',
         key: 'quick_action_ai_assistant',
         icon: Icons.smart_toy_rounded,
-        bg: const Color(0xFFE3F2EF),
-        fg: const Color(0xFF064E3B),
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
         label: bn ? 'AI অ্যাসিস্ট্যান্ট' : 'AI Chat',
         onTap: () => openAppRoute(
           context,
@@ -265,7 +265,7 @@ class HomeFeatureGrid extends ConsumerWidget {
               flagKey: '',
               key: 'quick_action_all',
               icon: Icons.apps_rounded,
-              bg: const Color(0xFFEEF0F3),
+              bg: AppColors.surfaceMuted,
               fg: AppColors.textPrimary,
               label: bn ? 'সব' : 'All',
               onTap: () => _openAll(context, features, bn),
@@ -279,7 +279,7 @@ class HomeFeatureGrid extends ConsumerWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: AppColors.indigoStart.withValues(alpha: 0.10),
+            color: AppColors.shadowTint.withValues(alpha: 0.10),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -479,8 +479,8 @@ class _FeatureTile extends StatelessWidget {
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 height: 1.2,
                 color: AppColors.textPrimary,
@@ -843,9 +843,9 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
     return Container(
       key: const Key('home_todo_card'),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E8),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF5D9A8)),
+        border: Border.all(color: AppColors.warningLine),
       ),
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -855,10 +855,10 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
             child: Text(
               bn ? 'যা করতে হবে' : 'To do',
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF7A4B00),
+                color: AppColors.warningText,
               ),
             ),
           ),
@@ -877,7 +877,7 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
                       size: 20,
                       color: item.urgent
                           ? AppColors.expenseRed
-                          : const Color(0xFFB45309),
+                          : AppColors.warningText,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -888,25 +888,25 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
                             item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
                           ),
                           Text(
                             item.subtitle,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF6B5A3A),
+                            style: TextStyle(
+                              fontSize: AppText.small,
+                              color: AppColors.warningMuted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: Color(0xFF8A5300),
+                      color: AppColors.warningText,
                     ),
                   ],
                 ),
@@ -917,7 +917,7 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
               key: const Key('home_todo_more'),
               onPressed: () => setState(() => _all = !_all),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF7A4B00),
+                foregroundColor: AppColors.warningText,
                 minimumSize: const Size(44, 44),
               ),
               child: Text(

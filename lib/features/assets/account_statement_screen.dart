@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -265,7 +266,8 @@ class _AccountStatementScreenState
       key: const Key('account_statement_screen'),
       backgroundColor: AppColors.canvasBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Column(
@@ -276,7 +278,7 @@ class _AccountStatementScreenState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
@@ -285,7 +287,7 @@ class _AccountStatementScreenState
               Text(
                 subtypeDisplayLabel(statement.account.subtype, strings),
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppText.small,
                   color: Colors.white.withValues(alpha: 0.85),
                 ),
               ),
@@ -343,7 +345,7 @@ class _AccountStatementScreenState
               ),
               const SizedBox(height: 14),
               statementAsync.when(
-                loading: () => const Padding(
+                loading: () => Padding(
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(
                     child: CircularProgressIndicator(
@@ -356,7 +358,7 @@ class _AccountStatementScreenState
                   decoration: AppTheme.elevatedCardDecoration(radius: 20),
                   child: Column(
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         color: AppColors.expenseRed,
                         size: 32,
@@ -393,7 +395,7 @@ class _AccountStatementScreenState
                         decoration: AppTheme.elevatedCardDecoration(radius: 20),
                         child: Column(
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.receipt_long_rounded,
                               color: AppColors.indigoStart,
                               size: 30,
@@ -437,8 +439,8 @@ class _AccountStatementScreenState
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
+                                        style: TextStyle(
+                                          fontSize: AppText.label,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.textSecondary,
                                         ),
@@ -449,7 +451,7 @@ class _AccountStatementScreenState
                                         Text(
                                           '+${PaisaFormatter.format(group.dayInPaisa, symbol: currencySymbol, locale: locale)}',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: AppText.small,
                                             fontWeight: FontWeight.w700,
                                             color: inColor,
                                           ),
@@ -461,7 +463,7 @@ class _AccountStatementScreenState
                                         Text(
                                           '-${PaisaFormatter.format(group.dayOutPaisa, symbol: currencySymbol, locale: locale)}',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: AppText.small,
                                             fontWeight: FontWeight.w700,
                                             color: outColor,
                                           ),
@@ -551,7 +553,7 @@ class _PeriodBar extends StatelessWidget {
       child: isCustomRange
           ? Row(
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.date_range_rounded,
                   size: 18,
                   color: AppColors.indigoStart,
@@ -562,8 +564,8 @@ class _PeriodBar extends StatelessWidget {
                     customRangeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
+                    style: TextStyle(
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -590,8 +592,8 @@ class _PeriodBar extends StatelessWidget {
                     monthLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: TextStyle(
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -730,8 +732,8 @@ class _SummaryMetric extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
+          style: TextStyle(
+            fontSize: AppText.small,
             color: AppColors.textSecondary,
             fontWeight: FontWeight.w500,
           ),
@@ -743,7 +745,7 @@ class _SummaryMetric extends StatelessWidget {
           child: Text(
             value,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: valueColor,
             ),
@@ -831,8 +833,8 @@ class _StatementEntryRow extends StatelessWidget {
                           entry.counterpartyName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
+                          style: TextStyle(
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
                           ),
@@ -851,8 +853,8 @@ class _StatementEntryRow extends StatelessWidget {
                           ),
                           child: Text(
                             strings.splitTagLabel,
-                            style: const TextStyle(
-                              fontSize: 10.5,
+                            style: TextStyle(
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w600,
                               color: AppColors.indigoStart,
                             ),
@@ -866,8 +868,8 @@ class _StatementEntryRow extends StatelessWidget {
                     subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -881,7 +883,7 @@ class _StatementEntryRow extends StatelessWidget {
                 Text(
                   amountText,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w700,
                     color: amountColor,
                   ),
@@ -889,8 +891,8 @@ class _StatementEntryRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '${strings.runningBalancePrefix} $runningText',
-                  style: const TextStyle(
-                    fontSize: 11.5,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
                   ),

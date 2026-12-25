@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,8 +142,8 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                       existing == null
                           ? (bn ? '🪙 নতুন স্বর্ণ বা রূপা যোগ করুন' : '🪙 Add Gold or Silver')
                           : (bn ? '🪙 স্বর্ণ/রূপা এডিট করুন' : '🪙 Edit Gold/Silver'),
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -259,9 +260,9 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
+                        color: AppColors.warningSoft,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
+                        border: Border.all(color: AppColors.warningLine),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -270,18 +271,18 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                             bn
                                 ? 'ওজন: ${_fmtNum(WealthUnits.voriToGrams(totalVori), locale)} গ্রাম'
                                 : 'Weight: ${_fmtNum(WealthUnits.voriToGrams(totalVori), locale)} g',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF92400E),
+                              color: AppColors.warningText,
                             ),
                           ),
                           Text(
                             _fmt(estValuePaisa, symbol, locale),
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFFB45309),
+                              color: AppColors.warningText,
                             ),
                           ),
                         ],
@@ -320,7 +321,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               ? 'নতুন ক্রয় (অ্যাকাউন্ট থেকে টাকা কাটবে)'
                               : 'New Purchase (deduct from account)',
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -328,7 +329,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           bn
                               ? 'অফ রাখলে আগের থাকা গহনা হিসেবে নেট ওয়ার্থে যোগ হবে'
                               : 'Off = add existing jewelry without deducting cash/bank',
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: AppText.caption),
                         ),
                         value: deductFromAccount,
                         activeThumbColor: AppColors.indigoStart,
@@ -416,7 +417,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -435,7 +436,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           : Text(
                               bn ? 'সংরক্ষণ করুন' : 'Save Asset',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -541,8 +542,8 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                       existing == null
                           ? (bn ? '🏞️ নতুন জমি বা ফ্ল্যাট যোগ করুন' : '🏞️ Add Land or Property')
                           : (bn ? '🏞️ জমি/ফ্ল্যাট এডিট করুন' : '🏞️ Edit Land/Property'),
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -714,7 +715,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               ? 'নতুন ক্রয় (অ্যাকাউন্ট থেকে টাকা কাটবে)'
                               : 'New Purchase (deduct from account)',
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -722,7 +723,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           bn
                               ? 'অফ রাখলে পৈতৃক/আগের থাকা সম্পত্তি হিসেবে নেট ওয়ার্থে যোগ হবে'
                               : 'Off = add existing/inherited property via Opening Equity',
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: AppText.caption),
                         ),
                         value: deductFromAccount,
                         activeThumbColor: AppColors.indigoStart,
@@ -826,7 +827,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -845,7 +846,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           : Text(
                               bn ? 'সংরক্ষণ করুন' : 'Save Property',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -908,7 +909,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           ? '📈 বাজারদর আপডেট — ${item.name}'
                           : '📈 Update Market Rate — ${item.name}',
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -953,7 +954,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -1012,7 +1013,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                           ? '📈 বাজারমূল্য আপডেট — ${item.name}'
                           : '📈 Update Value — ${item.name}',
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1057,7 +1058,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -1096,12 +1097,13 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
           bn ? '💎 স্বর্ণ ও জমি-জমা' : '💎 Gold & Land Vault',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
         ),
         actions: <Widget>[
           if (isHead && membership != null)
@@ -1155,7 +1157,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
+                          color: AppColors.borderSubtle,
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: Row(
@@ -1169,7 +1171,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                                       const EdgeInsets.symmetric(vertical: 9),
                                   decoration: BoxDecoration(
                                     color: _tabIndex == 0
-                                        ? Colors.white
+                                        ? AppColors.cardWhite
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -1180,7 +1182,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                                     textAlign: TextAlign.center,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: AppText.label,
                                       fontWeight: FontWeight.w800,
                                       color: _tabIndex == 0
                                           ? AppColors.indigoStart
@@ -1199,7 +1201,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                                       const EdgeInsets.symmetric(vertical: 9),
                                   decoration: BoxDecoration(
                                     color: _tabIndex == 1
-                                        ? Colors.white
+                                        ? AppColors.cardWhite
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -1210,7 +1212,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                                     textAlign: TextAlign.center,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: AppText.label,
                                       fontWeight: FontWeight.w800,
                                       color: _tabIndex == 1
                                           ? AppColors.indigoStart
@@ -1302,7 +1304,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
               if (isHead && membership != null)
                 Container(
                   padding: EdgeInsets.fromLTRB(16, 10, 16, bottomBarPad),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.cardWhite,
                     border: Border(
                       top: BorderSide(color: AppColors.borderSubtle),
@@ -1319,9 +1321,9 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                             locale: locale,
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFB45309),
-                            side: const BorderSide(color: Color(0xFFFDE68A)),
-                            backgroundColor: const Color(0xFFFFFBEB),
+                            foregroundColor: AppColors.warningText,
+                            side: BorderSide(color: AppColors.warningLine),
+                            backgroundColor: AppColors.warningSoft,
                             padding: const EdgeInsets.symmetric(vertical: 13),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(13),
@@ -1332,7 +1334,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                             bn ? '+ স্বর্ণ / রূপা' : '+ Gold/Silver',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1348,7 +1350,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                             locale: locale,
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.indigoStart,
+                            backgroundColor: AppColors.brandFill,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 13),
                             shape: RoundedRectangleBorder(
@@ -1360,7 +1362,7 @@ class _WealthVaultScreenState extends ConsumerState<WealthVaultScreen> {
                             bn ? '+ জমি / ফ্ল্যাট' : '+ Land/Flat',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1401,20 +1403,20 @@ class _WealthHeroCard extends StatelessWidget {
       key: const Key('wealth_hero_card'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: <Color>[
-            Color(0xFF064E3B),
-            Color(0xFF0B6E5F),
-            Color(0xFFB45309),
+            AppColors.heroDeep,
+            AppColors.heroStart,
+            AppColors.heroTint(const Color(0xFFB45309)),
           ],
           stops: <double>[0.0, 0.62, 1.0],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: const Color(0xFF064E3B).withValues(alpha: 0.24),
+            color: (AppColors.dark ? Colors.black : const Color(0xFF064E3B)).withValues(alpha: 0.24),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -1431,7 +1433,7 @@ class _WealthHeroCard extends StatelessWidget {
                       ? 'মোট স্থাবর ও স্বর্ণ সম্পদ'
                       : 'Total Gold & Land Wealth',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.92),
                   ),
@@ -1448,7 +1450,7 @@ class _WealthHeroCard extends StatelessWidget {
                   child: Text(
                     bn ? '$pctStr বৃদ্ধি' : '$pctStr gain',
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: AppText.caption,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
@@ -1464,7 +1466,7 @@ class _WealthHeroCard extends StatelessWidget {
               locale: locale,
             ),
             style: const TextStyle(
-              fontSize: 28,
+              fontSize: AppText.display,
               fontWeight: FontWeight.w800,
               color: Color(0xFFFDE68A),
               height: 1.1,
@@ -1480,7 +1482,7 @@ class _WealthHeroCard extends StatelessWidget {
                       : '🪙 Metals: ${PaisaFormatter.format(portfolio.totalMetalsValuePaisa, symbol: symbol, locale: locale)}',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.94),
                   ),
@@ -1495,7 +1497,7 @@ class _WealthHeroCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.94),
                   ),
@@ -1555,14 +1557,14 @@ class _MetalItemCard extends StatelessWidget {
             children: <Widget>[
               Text(
                 item.metalType == MetalType.gold ? '🪙' : '⚪',
-                style: const TextStyle(fontSize: 18),
+                style: const TextStyle(fontSize: AppText.heading),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   item.name,
-                  style: const TextStyle(
-                    fontSize: 14.5,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
@@ -1576,10 +1578,10 @@ class _MetalItemCard extends StatelessWidget {
                   symbol: symbol,
                   locale: locale,
                 ),
-                style: const TextStyle(
-                  fontSize: 15,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFFB45309),
+                  color: AppColors.warningText,
                 ),
               ),
             ],
@@ -1590,8 +1592,8 @@ class _MetalItemCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   metaParts,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     color: AppColors.textSecondary,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -1602,15 +1604,15 @@ class _MetalItemCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppColors.warningSoft,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   bn ? 'যাকাতযোগ্য' : 'Zakatable',
-                  style: const TextStyle(
-                    fontSize: 10,
+                  style: TextStyle(
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF92400E),
+                    color: AppColors.warningText,
                   ),
                 ),
               ),
@@ -1625,7 +1627,7 @@ class _MetalItemCard extends StatelessWidget {
                     onPressed: onRevalue,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      side: const BorderSide(color: AppColors.borderSubtle),
+                      side: BorderSide(color: AppColors.borderSubtle),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -1633,7 +1635,7 @@ class _MetalItemCard extends StatelessWidget {
                     child: Text(
                       bn ? '📈 দর আপডেট' : '📈 Update Rate',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1645,7 +1647,7 @@ class _MetalItemCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    side: BorderSide(color: AppColors.borderSubtle),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1653,7 +1655,7 @@ class _MetalItemCard extends StatelessWidget {
                   child: Text(
                     bn ? 'এডিট' : 'Edit',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1713,13 +1715,13 @@ class _LandItemCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Text('🏞️', style: TextStyle(fontSize: 18)),
+              const Text('🏞️', style: TextStyle(fontSize: AppText.heading)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   item.name,
-                  style: const TextStyle(
-                    fontSize: 14.5,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
@@ -1733,8 +1735,8 @@ class _LandItemCard extends StatelessWidget {
                   symbol: symbol,
                   locale: locale,
                 ),
-                style: const TextStyle(
-                  fontSize: 15,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
                   color: AppColors.indigoStart,
                 ),
@@ -1749,8 +1751,8 @@ class _LandItemCard extends StatelessWidget {
                   subtitle.isEmpty
                       ? item.propertyType.label(bn: bn)
                       : subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     color: AppColors.textSecondary,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -1762,8 +1764,8 @@ class _LandItemCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: item.isZakatable
-                      ? const Color(0xFFE0F2FE)
-                      : const Color(0xFFF1F5F9),
+                      ? AppColors.transferSoft
+                      : AppColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -1771,10 +1773,10 @@ class _LandItemCard extends StatelessWidget {
                       ? (bn ? 'যাকাতযোগ্য' : 'Zakatable')
                       : (bn ? 'যাকাতমুক্ত' : 'Exempt'),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w800,
                     color: item.isZakatable
-                        ? const Color(0xFF0369A1)
+                        ? AppColors.transferBlue
                         : AppColors.textSecondary,
                   ),
                 ),
@@ -1790,7 +1792,7 @@ class _LandItemCard extends StatelessWidget {
                     onPressed: onRevalue,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      side: const BorderSide(color: AppColors.borderSubtle),
+                      side: BorderSide(color: AppColors.borderSubtle),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -1798,7 +1800,7 @@ class _LandItemCard extends StatelessWidget {
                     child: Text(
                       bn ? '📈 মূল্য আপডেট' : '📈 Update Value',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1810,7 +1812,7 @@ class _LandItemCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    side: BorderSide(color: AppColors.borderSubtle),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1818,7 +1820,7 @@ class _LandItemCard extends StatelessWidget {
                   child: Text(
                     bn ? 'এডিট' : 'Edit',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1854,13 +1856,13 @@ class _EmptyWealthCard extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Text(emoji, style: const TextStyle(fontSize: 34)),
+          Text(emoji, style: const TextStyle(fontSize: AppText.display)),
           const SizedBox(height: 10),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14.5,
+            style: TextStyle(
+              fontSize: AppText.body,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
@@ -1869,8 +1871,8 @@ class _EmptyWealthCard extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: AppText.label,
               color: AppColors.textSecondary,
               height: 1.4,
             ),

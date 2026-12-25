@@ -282,7 +282,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           decoration: AppTheme.elevatedCardDecoration(radius: 22),
           child: Column(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 color: AppColors.expenseRed,
                 size: 32,
@@ -311,7 +311,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
         decoration: AppTheme.elevatedCardDecoration(radius: 22),
         child: Column(
           children: <Widget>[
-            const CircularProgressIndicator(color: AppColors.indigoStart),
+            CircularProgressIndicator(color: AppColors.indigoStart),
             const SizedBox(height: 12),
             Text(
               strings.loading,
@@ -427,7 +427,7 @@ class _NetWorthRatioCard extends StatelessWidget {
                 hideAmount: hideBalances,
               ),
               style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontSize: 28, color: AppColors.textPrimary),
+                  ?.copyWith(fontSize: AppText.display, color: AppColors.textPrimary),
             ),
           ),
           const SizedBox(height: 16),
@@ -473,7 +473,7 @@ class _NetWorthRatioCard extends StatelessWidget {
               height: 10,
               width: double.infinity,
               child: totalWeight == 0
-                  ? const ColoredBox(color: AppColors.borderSubtle)
+                  ? ColoredBox(color: AppColors.borderSubtle)
                   : LayoutBuilder(
                       builder: (BuildContext context, BoxConstraints box) {
                         final double totalW = box.maxWidth;
@@ -486,14 +486,14 @@ class _NetWorthRatioCard extends StatelessWidget {
                               curve: Curves.easeOutCubic,
                               width: assetW,
                               height: 10,
-                              color: AppColors.incomeGreen,
+                              color: AppColors.incomeFill,
                             ),
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeOutCubic,
                               width: liabW,
                               height: 10,
-                              color: AppColors.expenseRed,
+                              color: AppColors.expenseFill,
                             ),
                           ],
                         );
@@ -550,7 +550,7 @@ class _SummaryMetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -585,7 +585,7 @@ class _SummaryMetricTile extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
                 color: valueColor,
               ),
@@ -717,13 +717,13 @@ class _LiquidMoneySection extends StatelessWidget {
             child: _NameAndAmount(
               name: strings.liquidMoneyGroup,
               amount: _money(_sum(accounts)),
-              nameStyle: const TextStyle(
-                fontSize: 20,
+              nameStyle: TextStyle(
+                fontSize: AppText.heading,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
               amountStyle: TextStyle(
-                fontSize: 19,
+                fontSize: AppText.heading,
                 fontWeight: FontWeight.w700,
                 color: totalColor,
               ),
@@ -787,7 +787,7 @@ class _LiquidMoneySection extends StatelessWidget {
                         name.trim().characters.first.toUpperCase(),
                         textScaler: TextScaler.noScaling,
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
@@ -802,13 +802,13 @@ class _LiquidMoneySection extends StatelessWidget {
                   name: name,
                   // One account: its own row already shows the amount.
                   amount: list.length > 1 ? _money(_sum(list)) : null,
-                  nameStyle: const TextStyle(
-                    fontSize: 16,
+                  nameStyle: TextStyle(
+                    fontSize: AppText.title,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                   amountStyle: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppText.title,
                     fontWeight: FontWeight.w700,
                     color: totalColor,
                   ),
@@ -834,7 +834,7 @@ class _LiquidMoneySection extends StatelessWidget {
           children: <Widget>[
             for (int i = 0; i < list.length; i++) ...<Widget>[
               if (i > 0)
-                const Divider(
+                Divider(
                   height: 1,
                   thickness: 1,
                   indent: 62,
@@ -938,13 +938,13 @@ class _LiquidAccountRow extends StatelessWidget {
                           _NameAndAmount(
                             name: account.name,
                             amount: amount,
-                            nameStyle: const TextStyle(
-                              fontSize: 14.5,
+                            nameStyle: TextStyle(
+                              fontSize: AppText.body,
                               height: 1.3,
                               color: AppColors.textPrimary,
                             ),
                             amountStyle: TextStyle(
-                              fontSize: 15.5,
+                              fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                               color: amountColor,
                             ),
@@ -974,7 +974,7 @@ class _LiquidAccountRow extends StatelessWidget {
             padding: EdgeInsets.zero,
             tooltip: strings.edit,
             onPressed: () => showEditAccountSheet(context, account: account),
-            icon: const Icon(
+            icon: Icon(
               Icons.more_vert_rounded,
               size: 20,
               color: AppColors.textSecondary,
@@ -1051,7 +1051,7 @@ class _AccountGroupCard extends StatelessWidget {
                   hideAmount: hideBalances,
                 ),
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                   color: hideBalances
                       ? AppColors.textSecondary
@@ -1230,7 +1230,7 @@ class _AccountRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -1274,8 +1274,8 @@ class _AccountRow extends StatelessWidget {
                           metaLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w500,
                           ),
@@ -1287,9 +1287,9 @@ class _AccountRow extends StatelessWidget {
                           pctText,
                           key: Key('account_share_pct_${account.id}'),
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppText.small,
                             fontWeight: FontWeight.w700,
-                            color: cardColor,
+                            color: AppColors.readable(cardColor),
                           ),
                         ),
                       ],
@@ -1307,7 +1307,7 @@ class _AccountRow extends StatelessWidget {
                         hideAmount: hideBalances,
                       ),
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: hideBalances
                             ? AppColors.textSecondary
@@ -1325,7 +1325,9 @@ class _AccountRow extends StatelessWidget {
                       value: hideBalances ? 0 : barFraction,
                       minHeight: 5.5,
                       backgroundColor: cardColor.withValues(alpha: 0.14),
-                      valueColor: AlwaysStoppedAnimation<Color>(cardColor),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors.readable(cardColor),
+                      ),
                     ),
                   ),
                   if (account.isArchived || showFormerBadge) ...<Widget>[
@@ -1364,7 +1366,7 @@ class _AccountRow extends StatelessWidget {
                           side: BorderSide(
                             color: cardColor.withValues(alpha: 0.45),
                           ),
-                          foregroundColor: cardColor,
+                          foregroundColor: AppColors.readable(cardColor),
                         ),
                         icon: const Icon(Icons.trending_up_rounded, size: 14),
                         label: Text(
@@ -1372,7 +1374,7 @@ class _AccountRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppText.small,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1399,14 +1401,14 @@ class _SubtleBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.canvasBottom,
+        color: AppColors.track,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          fontSize: 11,
+        style: TextStyle(
+          fontSize: AppText.caption,
           fontWeight: FontWeight.w600,
           color: AppColors.textSecondary,
         ),
@@ -1468,7 +1470,7 @@ class _AccountGroupTiles extends StatelessWidget {
       required Color fg,
       required String label,
       required String amount,
-      Color amountColor = AppColors.textPrimary,
+      Color? amountColor,
       VoidCallback? onTap,
     }) {
       return Material(
@@ -1496,7 +1498,7 @@ class _AccountGroupTiles extends StatelessWidget {
                     ),
                     const Spacer(),
                     if (onTap != null)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         color: AppColors.textSecondary,
                       ),
@@ -1507,8 +1509,8 @@ class _AccountGroupTiles extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1518,7 +1520,7 @@ class _AccountGroupTiles extends StatelessWidget {
                   child: Text(
                     amount,
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w700,
                       color: amountColor,
                     ),
@@ -1534,7 +1536,7 @@ class _AccountGroupTiles extends StatelessWidget {
     final List<Widget> tiles = <Widget>[
       tile(
         icon: Icons.account_balance_wallet_rounded,
-        bg: const Color(0xFFE3F2EF),
+        bg: AppColors.tealSoft,
         fg: AppColors.indigoStart,
         label: bn ? 'টাকা · ${count(liquidCount)}টি' : 'Money · $liquidCount',
         amount: money(liquidPaisa),
@@ -1542,8 +1544,8 @@ class _AccountGroupTiles extends StatelessWidget {
       tile(
         key: const Key('open_investments_button'),
         icon: Icons.trending_up_rounded,
-        bg: const Color(0xFFEDEBFB),
-        fg: const Color(0xFF5B4BC4),
+        bg: AppColors.purpleSoft,
+        fg: AppColors.purpleText,
         label: bn
             ? 'বিনিয়োগ · ${count(investCount)}টি'
             : 'Investments · $investCount',
@@ -1553,8 +1555,8 @@ class _AccountGroupTiles extends StatelessWidget {
       tile(
         key: const Key('open_credit_cards_button'),
         icon: Icons.credit_card_rounded,
-        bg: const Color(0xFFFDF0E3),
-        fg: const Color(0xFFB45309),
+        bg: AppColors.warningSoft,
+        fg: AppColors.warningText,
         label: bn
             ? 'ক্রেডিট কার্ড · ${count(cardCount)}টি'
             : 'Credit cards · $cardCount',
@@ -1566,8 +1568,8 @@ class _AccountGroupTiles extends StatelessWidget {
       ),
       tile(
         icon: Icons.request_quote_rounded,
-        bg: const Color(0xFFFBEAEA),
-        fg: const Color(0xFFB42318),
+        bg: AppColors.expenseSoft,
+        fg: AppColors.expenseRed,
         label: bn ? 'লোন · ${count(loanCount)}টি' : 'Loans · $loanCount',
         amount: money(loanPaisa),
         amountColor: loanPaisa > 0
@@ -1577,7 +1579,7 @@ class _AccountGroupTiles extends StatelessWidget {
       tile(
         key: const Key('open_dues_button'),
         icon: Icons.handshake_rounded,
-        bg: const Color(0xFFE8F5E9),
+        bg: AppColors.incomeSoft,
         fg: AppColors.incomeGreen,
         label: bn
             ? 'ধার-দেনা · পাবো ${money(duesGetPaisa)}'

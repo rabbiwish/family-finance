@@ -110,7 +110,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
         SnackBar(
           content: Text(msg),
           backgroundColor:
-              isError ? AppColors.expenseRed : AppColors.indigoStart,
+              isError ? AppColors.expenseFill : AppColors.brandFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -362,7 +362,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.admin_panel_settings_outlined,
                     size: 48,
                     color: AppColors.expenseRed,
@@ -651,8 +651,8 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
                           '${item.category.value} · ${item.targetType.value}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
                             color: AppColors.indigoStart,
                           ),
@@ -955,7 +955,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             border: Border(top: BorderSide(color: AppColors.borderSubtle)),
           ),
@@ -1036,7 +1036,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
             _KpiMiniCard(
               label: isBn ? 'মোট পুশ' : 'Sent Push',
               value: stats.totalPushSent.toString(),
-              color: const Color(0xFF7C3AED),
+              color: AppColors.purpleText,
             ),
           ],
         ),
@@ -1065,7 +1065,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
                   CircleAvatar(
                     backgroundColor: user.isSuspended
                         ? AppColors.expenseSoft
-                        : const Color(0xFFE3F2EF),
+                        : AppColors.tealSoft,
                     foregroundColor: user.isSuspended
                         ? AppColors.expenseRed
                         : AppColors.indigoStart,
@@ -1094,7 +1094,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
                             const SizedBox(width: 6),
                             _TagChip(
                               label: user.planTier.value,
-                              bg: const Color(0xFFE3F2EF),
+                              bg: AppColors.tealSoft,
                               fg: AppColors.indigoStart,
                             ),
                             if (user.isSuspended) ...<Widget>[
@@ -1121,7 +1121,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     color: AppColors.textSecondary,
                   ),
@@ -1158,7 +1158,7 @@ class _KpiMiniCard extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: AppText.heading,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -1189,7 +1189,7 @@ class _TagChip extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: AppText.caption,
           fontWeight: FontWeight.w700,
           color: fg,
         ),

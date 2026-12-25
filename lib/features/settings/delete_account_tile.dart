@@ -80,7 +80,7 @@ class _DeleteAccountButtonState extends ConsumerState<DeleteAccountButton> {
             ),
             FilledButton(
               key: const Key('delete_account_submit'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.expenseRed),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.expenseFill),
               onPressed: confirm.text.trim() == word
                   ? () => Navigator.pop(ctx, true)
                   : null,

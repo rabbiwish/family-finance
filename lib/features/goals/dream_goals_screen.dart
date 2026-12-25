@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,8 +126,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                       existing == null
                           ? (bn ? '🌟 নতুন ড্রিম গোল তৈরি করুন' : '🌟 Create Dream Goal')
                           : (bn ? '🌟 ড্রিম গোল এডিট করুন' : '🌟 Edit Dream Goal'),
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -143,7 +144,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                 label: Text(
                                   '${p.emoji} ${bn ? p.titleBn : p.titleEn}',
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppText.small,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -228,7 +229,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                         ),
                         child: Row(
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.calendar_today_rounded,
                               size: 16,
                               color: AppColors.indigoStart,
@@ -242,7 +243,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                         : 'Set Target Date (Optional)')
                                     : '${bn ? 'লক্ষ্য তারিখ:' : 'Target Date:'} ${PaisaFormatter.toLocalizedDigits('${targetDate!.day}/${targetDate!.month}/${targetDate!.year}', locale)}',
                                 style: const TextStyle(
-                                  fontSize: 13,
+                                  fontSize: AppText.label,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -251,7 +252,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                               GestureDetector(
                                 onTap: () =>
                                     setModalState(() => targetDate = null),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.close_rounded,
                                   size: 18,
                                   color: AppColors.textSecondary,
@@ -378,7 +379,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -397,7 +398,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                           : Text(
                               bn ? 'গোল সংরক্ষণ করুন' : 'Save Goal',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -502,8 +503,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                             children: <Widget>[
                               Text(
                                 goal.title,
-                                style: const TextStyle(
-                                  fontSize: 16.5,
+                                style: TextStyle(
+                                  fontSize: AppText.title,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textPrimary,
                                 ),
@@ -512,7 +513,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                               Text(
                                 '${_fmt(saved, symbol, locale)} / ${_fmt(goal.targetPaisa, symbol, locale)} (${PaisaFormatter.toLocalizedDigits(pct.toString(), locale)}%)',
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: AppText.label,
                                   fontWeight: FontWeight.w700,
                                   color: goal.color,
                                 ),
@@ -520,8 +521,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                               if (remaining > 0)
                                 Text(
                                   '${bn ? 'বাকি:' : 'Remaining:'} ${_fmt(remaining, symbol, locale)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppText.small,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -543,7 +544,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                         ),
                         IconButton(
                           tooltip: bn ? 'ডিলিট' : 'Delete',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline_rounded,
                             size: 20,
                             color: AppColors.expenseRed,
@@ -568,16 +569,16 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
+                          color: AppColors.tealSoft,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF99F6E4)),
+                          border: Border.all(color: AppColors.tealLine),
                         ),
                         child: Text(
                           bn
                               ? '💡 প্রতি মাসে ${_fmt(monthly, symbol, locale)} জমালে ${PaisaFormatter.toLocalizedDigits(monthsLeft.toString(), locale)} মাসে লক্ষ্য পূর্ণ হবে!'
                               : '💡 Save ${_fmt(monthly, symbol, locale)}/month to reach your goal in $monthsLeft month(s)!',
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             fontWeight: FontWeight.w700,
                             color: AppColors.indigoStart,
                           ),
@@ -587,8 +588,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                     const SizedBox(height: 14),
                     Text(
                       bn ? '+ টাকা জমান' : '+ Add Deposit',
-                      style: const TextStyle(
-                        fontSize: 14,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -689,7 +690,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                           : Text(
                               bn ? '✓ টাকা জমা করুন' : '✓ Confirm Deposit',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -730,12 +731,13 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
           bn ? '🌟 ড্রিম গোলস' : '🌟 Dream Goals',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
         ),
         actions: <Widget>[
           if (membership != null)
@@ -788,13 +790,13 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: <Color>[
-                              Color(0xFF064E3B),
-                              Color(0xFF0B6E5F),
-                              Color(0xFF0284C7),
+                              AppColors.heroDeep,
+                              AppColors.heroStart,
+                              AppColors.heroTint(const Color(0xFF0284C7)),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(18),
@@ -810,7 +812,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                         ? 'মোট ড্রিম ফান্ড (${PaisaFormatter.toLocalizedDigits(goals.length.toString(), locale)}টি গোল)'
                                         : 'Total Dream Fund (${goals.length} goals)',
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppText.small,
                                       fontWeight: FontWeight.w600,
                                       color:
                                           Colors.white.withValues(alpha: 0.92),
@@ -820,7 +822,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                   Text(
                                     _fmt(totalSaved, symbol, locale),
                                     style: const TextStyle(
-                                      fontSize: 23,
+                                      fontSize: AppText.heading,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFFFDE68A),
                                     ),
@@ -829,7 +831,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                   Text(
                                     '${bn ? 'লক্ষ্য:' : 'Target:'} ${_fmt(totalTarget, symbol, locale)}',
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: AppText.small,
                                       color:
                                           Colors.white.withValues(alpha: 0.88),
                                     ),
@@ -849,7 +851,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                               child: Text(
                                 '${PaisaFormatter.toLocalizedDigits(overallPct.toString(), locale)}%',
                                 style: const TextStyle(
-                                  fontSize: 18,
+                                  fontSize: AppText.heading,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
@@ -874,14 +876,14 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                           ),
                           child: Column(
                             children: <Widget>[
-                              const Text('🌟', style: TextStyle(fontSize: 36)),
+                              const Text('🌟', style: TextStyle(fontSize: AppText.display)),
                               const SizedBox(height: 10),
                               Text(
                                 bn
                                     ? 'এখনো কোনো ড্রিম গোল যোগ করা হয়নি'
                                     : 'No Dream Goals yet',
-                                style: const TextStyle(
-                                  fontSize: 15,
+                                style: TextStyle(
+                                  fontSize: AppText.title,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textPrimary,
                                 ),
@@ -892,8 +894,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                     ? 'ওমরাহ, ফ্ল্যাট ডিপোজিট, গাড়ি বা ইমার্জেন্সি ফান্ড — আপনার পরিবারের প্রথম স্বপ্নটি তৈরি করুন!'
                                     : 'Umrah, Home, Car, or Emergency Fund — start your first family savings goal!',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
+                                style: TextStyle(
+                                  fontSize: AppText.label,
                                   color: AppColors.textSecondary,
                                   height: 1.4,
                                 ),
@@ -972,8 +974,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
+                                      style: TextStyle(
+                                        fontSize: AppText.body,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary,
                                       ),
@@ -984,7 +986,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                           ? '🎉 ${PaisaFormatter.toLocalizedDigits('100', locale)}%'
                                           : '${PaisaFormatter.toLocalizedDigits(pct.toString(), locale)}%',
                                       style: TextStyle(
-                                        fontSize: 14,
+                                        fontSize: AppText.body,
                                         fontWeight: FontWeight.w800,
                                         color: g.color,
                                       ),
@@ -994,8 +996,8 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                       '${_fmtCompact(saved, symbol, locale)} / ${_fmtCompact(g.targetPaisa, symbol, locale)}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
+                                      style: TextStyle(
+                                        fontSize: AppText.small,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.textSecondary,
                                       ),
@@ -1008,14 +1010,14 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFE3F2EF),
+                                          color: AppColors.tealSoft,
                                           borderRadius:
                                               BorderRadius.circular(999),
                                         ),
                                         child: Text(
                                           bn ? '🔗 লাইভ' : '🔗 Live',
-                                          style: const TextStyle(
-                                            fontSize: 9.5,
+                                          style: TextStyle(
+                                            fontSize: AppText.caption,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.indigoStart,
                                           ),
@@ -1037,7 +1039,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
               if (membership != null)
                 Container(
                   padding: EdgeInsets.fromLTRB(16, 10, 16, bottomBarPad),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.cardWhite,
                     border: Border(
                       top: BorderSide(color: AppColors.borderSubtle),
@@ -1053,7 +1055,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                         locale: locale,
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -1064,7 +1066,7 @@ class _DreamGoalsScreenState extends ConsumerState<DreamGoalsScreen> {
                       label: Text(
                         bn ? 'নতুন গোল যোগ করুন' : 'Add New Goal',
                         style: const TextStyle(
-                          fontSize: 14.5,
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -1133,7 +1135,7 @@ class _GoalRingPainter extends CustomPainter {
     final double radius = (math.min(size.width, size.height) - strokeWidth) / 2;
 
     final Paint trackPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = AppColors.borderSubtle
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
 

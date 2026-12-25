@@ -89,12 +89,13 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
           bn ? '🍎 iPhone SMS শর্টকাট' : '🍎 iPhone SMS Shortcut',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
         ),
       ),
       body: configAsync.when(
@@ -126,10 +127,10 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                       key: const Key('iphone_shortcut_hero'),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: <Color>[Color(0xFF0F172A), Color(0xFF0B6E5F)],
+                          colors: <Color>[AppColors.heroDeep, AppColors.heroStart],
                         ),
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -142,7 +143,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                 child: Text(
                                   '🍎 Apple Shortcuts + Gemini AI',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppText.small,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white.withValues(alpha: 0.9),
                                   ),
@@ -160,7 +161,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                 child: Text(
                                   bn ? '● সক্রিয়' : '● Active',
                                   style: const TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: AppText.caption,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
                                   ),
@@ -174,7 +175,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                 ? 'কপি-পেস্ট ছাড়াই অটো SMS এন্ট্রি'
                                 : 'Auto SMS Entries Without Copy-Paste',
                             style: const TextStyle(
-                              fontSize: 17,
+                              fontSize: AppText.title,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFFFDE68A),
                             ),
@@ -185,7 +186,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                 ? 'OTP অটো বাদ যাবে · Gemini AI নিজেই আপনার অ্যাকাউন্ট ও খরচের খাত বুঝে নেবে।'
                                 : 'OTPs auto-ignored · Gemini AI automatically matches your account & category.',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.small,
                               color: Colors.white.withValues(alpha: 0.9),
                             ),
                           ),
@@ -209,10 +210,10 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                               vertical: 9,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.surfaceMuted,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: const Color(0xFFCBD5E1),
+                                color: AppColors.borderSubtle,
                               ),
                             ),
                             child: Row(
@@ -222,8 +223,8 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                     config.webhookUrl,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
+                                    style: TextStyle(
+                                      fontSize: AppText.small,
                                       fontFamily: 'monospace',
                                       color: AppColors.textPrimary,
                                     ),
@@ -239,7 +240,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                         : '✓ Webhook URL copied!',
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.indigoStart,
+                                    backgroundColor: AppColors.brandFill,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
@@ -253,7 +254,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                                   child: Text(
                                     bn ? 'কপি' : 'Copy',
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppText.small,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -289,7 +290,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                               icon: const Icon(Icons.refresh_rounded, size: 15),
                               label: Text(
                                 bn ? 'নতুন টোকেন তৈরি' : 'Regenerate Token',
-                                style: const TextStyle(fontSize: 11.5),
+                                style: const TextStyle(fontSize: AppText.small),
                               ),
                             ),
                           ),
@@ -332,8 +333,8 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                             bn
                                 ? 'ব্যাংক/বিকাশ সেন্ডার (ট্যাপ করলে কপি হবে):'
                                 : 'Tap any Bank/MFS sender to copy:',
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textSecondary,
                             ),
@@ -346,13 +347,13 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                               return ActionChip(
                                 label: Text(
                                   s,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
+                                  style: TextStyle(
+                                    fontSize: AppText.small,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.indigoStart,
                                   ),
                                 ),
-                                backgroundColor: const Color(0xFFE3F2EF),
+                                backgroundColor: AppColors.tealSoft,
                                 side: BorderSide.none,
                                 onPressed: () => _copyText(
                                   s,
@@ -384,8 +385,8 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                           bn
                               ? '⚡ সরাসরি লেজারে অটো-সেভ'
                               : '⚡ Hands-Free Auto-Save to Ledger',
-                          style: const TextStyle(
-                            fontSize: 13.5,
+                          style: TextStyle(
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary,
                           ),
@@ -398,7 +399,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                               : (bn
                                   ? 'বন্ধ আছে (রেকমেন্ডেড): হোম স্ক্রিনে ১-ট্যাপ রিভিউ ব্যানার দেখাবে'
                                   : 'OFF (Recommended): Shows 1-tap review banner on Home'),
-                          style: const TextStyle(fontSize: 11.5),
+                          style: const TextStyle(fontSize: AppText.small),
                         ),
                         value: config.autoPost,
                         activeThumbColor: AppColors.indigoStart,
@@ -426,7 +427,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
               // Step 3 Sticky CTA: Live Test SMS Button
               Container(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, bottomBarPad),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.cardWhite,
                   border: Border(
                     top: BorderSide(color: AppColors.borderSubtle),
@@ -440,7 +441,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                         ? null
                         : () => _sendTestSms(config, locale),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.indigoStart,
+                      backgroundColor: AppColors.brandFill,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -462,7 +463,7 @@ class _IphoneShortcutScreenState extends ConsumerState<IphoneShortcutScreen> {
                           ? '🧪 টেস্ট SMS পাঠিয়ে যাচাই করুন'
                           : '🧪 Send Test SMS to Verify',
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -510,15 +511,15 @@ class _StepCard extends StatelessWidget {
               Container(
                 width: 22,
                 height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.indigoStart,
+                decoration: BoxDecoration(
+                  color: AppColors.brandFill,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   stepNum,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -528,8 +529,8 @@ class _StepCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
@@ -555,8 +556,8 @@ class _GuideLine extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 5),
       child: Text(
         text,
-        style: const TextStyle(
-          fontSize: 12.5,
+        style: TextStyle(
+          fontSize: AppText.label,
           color: AppColors.textPrimary,
           height: 1.4,
         ),

@@ -570,7 +570,7 @@ class WorldCurrencySelectorCard extends StatelessWidget {
     final String flag = matched?.flag ?? '💱';
 
     return Material(
-      color: AppColors.canvasTop,
+      color: AppColors.surfaceMuted,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -592,7 +592,7 @@ class WorldCurrencySelectorCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
-                child: Text(flag, style: const TextStyle(fontSize: 20)),
+                child: Text(flag, style: const TextStyle(fontSize: AppText.heading)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -601,8 +601,8 @@ class WorldCurrencySelectorCard extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       displayCode,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -612,8 +612,8 @@ class WorldCurrencySelectorCard extends StatelessWidget {
                       displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -632,15 +632,15 @@ class WorldCurrencySelectorCard extends StatelessWidget {
                 ),
                 child: Text(
                   displaySymbol,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.indigoStart,
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.unfold_more_rounded,
                 size: 20,
                 color: AppColors.textSecondary,
@@ -665,7 +665,7 @@ Future<WorldCurrency?> showWorldCurrencyPicker(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: AppColors.navyHeader.withValues(alpha: 0.28),
+    barrierColor: AppColors.scrim.withValues(alpha: 0.28),
     builder: (BuildContext sheetContext) {
       return Stack(
         children: <Widget>[
@@ -739,7 +739,7 @@ class _WorldCurrencyPickerSheetState extends State<_WorldCurrencyPickerSheet> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -814,7 +814,7 @@ class _WorldCurrencyPickerSheetState extends State<_WorldCurrencyPickerSheet> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              const Icon(
+                              Icon(
                                 Icons.currency_exchange_rounded,
                                 size: 36,
                                 color: AppColors.textSecondary,
@@ -928,7 +928,7 @@ class _PopularCurrencyChip extends StatelessWidget {
     return Material(
       color: selected
           ? AppColors.indigoStart.withValues(alpha: 0.12)
-          : AppColors.canvasTop,
+          : AppColors.surfaceMuted,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -945,12 +945,12 @@ class _PopularCurrencyChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text(currency.flag, style: const TextStyle(fontSize: 15)),
+              Text(currency.flag, style: const TextStyle(fontSize: AppText.body)),
               const SizedBox(width: 6),
               Text(
                 currency.code,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w700,
                   color:
                       selected ? AppColors.indigoStart : AppColors.textPrimary,
@@ -960,7 +960,7 @@ class _PopularCurrencyChip extends StatelessWidget {
               Text(
                 currency.symbol,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w700,
                   color: selected
                       ? AppColors.indigoStart
@@ -994,7 +994,7 @@ class _CurrencyOptionTile extends StatelessWidget {
     return Material(
       color: selected
           ? AppColors.indigoStart.withValues(alpha: 0.08)
-          : AppColors.canvasTop,
+          : AppColors.surfaceMuted,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1021,7 +1021,7 @@ class _CurrencyOptionTile extends StatelessWidget {
                 ),
                 child: Text(
                   currency.flag,
-                  style: const TextStyle(fontSize: 20),
+                  style: const TextStyle(fontSize: AppText.heading),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1031,8 +1031,8 @@ class _CurrencyOptionTile extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       currency.code,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -1042,8 +1042,8 @@ class _CurrencyOptionTile extends StatelessWidget {
                       currency.localizedName(locale),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1058,14 +1058,14 @@ class _CurrencyOptionTile extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: selected
-                      ? AppColors.indigoStart
+                      ? AppColors.brandFill
                       : AppColors.indigoStart.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   currency.symbol,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w700,
                     color: selected ? Colors.white : AppColors.indigoStart,
                   ),
@@ -1073,7 +1073,7 @@ class _CurrencyOptionTile extends StatelessWidget {
               ),
               if (selected) ...<Widget>[
                 const SizedBox(width: 8),
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 20,
                   color: AppColors.indigoStart,

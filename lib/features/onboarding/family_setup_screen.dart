@@ -74,7 +74,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: AppColors.expenseRed,
+          backgroundColor: AppColors.expenseFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -181,7 +181,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         ),
                         child: Row(
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.wifi_off_rounded,
                               color: AppColors.expenseRed,
                             ),
@@ -218,11 +218,11 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: AppColors.indigoStart
+                                    color: AppColors.brandFill
                                         .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.home_work_rounded,
                                     color: AppColors.indigoStart,
                                   ),
@@ -327,7 +327,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                   color: AppColors.transferSoft,
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.qr_code_scanner_rounded,
                                   color: AppColors.royalBlue,
                                 ),
@@ -358,7 +358,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
-                              side: const BorderSide(
+                              side: BorderSide(
                                 color: AppColors.indigoStart,
                                 width: 1.25,
                               ),

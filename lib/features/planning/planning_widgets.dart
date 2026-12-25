@@ -37,7 +37,7 @@ Color planningProgressSoftColor(double usedPercent) {
     return AppColors.expenseSoft;
   }
   if (usedPercent >= 80.0) {
-    return const Color(0xFFFEF3C7);
+    return AppColors.warningSoft;
   }
   return AppColors.incomeSoft;
 }
@@ -69,7 +69,7 @@ class PlanningProgressBar extends StatelessWidget {
       child: Container(
         height: height,
         width: double.infinity,
-        color: AppColors.canvasBottom,
+        color: AppColors.track,
         child: Align(
           alignment: Alignment.centerLeft,
           child: AnimatedFractionallySizedBox(
@@ -190,7 +190,7 @@ class PlanningSheetShell extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -267,7 +267,7 @@ class PlanningLoadingCard extends StatelessWidget {
       decoration: AppTheme.elevatedCardDecoration(radius: 22),
       child: Column(
         children: <Widget>[
-          const CircularProgressIndicator(color: AppColors.indigoStart),
+          CircularProgressIndicator(color: AppColors.indigoStart),
           const SizedBox(height: 12),
           Text(message, style: Theme.of(context).textTheme.bodyMedium),
         ],
@@ -296,7 +296,7 @@ class PlanningErrorCard extends StatelessWidget {
       decoration: AppTheme.elevatedCardDecoration(radius: 22),
       child: Column(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.cloud_off_rounded,
             color: AppColors.expenseRed,
             size: 32,
@@ -382,8 +382,8 @@ class PlanningInlineErrorBanner extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: const TextStyle(
-          fontSize: 13,
+        style: TextStyle(
+          fontSize: AppText.label,
           fontWeight: FontWeight.w600,
           color: AppColors.expenseRed,
         ),
@@ -439,7 +439,7 @@ void showPlanningSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isError ? AppColors.expenseRed : AppColors.incomeGreen,
+        backgroundColor: isError ? AppColors.expenseFill : AppColors.incomeFill,
       ),
     );
 }

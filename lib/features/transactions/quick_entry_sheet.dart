@@ -38,7 +38,7 @@ Future<T?> showBlurredModalSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: AppColors.navyHeader.withValues(alpha: 0.28),
+    barrierColor: AppColors.scrim.withValues(alpha: 0.28),
     builder: (BuildContext sheetContext) {
       return Stack(
         children: <Widget>[
@@ -969,12 +969,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppColors.warningSoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.warning_amber_rounded,
-                  color: Color(0xFFD97706),
+                  color: AppColors.warningBright,
                   size: 20,
                 ),
               ),
@@ -1001,7 +1001,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.canvasTop,
+                  color: AppColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
@@ -1042,7 +1042,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             FilledButton(
               key: const Key('over_budget_proceed_button'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFD97706),
+                backgroundColor: AppColors.warningFill,
                 minimumSize: const Size(96, 42),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1598,7 +1598,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -1729,7 +1729,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             children: <Widget>[
               Expanded(
                 child: Material(
-                  color: const Color(0xFFE3F2EF),
+                  color: AppColors.tealSoft,
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     key: const Key('open_ai_voice_orb_btn'),
@@ -1746,12 +1746,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF99F6E4)),
+                        border: Border.all(color: AppColors.tealLine),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.auto_awesome_rounded,
                             size: 16,
                             color: AppColors.indigoStart,
@@ -1762,8 +1762,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               strings.isBengali ? 'AI ভয়েস' : 'AI Voice',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.indigoStart,
                               ),
@@ -1778,7 +1778,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               const SizedBox(width: 6),
               Expanded(
                 child: Material(
-                  color: const Color(0xFFFFFBEB),
+                  color: AppColors.warningSoft,
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     key: const Key('open_ai_receipt_orb_btn'),
@@ -1795,15 +1795,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
+                        border: Border.all(color: AppColors.warningLine),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.document_scanner_rounded,
                             size: 16,
-                            color: Color(0xFFB45309),
+                            color: AppColors.warningText,
                           ),
                           const SizedBox(width: 5),
                           Flexible(
@@ -1811,10 +1811,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               strings.isBengali ? 'রিসিট' : 'Receipt',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFFB45309),
+                                color: AppColors.warningText,
                               ),
                             ),
                           ),
@@ -1827,7 +1827,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               const SizedBox(width: 6),
               Expanded(
                 child: Material(
-                  color: const Color(0xFFEFF6FF),
+                  color: AppColors.transferSoft,
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     key: const Key('open_ai_sms_orb_btn'),
@@ -1844,15 +1844,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(color: AppColors.transferLine),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.content_paste_go_rounded,
                             size: 16,
-                            color: Color(0xFF1D4ED8),
+                            color: AppColors.transferBlue,
                           ),
                           const SizedBox(width: 5),
                           Flexible(
@@ -1860,10 +1860,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               strings.isBengali ? 'SMS' : 'SMS',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF1D4ED8),
+                                color: AppColors.transferBlue,
                               ),
                             ),
                           ),
@@ -1943,14 +1943,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   vertical: 15,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.canvasTop,
+                  color: AppColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.calendar_today_rounded,
                       size: 16,
                       color: AppColors.indigoStart,
@@ -1958,8 +1958,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     const SizedBox(width: 6),
                     Text(
                       _formatDatePill(_entryDate, strings, locale),
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1980,8 +1980,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ),
             child: Text(
               _errorMessage!,
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: AppColors.expenseRed,
               ),
@@ -2021,7 +2021,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -2031,21 +2031,21 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             key: const Key('tx_kind_expense'),
             label: strings.filterExpense,
             selected: _txKind == TxKind.expense,
-            activeColor: AppColors.expenseRed,
+            activeColor: AppColors.expenseFill,
             onTap: () => _selectTxKind(TxKind.expense, metadata, me),
           ),
           _KindPill(
             key: const Key('tx_kind_income'),
             label: strings.filterIncome,
             selected: _txKind == TxKind.income,
-            activeColor: AppColors.incomeGreen,
+            activeColor: AppColors.incomeFill,
             onTap: () => _selectTxKind(TxKind.income, metadata, me),
           ),
           _KindPill(
             key: const Key('tx_kind_transfer'),
             label: strings.filterTransfer,
             selected: _txKind == TxKind.transfer,
-            activeColor: AppColors.indigoStart,
+            activeColor: AppColors.brandFill,
             onTap: () => _selectTxKind(TxKind.transfer, metadata, me),
           ),
         ],
@@ -2104,7 +2104,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -2114,8 +2114,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             _txKind == TxKind.loanRepayment
                 ? strings.principalAmountLabel
                 : strings.amountLabel,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -2127,8 +2127,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             children: <Widget>[
               Text(
                 symbol,
-                style: const TextStyle(
-                  fontSize: 28,
+                style: TextStyle(
+                  fontSize: AppText.display,
                   fontWeight: FontWeight.w700,
                   color: AppColors.indigoStart,
                 ),
@@ -2147,8 +2147,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: const TextStyle(
-                      fontSize: 30,
+                    style: TextStyle(
+                      fontSize: AppText.display,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -2162,8 +2162,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       filled: false,
                       contentPadding: EdgeInsets.zero,
                       hintText: PaisaFormatter.toLocalizedDigits('0', locale),
-                      hintStyle: const TextStyle(
-                        fontSize: 30,
+                      hintStyle: TextStyle(
+                        fontSize: AppText.display,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary,
                       ),
@@ -2195,8 +2195,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           label: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               color: AppColors.indigoStart,
             ),
@@ -2261,8 +2261,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             strings.isBengali
                 ? 'সুদের ক্যাটাগরি (ঐচ্ছিক)'
                 : 'Interest Category (Optional)',
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -2322,8 +2322,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             const SizedBox(height: 10),
             Text(
               strings.isBengali ? 'চার্জ ক্যাটাগরি' : 'Fee Category',
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
@@ -2358,8 +2358,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               strings.isBengali
                   ? 'মোট উৎস থেকে কাটবে: ${PaisaFormatter.format(safeAmount + feePaisa, symbol: symbol, locale: locale)} (ট্রান্সফার ${PaisaFormatter.format(safeAmount, symbol: symbol, locale: locale)} + ফি ${PaisaFormatter.format(feePaisa, symbol: symbol, locale: locale)})'
                   : 'Total from source: ${PaisaFormatter.format(safeAmount + feePaisa, symbol: symbol, locale: locale)} (Transfer ${PaisaFormatter.format(safeAmount, symbol: symbol, locale: locale)} + Fee ${PaisaFormatter.format(feePaisa, symbol: symbol, locale: locale)})',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
@@ -2408,8 +2408,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
                   ),
@@ -2768,11 +2768,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 }
 
 class _BudgetWarningRow extends StatelessWidget {
-  const _BudgetWarningRow({
+  _BudgetWarningRow({
     required this.label,
     required this.value,
-    this.valueColor = AppColors.textPrimary,
-  });
+    Color? valueColor,
+  }) : valueColor = valueColor ?? AppColors.textPrimary;
 
   final String label;
   final String value;
@@ -2786,8 +2786,8 @@ class _BudgetWarningRow extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -2797,7 +2797,7 @@ class _BudgetWarningRow extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: AppText.body,
             fontWeight: FontWeight.w700,
             color: valueColor,
           ),
@@ -2857,7 +2857,7 @@ class _KindPill extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: AppText.body,
               fontWeight: FontWeight.w700,
               color: selected ? Colors.white : AppColors.textSecondary,
             ),
@@ -2890,7 +2890,7 @@ class _SubtlePill extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected
               ? AppColors.indigoStart.withValues(alpha: 0.14)
-              : AppColors.canvasTop,
+              : AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
@@ -2899,7 +2899,7 @@ class _SubtlePill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppText.small,
             fontWeight: FontWeight.w600,
             color: selected ? AppColors.indigoStart : AppColors.textSecondary,
           ),
@@ -3001,8 +3001,8 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
       children: <Widget>[
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 13,
+          style: TextStyle(
+            fontSize: AppText.label,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -3013,7 +3013,7 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
             bn
                 ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
-            style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
+            style: TextStyle(fontSize: AppText.label, color: AppColors.expenseRed),
           )
         else ...<Widget>[
           LayoutBuilder(
@@ -3077,8 +3077,8 @@ class _GroupedCategorySelectorSection extends StatelessWidget {
               key: const Key('selected_category_caption'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppText.small,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -3130,7 +3130,7 @@ class _CategoryTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? accent.withValues(alpha: 0.10)
-                : AppColors.canvasTop,
+                : AppColors.surfaceMuted,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? accent : AppColors.borderSubtle,
@@ -3152,14 +3152,14 @@ class _CategoryTile extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? accent
+                          ? AppColors.filled(accent)
                           : color.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '${PaisaFormatter.toLocalizedDigits(usageCount.toString(), locale)}×',
                       style: TextStyle(
-                        fontSize: 9.5,
+                        fontSize: AppText.caption,
                         fontWeight: FontWeight.w700,
                         color: selected ? Colors.white : color,
                       ),
@@ -3201,7 +3201,7 @@ class _CategoryTile extends StatelessWidget {
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppText.small,
                   height: 1.2,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: AppColors.textPrimary,
@@ -3264,8 +3264,8 @@ class _AccountSelectorBlock extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                 ),
@@ -3280,7 +3280,7 @@ class _AccountSelectorBlock extends StatelessWidget {
             bn
                 ? 'কোনো অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি'
                 : 'No permitted accounts available',
-            style: const TextStyle(fontSize: 13, color: AppColors.expenseRed),
+            style: TextStyle(fontSize: AppText.label, color: AppColors.expenseRed),
           )
         else
           Builder(
@@ -3356,7 +3356,7 @@ class _AccountSelectorBlock extends StatelessWidget {
                 bn
                     ? 'এটাকে ডিফল্ট অ্যাকাউন্ট করুন'
                     : 'Make this my default account',
-                style: const TextStyle(fontSize: 12.5),
+                style: const TextStyle(fontSize: AppText.label),
               ),
             ),
           )
@@ -3368,8 +3368,8 @@ class _AccountSelectorBlock extends StatelessWidget {
             child: Text(
               bn ? '★ ডিফল্ট অ্যাকাউন্ট' : '★ Default account',
               key: const Key('default_account_caption'),
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppText.small,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -3380,15 +3380,15 @@ class _AccountSelectorBlock extends StatelessWidget {
 }
 
 class _ChoicePill extends StatelessWidget {
-  const _ChoicePill({
+  _ChoicePill({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
-    this.accentColor = AppColors.indigoStart,
+    Color? accentColor,
     this.sublabel,
     this.isDefault = false,
-  });
+  }) : accentColor = accentColor ?? AppColors.brandFill;
 
   final String label;
   final String? sublabel;
@@ -3461,7 +3461,7 @@ class _ChoicePill extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: AppText.label,
                                 fontWeight: selected
                                     ? FontWeight.w700
                                     : FontWeight.w600,
@@ -3487,11 +3487,11 @@ class _ChoicePill extends StatelessWidget {
                           child: Text(
                             sublabel!,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w600,
                               color: selected
                                   ? Colors.white.withValues(alpha: 0.90)
-                                  : accentColor,
+                                  : AppColors.readable(accentColor),
                             ),
                           ),
                         ),

@@ -299,7 +299,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(text),
-          backgroundColor: error ? AppColors.expenseRed : AppColors.indigoStart,
+          backgroundColor: error ? AppColors.expenseFill : AppColors.brandFill,
           behavior: SnackBarBehavior.floating,
           persist: false,
           action: action,
@@ -667,7 +667,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final FamilyAccount? picked = await showModalBottomSheet<FamilyAccount>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.cardWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -680,7 +680,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               Text(
                 bn ? 'অ্যাকাউন্ট নির্বাচন করুন' : 'Select Account',
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -697,7 +697,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  tileColor: selected ? const Color(0xFFE3F2EF) : null,
+                  tileColor: selected ? AppColors.tealSoft : null,
                   leading: Icon(
                     w.subtype == AccountSubtype.bank
                         ? Icons.account_balance_rounded
@@ -712,15 +712,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   title: Text(
                     w.name,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   subtitle: ownerLabel.isNotEmpty
-                      ? Text(ownerLabel, style: const TextStyle(fontSize: 11))
+                      ? Text(ownerLabel, style: const TextStyle(fontSize: AppText.caption))
                       : null,
                   trailing: selected
-                      ? const Icon(
+                      ? Icon(
                           Icons.check_circle_rounded,
                           color: AppColors.indigoStart,
                         )
@@ -793,7 +793,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.cardWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -822,7 +822,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     Text(
                       bn ? 'এন্ট্রি এডিট করুন' : 'Edit Action',
                       style: const TextStyle(
-                        fontSize: 16.5,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -933,7 +933,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           child: Text(
                             accountName(activeWalletId),
                             style: const TextStyle(
-                              fontSize: 13.5,
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -978,8 +978,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           ),
                           child: Text(
                             accountName(categoryId),
-                            style: const TextStyle(
-                              fontSize: 13.5,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w700,
                               color: AppColors.indigoStart,
                             ),
@@ -1023,7 +1023,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         );
                       },
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -1117,13 +1117,13 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               width: 58,
               height: 58,
               decoration: BoxDecoration(
-                color: const Color(0xFFE3F2EF),
+                color: AppColors.tealSoft,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: AppColors.indigoStart.withValues(alpha: 0.2),
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.auto_awesome_rounded,
                 color: AppColors.indigoStart,
                 size: 28,
@@ -1133,8 +1133,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             Text(
               bn ? 'কীভাবে সাহায্য করতে পারি?' : 'How can I help today?',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 19,
+              style: TextStyle(
+                fontSize: AppText.heading,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
@@ -1143,8 +1143,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             Text(
               bn ? 'যেকোনো হিসাব জিজ্ঞেস করুন বা কমান্ড দিন — লিখে অথবা ভয়েসে' : 'Ask any financial question or give a command by text or voice',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppText.label,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
@@ -1157,8 +1157,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               children: starters.map((String prompt) {
                 return ActionChip(
                   onPressed: () => _sendRequest(text: prompt),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  backgroundColor: AppColors.cardWhite,
+                  side: BorderSide(color: AppColors.borderSubtle),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 4,
@@ -1168,10 +1168,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   ),
                   label: Text(
                     prompt,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF334155),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 );
@@ -1319,17 +1319,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         accent = action.txKind == 'INCOME'
             ? AppColors.incomeGreen
             : AppColors.indigoStart;
-        badgeBg = const Color(0xFFDCFCE7);
+        badgeBg = AppColors.incomeSoft;
         ctaLabel = bn ? '✓ লেজারে সেভ করুন' : '✓ Save to Ledger';
       case AssistantActionType.shoppingList:
         badge = bn ? '🛒 বাজারের লিস্ট' : '🛒 Shopping List';
-        accent = const Color(0xFFD97706);
-        badgeBg = const Color(0xFFFEF3C7);
+        accent = AppColors.warningBright;
+        badgeBg = AppColors.warningSoft;
         ctaLabel = bn ? '✓ বাজারের লিস্ট তৈরি করুন' : '✓ Create Shopping List';
       case AssistantActionType.project:
         badge = bn ? '📁 নতুন প্রজেক্ট' : '📁 New Project';
-        accent = const Color(0xFF1D4ED8);
-        badgeBg = const Color(0xFFDBEAFE);
+        accent = AppColors.transferBlue;
+        badgeBg = AppColors.transferSoft;
         ctaLabel = bn ? '✓ প্রজেক্ট তৈরি করুন' : '✓ Create Project';
       case AssistantActionType.personalDue:
         badge = switch (action.dueAction) {
@@ -1338,54 +1338,54 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           'REPAY' => bn ? '🤝 দেনা পরিশোধ' : '🤝 Repaid Due',
           _ => bn ? '🤝 ধার প্রদান' : '🤝 Lent Money',
         };
-        accent = const Color(0xFF7C3AED);
-        badgeBg = const Color(0xFFF3E8FF);
+        accent = AppColors.purpleText;
+        badgeBg = AppColors.purpleSoft;
         ctaLabel = bn ? '✓ ধার-দেনা রেকর্ড করুন' : '✓ Record Personal Due';
       case AssistantActionType.dreamGoal:
         badge = '${action.emoji} ${bn ? 'ড্রিম গোল' : 'Dream Goal'}';
-        accent = const Color(0xFF0B6E5F);
-        badgeBg = const Color(0xFFE3F2EF);
+        accent = AppColors.indigoStart;
+        badgeBg = AppColors.tealSoft;
         ctaLabel = bn ? '✓ ড্রিম গোল তৈরি করুন' : '✓ Create Dream Goal';
       case AssistantActionType.editEntry:
         badge = bn ? '✏️ এন্ট্রি বদল' : '✏️ Change entry';
-        accent = const Color(0xFF1D4ED8);
-        badgeBg = const Color(0xFFDBEAFE);
+        accent = AppColors.transferBlue;
+        badgeBg = AppColors.transferSoft;
         ctaLabel = action.isSimpleEntry
             ? (bn ? '✓ বদলে দিন' : '✓ Apply change')
             : (bn ? 'এন্ট্রি খুলুন' : 'Open entry');
       case AssistantActionType.voidEntry:
         badge = bn ? '🗑️ এন্ট্রি বাতিল' : '🗑️ Cancel entry';
         accent = AppColors.expenseRed;
-        badgeBg = const Color(0xFFFEE2E2);
+        badgeBg = AppColors.expenseSoft;
         ctaLabel = bn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel it';
       case AssistantActionType.shoppingBought:
         badge = bn ? '🛒 কেনা হয়েছে' : '🛒 Mark bought';
-        accent = const Color(0xFFB45309);
-        badgeBg = const Color(0xFFFEF3C7);
+        accent = AppColors.warningText;
+        badgeBg = AppColors.warningSoft;
         ctaLabel = bn ? '✓ কেনা হয়েছে দাগ দিন' : '✓ Mark as bought';
       case AssistantActionType.setBudget:
         badge = bn ? '🎯 মাসিক বাজেট' : '🎯 Monthly budget';
         accent = AppColors.indigoStart;
-        badgeBg = const Color(0xFFE3F2EF);
+        badgeBg = AppColors.tealSoft;
         ctaLabel = action.amountPaisa > 0
             ? (bn ? '✓ বাজেট বসান' : '✓ Set budget')
             : (bn ? '✓ বাজেট তুলে দিন' : '✓ Remove budget');
       case AssistantActionType.setMemberLimit:
         badge = bn ? '👤 সদস্যের সীমা' : '👤 Member limit';
         accent = AppColors.indigoStart;
-        badgeBg = const Color(0xFFE3F2EF);
+        badgeBg = AppColors.tealSoft;
         ctaLabel = action.amountPaisa > 0
             ? (bn ? '✓ সীমা বসান' : '✓ Set limit')
             : (bn ? '✓ সীমা তুলে দিন' : '✓ Remove limit');
       case AssistantActionType.recurringBill:
         badge = bn ? '🔁 নিয়মিত বিল' : '🔁 Recurring bill';
-        accent = const Color(0xFF7C3AED);
-        badgeBg = const Color(0xFFF3E8FF);
+        accent = AppColors.purpleText;
+        badgeBg = AppColors.purpleSoft;
         ctaLabel = bn ? '✓ বিল যোগ করুন' : '✓ Add bill';
       case AssistantActionType.goalSave:
         badge = bn ? '🌟 লক্ষ্যে জমা' : '🌟 Save to goal';
         accent = AppColors.indigoStart;
-        badgeBg = const Color(0xFFE3F2EF);
+        badgeBg = AppColors.tealSoft;
         ctaLabel = bn ? '✓ জমা করুন' : '✓ Add savings';
     }
 
@@ -1393,7 +1393,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: accent.withValues(alpha: 0.45)),
       ),
@@ -1411,7 +1411,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 child: Text(
                   badge,
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w800,
                     color: accent,
                   ),
@@ -1426,7 +1426,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     locale: locale,
                   ),
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w900,
                     color: accent,
                   ),
@@ -1437,8 +1437,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           if (action.title.isNotEmpty)
             Text(
               action.title,
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
@@ -1446,8 +1446,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           for (final String line in _actionFacts(action, bn, symbol, locale))
             Text(
               line,
-              style: const TextStyle(
-                fontSize: 11.5,
+              style: TextStyle(
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
@@ -1457,8 +1457,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               bn
                   ? 'ব্যক্তি: ${action.personName}'
                   : 'Person: ${action.personName}',
-              style: const TextStyle(
-                fontSize: 11.5,
+              style: TextStyle(
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
@@ -1468,8 +1468,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 action.note,
-                style: const TextStyle(
-                  fontSize: 11.5,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -1528,10 +1528,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                             vertical: 4.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: AppColors.warningSoft,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: const Color(0xFFF59E0B)
+                              color: AppColors.warningLine
                                   .withValues(alpha: 0.45),
                             ),
                           ),
@@ -1546,18 +1546,18 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                           : 'Pick Account'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: AppText.caption,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF92400E),
+                                    color: AppColors.warningText,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_drop_down_rounded,
                                 size: 16,
-                                color: Color(0xFF92400E),
+                                color: AppColors.warningText,
                               ),
                             ],
                           ),
@@ -1581,7 +1581,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                   ?.name ??
                               (bn ? 'কোথায় যাবে?' : 'To which account?'),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -1611,7 +1611,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                             vertical: 4.5,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.cardWhite,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: AppColors.indigoStart),
                           ),
@@ -1626,15 +1626,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                           : 'Pick Category'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: AppText.caption,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.indigoStart,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_drop_down_rounded,
                                 size: 16,
                                 color: AppColors.indigoStart,
@@ -1655,7 +1655,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 margin: const EdgeInsets.only(bottom: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.cardWhite,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
@@ -1664,8 +1664,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     Expanded(
                       child: Text(
                         it.name,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
@@ -1674,8 +1674,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     if (it.quantity.isNotEmpty)
                       Text(
                         it.quantity,
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w700,
                           color: AppColors.indigoStart,
                         ),
@@ -1691,7 +1691,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
               constraints: const BoxConstraints(minHeight: 40),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: AppColors.incomeSoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1699,10 +1699,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   Expanded(
                     child: Text(
                       bn ? '✓ সম্পন্ন হয়েছে' : '✓ Completed',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF166534),
+                        color: AppColors.incomeGreen,
                       ),
                     ),
                   ),
@@ -1721,8 +1721,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             Text(
               bn ? 'বাদ দেওয়া হয়েছে' : 'Dismissed',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11.5,
+              style: TextStyle(
+                fontSize: AppText.small,
                 color: AppColors.textSecondary,
               ),
             )
@@ -1736,7 +1736,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                             _updateActionStatus(messageId, index, 'dismissed'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textSecondary,
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    side: BorderSide(color: AppColors.borderSubtle),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
                       vertical: 8,
@@ -1750,7 +1750,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   child: Text(
                     bn ? 'বাদ' : 'Skip',
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1764,7 +1764,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         : () => _openEditActionSheet(messageId, index, action),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.indigoStart,
-                      backgroundColor: const Color(0xFFE3F2EF),
+                      backgroundColor: AppColors.tealSoft,
                       side: BorderSide(
                         color: AppColors.indigoStart.withValues(alpha: 0.35),
                       ),
@@ -1781,7 +1781,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     child: Text(
                       bn ? 'এডিট' : 'Edit',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1816,7 +1816,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1842,8 +1842,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           constraints: const BoxConstraints(maxWidth: 290),
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          decoration: const BoxDecoration(
-            color: AppColors.indigoStart,
+          decoration: BoxDecoration(
+            color: AppColors.brandFill,
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
@@ -1857,7 +1857,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 : msg.text,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 13,
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               height: 1.4,
             ),
@@ -1875,7 +1875,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardWhite,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(16),
             topRight: Radius.circular(16),
@@ -1901,7 +1901,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 final Color valColor = switch (h.tone) {
                   'danger' => AppColors.expenseRed,
                   'success' => AppColors.incomeGreen,
-                  'info' => const Color(0xFF1D4ED8),
+                  'info' => AppColors.transferBlue,
                   _ => AppColors.indigoStart,
                 };
                 return Container(
@@ -1911,7 +1911,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppColors.borderSubtle),
                   ),
@@ -1922,8 +1922,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           h.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textSecondary,
                           ),
@@ -1933,7 +1933,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       Text(
                         h.value,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w800,
                           color: valColor,
                         ),
@@ -1963,7 +1963,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     ? null
                     : () => _confirmAll(msg, bn),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.indigoStart,
+                  backgroundColor: AppColors.brandFill,
                 ),
                 icon: const Icon(Icons.done_all_rounded, size: 18),
                 label: Text(bn ? 'সব একসাথে সেভ করুন' : 'Save all'),
@@ -2000,14 +2000,14 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   for (final String f in msg.followUps)
                     ActionChip(
                       onPressed: () => _sendRequest(text: f),
-                      backgroundColor: const Color(0xFFE3F2EF),
+                      backgroundColor: AppColors.tealSoft,
                       side: BorderSide.none,
                       shape: const StadiumBorder(),
                       label: Text(
                         f,
                         maxLines: 2,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w700,
                           color: AppColors.indigoStart,
                         ),
@@ -2032,15 +2032,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final bool hasInput = _inputCtrl.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.cardWhite,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.cardWhite,
         foregroundColor: AppColors.textPrimary,
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: AppColors.cardWhite,
         elevation: 0,
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
         title: Row(
           children: <Widget>[
@@ -2049,8 +2049,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 bn ? '🤖 AI অ্যাসিস্ট্যান্ট' : '🤖 AI Assistant',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
@@ -2059,15 +2059,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: AppColors.incomeSoft,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: const Text(
+              child: Text(
                 'Gemini',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppText.caption,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF166534),
+                  color: AppColors.incomeGreen,
                 ),
               ),
             ),
@@ -2078,7 +2078,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             IconButton(
               tooltip: bn ? 'নতুন চ্যাট' : 'New chat',
               onPressed: _clearChat,
-              icon: const Icon(
+              icon: Icon(
                 Icons.edit_square,
                 size: 20,
                 color: AppColors.indigoStart,
@@ -2117,7 +2117,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.cardWhite,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(color: AppColors.borderSubtle),
                             ),
@@ -2126,7 +2126,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                 : Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: <Widget>[
-                                      const SizedBox(
+                                      SizedBox(
                                         width: 15,
                                         height: 15,
                                         child: CircularProgressIndicator(
@@ -2141,8 +2141,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                                   ? 'আপনার খাতা খুঁজে দেখছে…'
                                                   : 'Looking through your ledger…')
                                             : (bn ? 'ভাবছে…' : 'Thinking…'),
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
+                                        style: TextStyle(
+                                          fontSize: AppText.label,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.indigoStart,
                                         ),
@@ -2156,17 +2156,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.expenseSoft,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.expenseLine),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
                             Text(
                               _errorText!,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.expenseRed,
                               ),
@@ -2203,11 +2203,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           // Live recording indicator strip
           if (_isRecording)
             Container(
-              color: const Color(0xFFFEF2F2),
+              color: AppColors.expenseSoft,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.fiber_manual_record_rounded,
                     color: AppColors.expenseRed,
                     size: 14,
@@ -2218,8 +2218,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       bn
                           ? 'শুনছি… ($_recordSecondsসে.) · শেষ হলে লাল বাটনে ট্যাপ করুন'
                           : 'Listening… (${_recordSeconds}s) · Tap Stop when done',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                         color: AppColors.expenseRed,
                       ),
@@ -2234,15 +2234,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             top: false,
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: AppColors.cardWhite,
                 border: Border(top: BorderSide(color: AppColors.borderSubtle)),
               ),
               child: Row(
                 children: <Widget>[
                   Container(
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE3F2EF),
+                    decoration: BoxDecoration(
+                      color: AppColors.tealSoft,
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
@@ -2250,7 +2250,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       onPressed: (_isSending || _isRecording)
                           ? null
                           : _pickPhoto,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.photo_camera_outlined,
                         color: AppColors.indigoStart,
                         size: 20,
@@ -2271,7 +2271,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         hintText: bn ? 'মেসেজ লিখুন…' : 'Message AI…',
                         isDense: true,
                         filled: true,
-                        fillColor: const Color(0xFFF1F5F9),
+                        fillColor: AppColors.surfaceMuted,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
@@ -2302,7 +2302,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           ? null
                           : () => _sendRequest(text: _inputCtrl.text),
                       style: IconButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                       ),
                       icon: const Icon(Icons.send_rounded, size: 19),
@@ -2313,8 +2313,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       onPressed: _isSending ? null : _toggleVoiceRecording,
                       style: IconButton.styleFrom(
                         backgroundColor: _isRecording
-                            ? AppColors.expenseRed
-                            : AppColors.indigoStart,
+                            ? AppColors.expenseFill
+                            : AppColors.brandFill,
                         foregroundColor: Colors.white,
                       ),
                       icon: Icon(

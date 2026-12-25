@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,8 @@ class RecurringBillsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
@@ -52,7 +54,7 @@ class RecurringBillsScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('add_recurring_bill_fab'),
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.brandFill,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: Text(
@@ -71,7 +73,7 @@ class RecurringBillsScreen extends ConsumerWidget {
               await ref.refresh(recurringBillsProvider.future);
         },
         child: billsAsync.when(
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppColors.indigoStart),
           ),
           error: (Object err, StackTrace _) => ListView(
@@ -82,7 +84,7 @@ class RecurringBillsScreen extends ConsumerWidget {
                     ? 'বিলগুলো লোড করা যায়নি। নিচে টেনে আবার চেষ্টা করুন।'
                     : 'Could not load recurring bills. Pull to retry.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.expenseRed),
+                style: TextStyle(color: AppColors.expenseRed),
               ),
             ],
           ),
@@ -350,7 +352,7 @@ class RecurringBillsScreen extends ConsumerWidget {
                   ? '${bill.title} সফলভাবে পরিশোধ করা হয়েছে!'
                   : '${bill.title} paid and posted to ledger!',
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
           ),
         );
       }
@@ -391,15 +393,15 @@ class _MonthlySummaryStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
+          colors: <Color>[AppColors.heroStart, AppColors.heroEnd],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: AppColors.indigoStart.withValues(alpha: 0.2),
+            color: AppColors.shadowTint.withValues(alpha: 0.2),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -418,7 +420,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
                       bn ? 'মাসিক নির্ধারিত বিল' : 'Monthly recurring bills',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 12,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -427,7 +429,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
                       money(totalPaisa),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 22,
+                        fontSize: AppText.heading,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -451,7 +453,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
                           : '$unpaidCount due'),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -476,7 +478,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
                   bn ? 'পরিশোধিত: ${money(paidPaisa)}' : 'Paid: ${money(paidPaisa)}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.92),
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -488,7 +490,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
                   bn ? 'বাকি: ${money(remaining)}' : 'Left: ${money(remaining)}',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -523,8 +525,8 @@ class _SectionHeading extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: AppText.body,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -583,24 +585,24 @@ class _RecurringBillCard extends StatelessWidget {
           ? ''
           : '${digits(paidOn.day)}/${digits(paidOn.month)}';
       statusLabel = bn ? 'পরিশোধিত ($dateStr)' : 'Paid ($dateStr)';
-      badgeBg = const Color(0xFFE8F5E9);
+      badgeBg = AppColors.incomeSoft;
       badgeFg = AppColors.incomeGreen;
     } else if (status.isOverdue) {
       final int lateDays = -status.daysUntilDue;
       statusLabel = bn
           ? '${digits(lateDays)} দিন পেরিয়েছে'
           : '$lateDays day(s) overdue';
-      badgeBg = const Color(0xFFFEE2E2);
+      badgeBg = AppColors.expenseSoft;
       badgeFg = AppColors.expenseRed;
     } else if (status.daysUntilDue == 0) {
       statusLabel = bn ? 'আজই শেষ দিন' : 'Due today';
-      badgeBg = const Color(0xFFFEF3C7);
-      badgeFg = const Color(0xFFB45309);
+      badgeBg = AppColors.warningSoft;
+      badgeFg = AppColors.warningText;
     } else {
       statusLabel = bn
           ? '${digits(status.daysUntilDue)} দিন বাকি'
           : '${status.daysUntilDue} days left';
-      badgeBg = const Color(0xFFE3F2EF);
+      badgeBg = AppColors.tealSoft;
       badgeFg = AppColors.indigoStart;
     }
 
@@ -678,8 +680,8 @@ class _RecurringBillCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           bill.title,
-                          style: const TextStyle(
-                            fontSize: 15,
+                          style: TextStyle(
+                            fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -689,8 +691,8 @@ class _RecurringBillCard extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           '$scheduleText${paymentAccount != null ? ' · ${paymentAccount!.name}' : ''}',
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             color: AppColors.textSecondary,
                           ),
                           maxLines: 1,
@@ -705,8 +707,8 @@ class _RecurringBillCard extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         amountText,
-                        style: const TextStyle(
-                          fontSize: 15,
+                        style: TextStyle(
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -724,7 +726,7 @@ class _RecurringBillCard extends StatelessWidget {
                         child: Text(
                           statusLabel,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
                             color: badgeFg,
                           ),
@@ -742,7 +744,7 @@ class _RecurringBillCard extends StatelessWidget {
                       onPressed: onEdit,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textSecondary,
-                        side: const BorderSide(color: AppColors.borderSubtle),
+                        side: BorderSide(color: AppColors.borderSubtle),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -760,7 +762,7 @@ class _RecurringBillCard extends StatelessWidget {
                         onPressed: onSkipThisMonth,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.indigoStart,
-                          side: const BorderSide(color: AppColors.borderSubtle),
+                          side: BorderSide(color: AppColors.borderSubtle),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -773,7 +775,7 @@ class _RecurringBillCard extends StatelessWidget {
                         label: Text(
                           bn ? 'সামনের মাসে' : 'Next month',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: AppText.small,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -786,8 +788,8 @@ class _RecurringBillCard extends StatelessWidget {
                         onPressed: onPay,
                         style: FilledButton.styleFrom(
                           backgroundColor: status.isOverdue
-                              ? AppColors.expenseRed
-                              : AppColors.indigoStart,
+                              ? AppColors.expenseFill
+                              : AppColors.brandFill,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -799,7 +801,7 @@ class _RecurringBillCard extends StatelessWidget {
                           bn ? 'পে করুন' : 'Pay now',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -846,7 +848,7 @@ class _PausedBillTile extends StatelessWidget {
         onTap: onEdit,
         title: Text(
           bill.title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -860,13 +862,13 @@ class _PausedBillTile extends StatelessWidget {
                   locale: locale,
                   hideAmount: hideAmount,
                 ),
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: AppText.small, color: AppColors.textSecondary),
         ),
         trailing: TextButton(
           onPressed: onResume,
           child: Text(
             bn ? 'চালু করুন' : 'Resume',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.indigoStart,
               fontWeight: FontWeight.w700,
             ),
@@ -897,7 +899,7 @@ class _EmptyBillsView extends StatelessWidget {
               color: AppColors.indigoStart.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(22),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.event_repeat_rounded,
               size: 36,
               color: AppColors.indigoStart,
@@ -908,8 +910,8 @@ class _EmptyBillsView extends StatelessWidget {
         Text(
           bn ? 'কোনো রেকারিং বিল সেট করা নেই' : 'No recurring bills yet',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 17,
+          style: TextStyle(
+            fontSize: AppText.title,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
           ),
@@ -920,8 +922,8 @@ class _EmptyBillsView extends StatelessWidget {
               ? 'বাসা ভাড়া, বিদ্যুৎ/গ্যাস বিল, ইন্টারনেট, স্কুল ফি বা বুয়ার বেতন একবার সেট করে রাখুন — সময়মতো রিমাইন্ডার পাবেন এবং ১-ট্যাপেই এন্ট্রি দিতে পারবেন।'
               : 'Add rent, utility bills, internet, school fees, or monthly subscriptions once — get timely reminders and post them in 1 tap.',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 13.5,
+          style: TextStyle(
+            fontSize: AppText.body,
             color: AppColors.textSecondary,
             height: 1.45,
           ),
@@ -931,7 +933,7 @@ class _EmptyBillsView extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onAdd,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.indigoStart,
+              backgroundColor: AppColors.brandFill,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
@@ -1102,7 +1104,7 @@ class _PayRecurringBillSheetState
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.cardWhite,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -1136,8 +1138,8 @@ class _PayRecurringBillSheetState
                     children: <Widget>[
                       Text(
                         bn ? 'বিল পরিশোধ করুন' : 'Pay Recurring Bill',
-                        style: const TextStyle(
-                          fontSize: 17,
+                        style: TextStyle(
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -1145,8 +1147,8 @@ class _PayRecurringBillSheetState
                       const SizedBox(height: 2),
                       Text(
                         widget.bill.title,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           color: AppColors.indigoStart,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1187,8 +1189,8 @@ class _PayRecurringBillSheetState
                 Expanded(
                   child: Text(
                     bn ? 'যে অ্যাকাউন্ট থেকে' : 'Pay from account',
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
                     ),
@@ -1298,9 +1300,9 @@ class _PayRecurringBillSheetState
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.expenseRed,
-                  fontSize: 12.5,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1311,7 +1313,7 @@ class _PayRecurringBillSheetState
             ),
             Container(
               padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.cardWhite,
                 border: Border(top: BorderSide(color: AppColors.borderSubtle)),
               ),
@@ -1319,7 +1321,7 @@ class _PayRecurringBillSheetState
                 key: const Key('confirm_pay_recurring_bill_btn'),
                 onPressed: _submitting ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.indigoStart,
+                  backgroundColor: AppColors.brandFill,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -1339,7 +1341,7 @@ class _PayRecurringBillSheetState
                 label: Text(
                   bn ? 'নিশ্চিত করুন ও পে করুন' : 'Confirm & Pay',
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.title,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1579,7 +1581,7 @@ class _RecurringBillFormSheetState
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.cardWhite,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -1612,8 +1614,8 @@ class _RecurringBillFormSheetState
                     widget.editing != null
                         ? (bn ? 'রেকারিং বিল এডিট' : 'Edit Recurring Bill')
                         : (bn ? 'নতুন রেকারিং বিল' : 'New Recurring Bill'),
-                    style: const TextStyle(
-                      fontSize: 17,
+                    style: TextStyle(
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
@@ -1623,7 +1625,7 @@ class _RecurringBillFormSheetState
                   IconButton(
                     tooltip: bn ? 'ডিলিট' : 'Delete',
                     onPressed: _submitting ? null : _delete,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline_rounded,
                       color: AppColors.expenseRed,
                     ),
@@ -1643,9 +1645,9 @@ class _RecurringBillFormSheetState
                   return ActionChip(
                     label: Text(
                       bn ? p.bn : p.en,
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: AppText.small),
                     ),
-                    backgroundColor: const Color(0xFFE3F2EF),
+                    backgroundColor: AppColors.tealSoft,
                     side: BorderSide.none,
                     onPressed: () => _applyPreset(p, bn),
                   );
@@ -1878,7 +1880,7 @@ class _RecurringBillFormSheetState
                   title: Text(
                     bn ? 'সামনের মাস থেকে চালু করুন' : 'Start from next cycle',
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1886,7 +1888,7 @@ class _RecurringBillFormSheetState
                     bn
                         ? 'এই মাসের বিল ইতিমধ্যে দিয়ে থাকলে এটি চালু রাখুন (এই মাসে বকেয়া দেখাবে না)'
                         : 'Skip this cycle if already paid (no overdue alert this month)',
-                    style: const TextStyle(fontSize: 11.5),
+                    style: const TextStyle(fontSize: AppText.small),
                   ),
                   value: _startFromNextCycle,
                   activeThumbColor: AppColors.indigoStart,
@@ -1903,7 +1905,7 @@ class _RecurringBillFormSheetState
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   bn ? 'রিমাইন্ডার চালু রাখুন' : 'Active reminder',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600),
                 ),
                 value: _isActive,
                 activeThumbColor: AppColors.indigoStart,
@@ -1914,9 +1916,9 @@ class _RecurringBillFormSheetState
               const SizedBox(height: 8),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.expenseRed,
-                  fontSize: 12.5,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1927,7 +1929,7 @@ class _RecurringBillFormSheetState
             ),
             Container(
               padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.cardWhite,
                 border: Border(top: BorderSide(color: AppColors.borderSubtle)),
               ),
@@ -1935,7 +1937,7 @@ class _RecurringBillFormSheetState
                 key: const Key('save_recurring_bill_btn'),
                 onPressed: _submitting ? null : _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.indigoStart,
+                  backgroundColor: AppColors.brandFill,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -1947,7 +1949,7 @@ class _RecurringBillFormSheetState
                       ? (bn ? 'আপডেট করুন' : 'Update Bill')
                       : (bn ? 'সেভ করুন' : 'Save Bill'),
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: AppText.title,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

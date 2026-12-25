@@ -107,10 +107,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   width: 56,
                                   height: 56,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE3F2EF),
+                                    color: AppColors.tealSoft,
                                     borderRadius: BorderRadius.circular(16),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.notifications_none_rounded,
                                     color: AppColors.indigoStart,
                                     size: 28,
@@ -176,14 +176,14 @@ class _NotificationCard extends StatelessWidget {
         switch (item.category) {
       NotificationCategory.update => (
           Icons.system_update_rounded,
-          const Color(0xFFE3F2EF),
+          AppColors.tealSoft,
           AppColors.indigoStart,
           isBengali ? 'আপডেট' : 'Update',
         ),
       NotificationCategory.reminder => (
           Icons.alarm_rounded,
-          const Color(0xFFEDEBFB),
-          const Color(0xFF5B4BC4),
+          AppColors.purpleSoft,
+          AppColors.purpleText,
           isBengali ? 'রিমাইন্ডার' : 'Reminder',
         ),
       NotificationCategory.familyActivity => (
@@ -194,8 +194,8 @@ class _NotificationCard extends StatelessWidget {
         ),
       NotificationCategory.alert => (
           Icons.warning_amber_rounded,
-          const Color(0xFFFEF3C7),
-          const Color(0xFFD97706),
+          AppColors.warningSoft,
+          AppColors.warningBright,
           isBengali ? 'সতর্কতা' : 'Alert',
         ),
       NotificationCategory.announcement => (
@@ -219,7 +219,7 @@ class _NotificationCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: item.isRead
               ? AppColors.cardWhite
-              : const Color(0xFFF0FAF8),
+              : AppColors.tealSoft,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: item.isRead
@@ -258,7 +258,7 @@ class _NotificationCard extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
                             color: fg,
                           ),
@@ -274,8 +274,8 @@ class _NotificationCard extends StatelessWidget {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.indigoStart,
+                          decoration: BoxDecoration(
+                            color: AppColors.brandFill,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -286,7 +286,7 @@ class _NotificationCard extends StatelessWidget {
                   Text(
                     item.title,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: AppText.body,
                       fontWeight:
                           item.isRead ? FontWeight.w600 : FontWeight.w700,
                       color: AppColors.textPrimary,

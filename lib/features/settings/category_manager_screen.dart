@@ -123,7 +123,7 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
           ..showSnackBar(
             SnackBar(
               content: Text(mapHeadAdminError(error, strings)),
-              backgroundColor: AppColors.expenseRed,
+              backgroundColor: AppColors.expenseFill,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -174,7 +174,7 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.lock_outline_rounded,
                             color: AppColors.expenseRed,
                             size: 36,
@@ -326,7 +326,7 @@ class _CategoryManagerScreenState extends ConsumerState<CategoryManagerScreen> {
       ];
     }
 
-    return const <Widget>[
+    return <Widget>[
       Padding(
         padding: EdgeInsets.symmetric(vertical: 32),
         child: Center(
@@ -499,7 +499,7 @@ class _SegmentButton extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : Colors.transparent,
+          color: selected ? AppColors.brandFill : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
@@ -508,7 +508,7 @@ class _SegmentButton extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: AppText.body,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),
@@ -579,8 +579,8 @@ class _CollapsibleCategoryGroupCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           section.displayTitle,
-                          style: const TextStyle(
-                            fontSize: 15,
+                          style: TextStyle(
+                            fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -601,7 +601,7 @@ class _CollapsibleCategoryGroupCard extends StatelessWidget {
                     child: Text(
                       countBadge,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
                         color: groupColor,
                       ),
@@ -703,7 +703,7 @@ class _CategoryItemRow extends StatelessWidget {
             child: Text(
               category.name,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w600,
                 color: category.isArchived
                     ? AppColors.textSecondary
@@ -717,7 +717,7 @@ class _CategoryItemRow extends StatelessWidget {
             key: Key('rename_category_${category.id}'),
             tooltip: strings.edit,
             onPressed: isBusy ? null : onRename,
-            icon: const Icon(
+            icon: Icon(
               Icons.edit_outlined,
               size: 19,
               color: AppColors.indigoStart,
@@ -867,7 +867,7 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
     return Material(
       color: Colors.transparent,
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.cardWhite,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -972,8 +972,8 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                   const SizedBox(height: 10),
                   Text(
                     _errorMsg!,
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       color: AppColors.expenseRed,
                       fontWeight: FontWeight.w600,
                     ),

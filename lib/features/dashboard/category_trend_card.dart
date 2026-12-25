@@ -179,7 +179,7 @@ class CategoryTrendCard extends ConsumerWidget {
                     getTooltipItem: (BarChartGroupData g, int _, BarChartRodData rod, int _) =>
                         BarTooltipItem(
                       '${monthShort(points[g.x].yearMonth)}\n${money(points[g.x].spentPaisa)}',
-                      const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                      const TextStyle(color: Colors.white, fontSize: AppText.caption, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -211,7 +211,7 @@ class CategoryTrendCard extends ConsumerWidget {
                           meta: meta,
                           child: Text(
                             monthShort(points[i].yearMonth),
-                            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                            style: TextStyle(fontSize: AppText.caption, color: AppColors.textSecondary),
                           ),
                         );
                       },
@@ -249,7 +249,7 @@ class CategoryTrendCard extends ConsumerWidget {
               vsAverage,
               key: const Key('category_trend_vs_average'),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 color: cur != null && cur.spentPaisa > st.average
                     ? AppColors.expenseRed
@@ -259,12 +259,12 @@ class CategoryTrendCard extends ConsumerWidget {
           if (st.highest != null)
             Text(
               '${bn ? 'সবচেয়ে বেশি' : 'Highest'}: ${s.formatMonthYear(st.highest!.yearMonth)} — ${money(st.highest!.spentPaisa)}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: AppText.small, color: AppColors.textSecondary),
             ),
           if (budget > 0)
             Text(
               '${bn ? 'লাল দাগ = এই মাসের বাজেট' : 'Red line = this month\'s budget'} ${money(budget)}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: AppText.small, color: AppColors.textSecondary),
             ),
         ],
       ),

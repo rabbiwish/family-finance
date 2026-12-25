@@ -135,15 +135,15 @@ class AutoBankInboxBanner extends ConsumerWidget {
           child: Ink(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[Color(0xFF0F766E), Color(0xFF0369A1)],
+                colors: <Color>[AppColors.heroStart, AppColors.heroTint(const Color(0xFF0369A1))],
               ),
               borderRadius: BorderRadius.circular(18),
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: const Color(0xFF0369A1).withValues(alpha: 0.22),
+                  color: (AppColors.dark ? Colors.black : const Color(0xFF0369A1)).withValues(alpha: 0.22),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -175,7 +175,7 @@ class AutoBankInboxBanner extends ConsumerWidget {
                             : '$countStr bank/MFS transaction(s) detected',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 13.5,
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -186,7 +186,7 @@ class AutoBankInboxBanner extends ConsumerWidget {
                             : 'Tap to review & post in 1 tap',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 11.5,
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -460,8 +460,8 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.canvasTop,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -472,7 +472,7 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
               padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
               child: Row(
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.bolt_rounded,
                     color: AppColors.indigoStart,
                   ),
@@ -482,8 +482,8 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                       bn
                           ? 'অটো-ডিটেক্টেড ব্যাংক/বিকাশ (${PaisaFormatter.toLocalizedDigits(items.length.toString(), locale)})'
                           : 'Auto-Detected Transactions (${items.length})',
-                      style: const TextStyle(
-                        fontSize: 16,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -499,7 +499,7 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                       },
                       child: Text(
                         bn ? 'সব মুছুন' : 'Clear all',
-                        style: const TextStyle(color: AppColors.expenseRed),
+                        style: TextStyle(color: AppColors.expenseRed),
                       ),
                     ),
                   IconButton(
@@ -514,9 +514,9 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
                   _error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.expenseRed,
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -530,8 +530,8 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
                             ? 'সব ব্যাংক/বিকাশ লেনদেন রিভিউ হয়ে গেছে ✓'
                             : 'All bank/MFS alerts reviewed ✓',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
+                        style: TextStyle(
+                          fontSize: AppText.body,
                           fontWeight: FontWeight.w600,
                           color: AppColors.indigoStart,
                         ),
@@ -682,18 +682,18 @@ class _PendingBankCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: isMfs
-                                ? const Color(0xFFFCE7F3)
-                                : const Color(0xFFE0F2FE),
+                                ? AppColors.pinkSoft
+                                : AppColors.transferSoft,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             item.source,
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w800,
                               color: isMfs
-                                  ? const Color(0xFFBE185D)
-                                  : const Color(0xFF0369A1),
+                                  ? AppColors.pinkText
+                                  : AppColors.transferBlue,
                             ),
                           ),
                         ),
@@ -709,8 +709,8 @@ class _PendingBankCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: aiMatched
-                                    ? const Color(0xFFDCFCE7)
-                                    : const Color(0xFFEDE9FE),
+                                    ? AppColors.incomeSoft
+                                    : AppColors.purpleSoft,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -720,11 +720,11 @@ class _PendingBankCard extends StatelessWidget {
                                         ? (bn ? '✨ AI মিলেছে' : '✨ AI Matched')
                                         : (bn ? '✨ AI খাত' : '✨ AI Match')),
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w800,
                                   color: aiMatched
-                                      ? const Color(0xFF166534)
-                                      : const Color(0xFF6D28D9),
+                                      ? AppColors.incomeGreen
+                                      : AppColors.purpleText,
                                 ),
                               ),
                             ),
@@ -737,8 +737,8 @@ class _PendingBankCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -748,8 +748,8 @@ class _PendingBankCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${bn ? 'ফি' : 'Fee'}: ${PaisaFormatter.format(parsed.feePaisa!, symbol: symbol, locale: locale)}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w700,
                           color: AppColors.indigoStart,
                         ),
@@ -762,7 +762,7 @@ class _PendingBankCard extends StatelessWidget {
               Text(
                 amountText,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
                   color: amountColor,
                 ),
@@ -774,8 +774,8 @@ class _PendingBankCard extends StatelessWidget {
             item.text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: AppText.small,
               color: AppColors.textSecondary,
               height: 1.35,
             ),
@@ -789,7 +789,7 @@ class _PendingBankCard extends StatelessWidget {
                 onPressed: busy ? null : onDismiss,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.expenseRed,
-                  side: const BorderSide(color: Color(0xFFFECACA)),
+                  side: BorderSide(color: AppColors.expenseLine),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 9,
@@ -807,7 +807,7 @@ class _PendingBankCard extends StatelessWidget {
                   onPressed: busy ? null : onEdit,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    side: BorderSide(color: AppColors.borderSubtle),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -816,7 +816,7 @@ class _PendingBankCard extends StatelessWidget {
                   child: Text(
                     bn ? 'এডিট' : 'Edit',
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -829,7 +829,7 @@ class _PendingBankCard extends StatelessWidget {
                   key: Key('approve_bank_notif_${item.id}'),
                   onPressed: busy ? null : onApprove,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.indigoStart,
+                    backgroundColor: AppColors.brandFill,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     shape: RoundedRectangleBorder(
@@ -849,7 +849,7 @@ class _PendingBankCard extends StatelessWidget {
                   label: Text(
                     bn ? 'লেজারে অ্যাড' : 'Add to Ledger',
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w800,
                     ),
                   ),

@@ -54,7 +54,7 @@ import 'transactions_repository.dart';
     case TxKind.openingBalance:
     case TxKind.revaluation:
       return (
-        bg: const Color(0xFFEDE9FE),
+        bg: AppColors.purpleSoft,
         fg: AppColors.indigoStart,
         icon: Icons.auto_graph_rounded,
       );
@@ -305,7 +305,7 @@ class _TransactionDetailSheetState
             FilledButton(
               key: const Key('confirm_void_button'),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.expenseRed,
+                backgroundColor: AppColors.expenseFill,
                 minimumSize: const Size(110, 42),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -596,7 +596,7 @@ class _TransactionDetailSheetState
     return Material(
       color: Colors.transparent,
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.cardWhite,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -642,8 +642,8 @@ class _TransactionDetailSheetState
                           const SizedBox(height: 2),
                           Text(
                             _kindLabel(widget.entry.txKind, strings),
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: TextStyle(
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textSecondary,
                             ),
@@ -665,7 +665,7 @@ class _TransactionDetailSheetState
                     vertical: 16,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.canvasTop,
+                    color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.borderSubtle),
                   ),
@@ -674,7 +674,7 @@ class _TransactionDetailSheetState
                       Text(
                         amountDisplay.text,
                         style: TextStyle(
-                          fontSize: 28,
+                          fontSize: AppText.display,
                           fontWeight: FontWeight.w700,
                           color: amountDisplay.color,
                         ),
@@ -692,8 +692,8 @@ class _TransactionDetailSheetState
                           ),
                           child: Text(
                             strings.voidedLabel,
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w700,
                               color: AppColors.expenseRed,
                             ),
@@ -797,8 +797,8 @@ class _TransactionDetailSheetState
                           strings.isBengali
                               ? 'পেমেন্ট বিবরণ (একাধিক অ্যাকাউন্ট)'
                               : 'Payment Breakdown',
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                             color: AppColors.indigoStart,
                           ),
@@ -837,7 +837,7 @@ class _TransactionDetailSheetState
                     return Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Material(
-                        color: const Color(0xFFFFFBEB),
+                        color: AppColors.warningSoft,
                         borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
@@ -853,7 +853,7 @@ class _TransactionDetailSheetState
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: const Color(0xFFFDE68A),
+                                color: AppColors.warningLine,
                               ),
                             ),
                             child: Row(
@@ -862,7 +862,7 @@ class _TransactionDetailSheetState
                                   linked.hasWarranty
                                       ? Icons.verified_user_rounded
                                       : Icons.receipt_long_rounded,
-                                  color: const Color(0xFFB45309),
+                                  color: AppColors.warningText,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -874,10 +874,10 @@ class _TransactionDetailSheetState
                                         bn
                                             ? 'সংযুক্ত রিসিট ছবি দেখুন'
                                             : 'View Attached Receipt',
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
+                                        style: TextStyle(
+                                          fontSize: AppText.body,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF92400E),
+                                          color: AppColors.warningText,
                                         ),
                                       ),
                                       if (ws != null)
@@ -889,18 +889,18 @@ class _TransactionDetailSheetState
                                               : (bn
                                                     ? '🛡️ ওয়ারেন্টি ${PaisaFormatter.toLocalizedDigits(ws.daysRemaining.toString(), locale)} দিন বাকি'
                                                     : '🛡️ Warranty ${ws.daysRemaining}d remaining'),
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
+                                          style: TextStyle(
+                                            fontSize: AppText.small,
                                             fontWeight: FontWeight.w600,
-                                            color: Color(0xFFB45309),
+                                            color: AppColors.warningText,
                                           ),
                                         ),
                                     ],
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   Icons.zoom_in_rounded,
-                                  color: Color(0xFFB45309),
+                                  color: AppColors.warningText,
                                 ),
                               ],
                             ),
@@ -920,8 +920,8 @@ class _TransactionDetailSheetState
                     ),
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w600,
                         color: AppColors.expenseRed,
                       ),
@@ -996,7 +996,7 @@ class _TransactionDetailSheetState
                               ? null
                               : () => _confirmAndVoid(strings),
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.expenseRed,
+                            backgroundColor: AppColors.expenseFill,
                             minimumSize: const Size(0, 48),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -1028,13 +1028,13 @@ class _TransactionDetailSheetState
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.canvasTop,
+                      color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.borderSubtle),
                     ),
                     child: Row(
                       children: <Widget>[
-                        const Icon(
+                        Icon(
                           Icons.lock_outline_rounded,
                           size: 18,
                           color: AppColors.textSecondary,
@@ -1048,8 +1048,8 @@ class _TransactionDetailSheetState
                               maxLockedMonthEnd: maxLockedMonthEnd,
                               strings: strings,
                             ),
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: TextStyle(
+                              fontSize: AppText.label,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1173,16 +1173,16 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F3FF),
+            color: AppColors.purpleSoft,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFDDD6FE)),
+            border: Border.all(color: AppColors.purpleLine),
           ),
           child: Row(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
                 size: 18,
-                color: Color(0xFF7C3AED),
+                color: AppColors.purpleText,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1193,10 +1193,10 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
                       bn
                           ? 'EMI-তে রূপান্তরিত ($billedStr/$totalStr কিস্তি)'
                           : 'Converted to EMI ($billedStr/$totalStr)',
-                      style: const TextStyle(
-                        fontSize: 12.5,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF5B21B6),
+                        color: AppColors.purpleText,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1204,20 +1204,20 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
                       bn
                           ? 'মাসিক $monthlyStr · বাকি $leftStr'
                           : 'Monthly $monthlyStr · Left $leftStr',
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppText.caption,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF6D28D9),
+                        color: AppColors.purpleText,
                       ),
                     ),
                   ],
                 ),
               ),
               if (isHead)
-                const Icon(
+                Icon(
                   Icons.edit_outlined,
                   size: 16,
-                  color: Color(0xFF7C3AED),
+                  color: AppColors.purpleText,
                 ),
             ],
           ),
@@ -1230,9 +1230,9 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
       key: const Key('tx_convert_to_emi_card'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
+        color: AppColors.purpleSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
+        border: Border.all(color: AppColors.purpleLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1241,10 +1241,10 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
             onTap: () => _openConvert(context, 12),
             child: Row(
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.credit_score_rounded,
                   size: 18,
-                  color: Color(0xFF7C3AED),
+                  color: AppColors.purpleText,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1253,28 +1253,28 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         bn ? 'EMI-তে কনভার্ট করুন' : 'Convert to EMI',
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF5B21B6),
+                          color: AppColors.purpleText,
                         ),
                       ),
                       Text(
                         bn
                             ? 'মাস বাছলেই কিস্তি অটো হিসাব হয়ে যাবে'
                             : 'Tap a tenure to auto-calculate monthly installments',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF6D28D9),
+                        style: TextStyle(
+                          fontSize: AppText.caption,
+                          color: AppColors.purpleText,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
-                  color: Color(0xFF7C3AED),
+                  color: AppColors.purpleText,
                 ),
               ],
             ),
@@ -1296,12 +1296,12 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: m == 12 ? const Color(0xFF7C3AED) : Colors.white,
+                        color: m == 12 ? AppColors.purpleFill : AppColors.cardWhite,
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
                           color: m == 12
-                              ? const Color(0xFF7C3AED)
-                              : const Color(0xFFDDD6FE),
+                              ? AppColors.purpleText
+                              : AppColors.purpleLine,
                         ),
                       ),
                       child: Text(
@@ -1309,11 +1309,11 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w800,
                           color: m == 12
                               ? Colors.white
-                              : const Color(0xFF5B21B6),
+                              : AppColors.purpleText,
                         ),
                       ),
                     ),
@@ -1346,8 +1346,8 @@ class _DetailRow extends StatelessWidget {
           width: 112,
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -1358,8 +1358,8 @@ class _DetailRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: AppText.body,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),

@@ -250,7 +250,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -297,7 +297,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                   ),
                   const SizedBox(height: 18),
                   if (_isLoading)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
                       child: Center(
                         child: CircularProgressIndicator(
@@ -317,7 +317,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                           Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.expenseRed,
                               fontWeight: FontWeight.w600,
                             ),
@@ -335,7 +335,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                       child: Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.cardWhite,
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(color: AppColors.borderSubtle),
                           boxShadow: <BoxShadow>[
@@ -352,11 +352,11 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                           data: invite.qrUri,
                           size: 220,
                           backgroundColor: Colors.white,
-                          eyeStyle: const QrEyeStyle(
+                          eyeStyle: QrEyeStyle(
                             eyeShape: QrEyeShape.square,
                             color: AppColors.navyHeader,
                           ),
-                          dataModuleStyle: const QrDataModuleStyle(
+                          dataModuleStyle: QrDataModuleStyle(
                             dataModuleShape: QrDataModuleShape.square,
                             color: AppColors.navyHeader,
                           ),
@@ -390,7 +390,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                             Text(
                               '${strings.inviteExpiresIn}: ',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: AppText.label,
                                 fontWeight: FontWeight.w600,
                                 color: isExpired
                                     ? AppColors.expenseRed
@@ -401,7 +401,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                               _formatCountdown(_remaining, locale),
                               key: const Key('qr_countdown_timer'),
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                                 color: isExpired
                                     ? AppColors.expenseRed
@@ -419,7 +419,7 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.canvasTop,
+                        color: AppColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.borderSubtle),
                       ),
@@ -437,9 +437,9 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                                 SelectableText(
                                   invite.token,
                                   maxLines: 1,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 13,
+                                    fontSize: AppText.label,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textPrimary,
                                   ),
@@ -471,8 +471,8 @@ class _QrInviteSheetState extends ConsumerState<QrInviteSheet> {
                       Text(
                         _errorMessage!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w600,
                           color: AppColors.expenseRed,
                         ),

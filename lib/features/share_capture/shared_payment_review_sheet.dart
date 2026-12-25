@@ -208,7 +208,7 @@ class _SharedPaymentReviewSheetState
     final FamilyAccount? picked = await showModalBottomSheet<FamilyAccount>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.cardWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -219,7 +219,7 @@ class _SharedPaymentReviewSheetState
           children: <Widget>[
             Text(
               bn ? 'অ্যাকাউন্ট নির্বাচন করুন' : 'Select Account',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             ...wallets.map(
@@ -228,13 +228,13 @@ class _SharedPaymentReviewSheetState
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                tileColor: w.id == currentId ? const Color(0xFFE3F2EF) : null,
+                tileColor: w.id == currentId ? AppColors.tealSoft : null,
                 title: Text(
                   w.name,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 trailing: w.id == currentId
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_circle_rounded,
                         color: AppColors.indigoStart,
                       )
@@ -427,7 +427,7 @@ class _SharedPaymentReviewSheetState
                   ? '✓ শেয়ার্ড পেমেন্ট লেজারে সেভ হয়েছে!'
                   : '✓ Shared payment saved to ledger!',
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -463,8 +463,8 @@ class _SharedPaymentReviewSheetState
     final int previewPaisa = PaisaFormatter.parseToPaisa(_amountCtrl.text) ?? 0;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -481,9 +481,9 @@ class _SharedPaymentReviewSheetState
               Container(
                 key: const Key('shared_payment_hero_header'),
                 padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: <Color>[Color(0xFF064E3B), Color(0xFF0B6E5F)],
+                    colors: <Color>[AppColors.heroDeep, AppColors.heroStart],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -533,7 +533,7 @@ class _SharedPaymentReviewSheetState
                                 ? 'শেয়ার্ড পেমেন্ট শনাক্ত'
                                 : 'Shared Payment Detected',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w700,
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
@@ -550,7 +550,7 @@ class _SharedPaymentReviewSheetState
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 22,
+                              fontSize: AppText.heading,
                               fontWeight: FontWeight.w900,
                               color: Color(0xFFFDE68A),
                             ),
@@ -561,7 +561,7 @@ class _SharedPaymentReviewSheetState
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white.withValues(alpha: 0.9),
                               ),
@@ -587,7 +587,7 @@ class _SharedPaymentReviewSheetState
                   children: <Widget>[
                     if (_analyzing) ...<Widget>[
                       const SizedBox(height: 18),
-                      const Center(
+                      Center(
                         child: CircularProgressIndicator(
                           color: AppColors.indigoStart,
                         ),
@@ -598,8 +598,8 @@ class _SharedPaymentReviewSheetState
                             ? 'Gemini AI স্ক্রিনশট থেকে অ্যামাউন্ট, অ্যাকাউন্ট ও খাত বের করছে…'
                             : 'Gemini AI is reading amount, account & category…',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w600,
                           color: AppColors.indigoStart,
                         ),
@@ -611,17 +611,17 @@ class _SharedPaymentReviewSheetState
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: AppColors.expenseSoft,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: AppColors.expenseLine),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
                               Text(
                                 _error!,
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppText.small,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.expenseRed,
                                 ),
@@ -728,7 +728,7 @@ class _SharedPaymentReviewSheetState
                                   : _fromAccountId,
                             ),
                             style: const TextStyle(
-                              fontSize: 13.5,
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -752,7 +752,7 @@ class _SharedPaymentReviewSheetState
                             child: Text(
                               accName(_toAccountId),
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -773,8 +773,8 @@ class _SharedPaymentReviewSheetState
                             ),
                             child: Text(
                               accName(_categoryId),
-                              style: const TextStyle(
-                                fontSize: 13.5,
+                              style: TextStyle(
+                                fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.indigoStart,
                               ),
@@ -793,7 +793,7 @@ class _SharedPaymentReviewSheetState
                         const SizedBox(height: 8),
                         Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: AppColors.surfaceMuted,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: AppColors.borderSubtle),
                           ),
@@ -808,7 +808,7 @@ class _SharedPaymentReviewSheetState
                                     ? 'স্ক্রিনশট রিসিট ভল্টে রাখুন'
                                     : 'Save screenshot to Receipt Vault',
                                 style: const TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: AppText.label,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -842,7 +842,7 @@ class _SharedPaymentReviewSheetState
                               key: const Key('shared_payment_save_btn'),
                               onPressed: _saving ? null : _saveToLedger,
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.indigoStart,
+                                backgroundColor: AppColors.brandFill,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 13,

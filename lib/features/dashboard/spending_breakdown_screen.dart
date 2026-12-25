@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -252,13 +253,14 @@ class _SpendingBreakdownScreenState
       key: const Key('spending_breakdown_screen'),
       backgroundColor: AppColors.canvasBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
           bn ? 'ক্যাটাগরি-ভিত্তিক খরচ' : 'Spending Breakdown',
           style: const TextStyle(
-            fontSize: 16.5,
+            fontSize: AppText.title,
             fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
@@ -295,8 +297,8 @@ class _SpendingBreakdownScreenState
                         strings.formatMonthYear(_yearMonth),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
+                        style: TextStyle(
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
@@ -314,7 +316,7 @@ class _SpendingBreakdownScreenState
               ),
               const SizedBox(height: 14),
               entriesAsync.when(
-                loading: () => const Padding(
+                loading: () => Padding(
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(
                     child: CircularProgressIndicator(
@@ -327,7 +329,7 @@ class _SpendingBreakdownScreenState
                   decoration: AppTheme.elevatedCardDecoration(radius: 20),
                   child: Column(
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         color: AppColors.expenseRed,
                         size: 32,
@@ -361,7 +363,7 @@ class _SpendingBreakdownScreenState
                       decoration: AppTheme.elevatedCardDecoration(radius: 20),
                       child: Column(
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.pie_chart_outline_rounded,
                             color: AppColors.indigoStart,
                             size: 34,
@@ -411,8 +413,8 @@ class _SpendingBreakdownScreenState
                                 children: <Widget>[
                                   Text(
                                     bn ? 'মোট মাসিক খরচ' : 'Total Monthly Expense',
-                                    style: const TextStyle(
-                                      fontSize: 12,
+                                    style: TextStyle(
+                                      fontSize: AppText.small,
                                       color: AppColors.textSecondary,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -428,8 +430,8 @@ class _SpendingBreakdownScreenState
                                         locale: locale,
                                         hideAmount: hideBalances,
                                       ),
-                                      style: const TextStyle(
-                                        fontSize: 20,
+                                      style: TextStyle(
+                                        fontSize: AppText.heading,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary,
                                       ),
@@ -452,8 +454,8 @@ class _SpendingBreakdownScreenState
                                   bn
                                       ? '${PaisaFormatter.toLocalizedDigits(totalTxCount.toString(), locale)}টি লেনদেন'
                                       : '$totalTxCount entries',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
+                                  style: TextStyle(
+                                    fontSize: AppText.small,
                                     color: AppColors.textSecondary,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -470,8 +472,8 @@ class _SpendingBreakdownScreenState
                         padding: const EdgeInsets.only(left: 4, bottom: 8),
                         child: Text(
                           bn ? 'সর্বোচ্চ ৩টি খরচের খাত' : 'Top 3 Spending Categories',
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textSecondary,
                           ),
@@ -481,7 +483,8 @@ class _SpendingBreakdownScreenState
                         key: const Key('breakdown_top3_podium'),
                         children: List<Widget>.generate(topThree.length, (int i) {
                           final SpendingCategoryBucket b = topThree[i];
-                          final Color darkColor = darkenAccountColor(b.color, 0.66);
+                          final Color cardColor = AppColors.filled(b.color);
+                          final Color darkColor = darkenAccountColor(cardColor, 0.66);
                           return Expanded(
                             child: Padding(
                               padding: EdgeInsets.only(
@@ -498,7 +501,7 @@ class _SpendingBreakdownScreenState
                                     gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
-                                      colors: <Color>[b.color, darkColor],
+                                      colors: <Color>[cardColor, darkColor],
                                     ),
                                     borderRadius: BorderRadius.circular(16),
                                     boxShadow: <BoxShadow>[
@@ -519,7 +522,7 @@ class _SpendingBreakdownScreenState
                                           Text(
                                             '#${PaisaFormatter.toLocalizedDigits((i + 1).toString(), locale)}',
                                             style: TextStyle(
-                                              fontSize: 10.5,
+                                              fontSize: AppText.caption,
                                               fontWeight: FontWeight.w800,
                                               color: Colors.white
                                                   .withValues(alpha: 0.90),
@@ -533,7 +536,7 @@ class _SpendingBreakdownScreenState
                                               child: Text(
                                                 _formatPct(b.sharePercent, locale),
                                                 style: const TextStyle(
-                                                  fontSize: 11,
+                                                  fontSize: AppText.caption,
                                                   fontWeight: FontWeight.w800,
                                                   color: Colors.white,
                                                 ),
@@ -548,7 +551,7 @@ class _SpendingBreakdownScreenState
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 12,
+                                          fontSize: AppText.small,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
                                         ),
@@ -565,7 +568,7 @@ class _SpendingBreakdownScreenState
                                             hideAmount: hideBalances,
                                           ),
                                           style: const TextStyle(
-                                            fontSize: 13.5,
+                                            fontSize: AppText.body,
                                             fontWeight: FontWeight.w800,
                                             color: Colors.white,
                                           ),
@@ -588,8 +591,8 @@ class _SpendingBreakdownScreenState
                           bn
                               ? 'সব খাতের বিস্তারিত (ট্যাপ করে লেনদেন দেখুন)'
                               : 'All Categories (Tap to view transactions)',
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textSecondary,
                           ),
@@ -640,8 +643,8 @@ class _SpendingBreakdownScreenState
                                                 b.categoryName,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 13.5,
+                                                style: TextStyle(
+                                                  fontSize: AppText.body,
                                                   fontWeight: FontWeight.w600,
                                                   color: AppColors.textPrimary,
                                                 ),
@@ -650,8 +653,8 @@ class _SpendingBreakdownScreenState
                                                 bn
                                                     ? '${PaisaFormatter.toLocalizedDigits(b.items.length.toString(), locale)}টি লেনদেন'
                                                     : '${b.items.length} ${b.items.length == 1 ? 'entry' : 'entries'}',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
+                                                style: TextStyle(
+                                                  fontSize: AppText.caption,
                                                   color: AppColors.textSecondary,
                                                 ),
                                               ),
@@ -670,8 +673,8 @@ class _SpendingBreakdownScreenState
                                                 locale: locale,
                                                 hideAmount: hideBalances,
                                               ),
-                                              style: const TextStyle(
-                                                fontSize: 13.5,
+                                              style: TextStyle(
+                                                fontSize: AppText.body,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppColors.textPrimary,
                                               ),
@@ -679,7 +682,7 @@ class _SpendingBreakdownScreenState
                                             Text(
                                               _formatPct(b.sharePercent, locale),
                                               style: TextStyle(
-                                                fontSize: 11.5,
+                                                fontSize: AppText.small,
                                                 fontWeight: FontWeight.w700,
                                                 color: b.color,
                                               ),
@@ -687,7 +690,7 @@ class _SpendingBreakdownScreenState
                                           ],
                                         ),
                                         const SizedBox(width: 4),
-                                        const Icon(
+                                        Icon(
                                           Icons.chevron_right_rounded,
                                           size: 18,
                                           color: AppColors.textSecondary,
@@ -742,8 +745,8 @@ class _StatPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          fontSize: 11.5,
+        style: TextStyle(
+          fontSize: AppText.small,
           fontWeight: FontWeight.w700,
           color: AppColors.indigoStart,
         ),

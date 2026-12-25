@@ -305,7 +305,7 @@ class NetWorthHeroCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: AppText.body,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white.withValues(alpha: 0.92),
                                 ),
@@ -366,7 +366,7 @@ class NetWorthHeroCard extends StatelessWidget {
                       ),
                       key: const Key('personal_liquid_total_amount'),
                       style: const TextStyle(
-                        fontSize: 32,
+                        fontSize: AppText.display,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                         letterSpacing: -0.5,
@@ -540,7 +540,7 @@ class _LiquidBucketLegendItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.88),
                   ),
@@ -551,7 +551,7 @@ class _LiquidBucketLegendItem extends StatelessWidget {
                 Text(
                   pctLabel,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w700,
                     color: dotColor,
                   ),
@@ -566,7 +566,7 @@ class _LiquidBucketLegendItem extends StatelessWidget {
             child: Text(
               amountText,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
               ),
@@ -601,7 +601,7 @@ class _HeroMetricItem extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppText.caption,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.80),
             ),
@@ -613,7 +613,7 @@ class _HeroMetricItem extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w700,
                 color: accentColor,
               ),

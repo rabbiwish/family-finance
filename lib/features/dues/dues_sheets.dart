@@ -476,7 +476,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                       Expanded(
                         child: Text(
                           '${tr(s, 'বাকি আছে', 'Open')}: ${PaisaFormatter.format(_openBalance, symbol: symbol, locale: locale)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: AppColors.textSecondary,
                           ),
@@ -575,8 +575,8 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                               'এটি "মওকুফ হওয়া ধার" আয় হিসেবে লেখা হবে।',
                               'This is recorded as income "Debt forgiven".',
                             ),
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -704,7 +704,7 @@ class _DuePersonPickerSheetState extends ConsumerState<_DuePersonPickerSheet> {
                   backgroundColor: AppColors.indigoStart.withValues(alpha: 0.12),
                   child: Text(
                     c.name.isEmpty ? '?' : c.name.characters.first,
-                    style: const TextStyle(color: AppColors.indigoStart),
+                    style: TextStyle(color: AppColors.indigoStart),
                   ),
                 ),
                 title: Text(c.name, overflow: TextOverflow.ellipsis),

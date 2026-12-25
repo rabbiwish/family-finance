@@ -230,11 +230,11 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                     ? (bn ? 'থামুন' : 'Stop')
                     : (bn ? 'মুখে বলুন' : 'Voice'),
                 bg: _isListening
-                    ? const Color(0xFFFEE2E2)
-                    : const Color(0xFFE3F2EF),
+                    ? AppColors.expenseSoft
+                    : AppColors.tealSoft,
                 border: _isListening
-                    ? const Color(0xFFFCA5A5)
-                    : const Color(0xFF99F6E4),
+                    ? AppColors.expenseLine
+                    : AppColors.tealLine,
                 fg: _isListening ? AppColors.expenseRed : AppColors.indigoStart,
                 onTap: _toggleVoice,
               ),
@@ -245,9 +245,9 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                 key: const Key('smart_sms_paste_btn'),
                 icon: Icons.content_paste_go_rounded,
                 label: bn ? 'SMS পেস্ট' : 'Paste SMS',
-                bg: const Color(0xFFEFF6FF),
-                border: const Color(0xFFBFDBFE),
-                fg: const Color(0xFF1D4ED8),
+                bg: AppColors.transferSoft,
+                border: AppColors.transferLine,
+                fg: AppColors.transferBlue,
                 onTap: _handlePasteSms,
               ),
             ),
@@ -258,7 +258,7 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: AppColors.indigoStart,
+              color: AppColors.brandFill,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -278,7 +278,7 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                         : _liveTranscript,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12.5,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 2,
@@ -294,9 +294,9 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -306,7 +306,7 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                   controller: _manualController,
                   maxLines: 3,
                   minLines: 2,
-                  style: const TextStyle(fontSize: 13),
+                  style: const TextStyle(fontSize: AppText.label),
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: bn
@@ -316,8 +316,9 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: 6,
                   children: <Widget>[
                     TextButton(
                       onPressed: () => setState(() {
@@ -326,7 +327,6 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                       }),
                       child: Text(bn ? 'বন্ধ করুন' : 'Close'),
                     ),
-                    const SizedBox(width: 6),
                     FilledButton.icon(
                       key: const Key('smart_parse_submit_btn'),
                       onPressed: () {
@@ -335,7 +335,7 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                         }
                       },
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.indigoStart,
+                        backgroundColor: AppColors.brandFill,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -349,7 +349,7 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
                       label: Text(
                         bn ? 'অটো ফিলাপ' : 'Auto-fill',
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -364,8 +364,8 @@ class _SmartEntryPillBarState extends State<SmartEntryPillBar> {
           const SizedBox(height: 6),
           Text(
             _statusHint!,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: AppText.small,
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
@@ -428,7 +428,7 @@ class _SmartPillButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
@@ -493,9 +493,9 @@ class _DetectedChipsStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: AppColors.incomeSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        border: Border.all(color: AppColors.incomeLine),
       ),
       child: Row(
         children: <Widget>[
@@ -511,15 +511,15 @@ class _DetectedChipsStrip extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
+                        color: AppColors.incomeSoft,
                         borderRadius: BorderRadius.circular(7),
                       ),
                       child: Text(
                         text,
-                        style: const TextStyle(
-                          fontSize: 11,
+                        style: TextStyle(
+                          fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF166534),
+                          color: AppColors.incomeGreen,
                         ),
                       ),
                     ),
@@ -532,10 +532,10 @@ class _DetectedChipsStrip extends StatelessWidget {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             onPressed: onDismiss,
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: 16,
-              color: Color(0xFF166534),
+              color: AppColors.incomeGreen,
             ),
           ),
         ],

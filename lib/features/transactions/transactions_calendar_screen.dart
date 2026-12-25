@@ -130,8 +130,8 @@ class TransactionsCalendarScreen extends ConsumerWidget {
                                     child: Center(
                                       child: Text(
                                         w,
-                                        style: const TextStyle(
-                                          fontSize: 11,
+                                        style: TextStyle(
+                                          fontSize: AppText.caption,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.textSecondary,
                                         ),
@@ -239,7 +239,7 @@ class TransactionsCalendarScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     s.isBengali ? 'এই দিনে কোনো লেনদেন নেই' : 'No transactions on this day',
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               for (final JournalEntrySummary e in list)
@@ -313,7 +313,7 @@ class _DayCell extends StatelessWidget {
     return Material(
       color: spent
           ? AppColors.expenseRed.withValues(alpha: a)
-          : AppColors.canvasTop,
+          : AppColors.surfaceMuted,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         key: Key('calendar_day_$day'),
@@ -333,7 +333,7 @@ class _DayCell extends StatelessWidget {
               Text(
                 PaisaFormatter.toLocalizedDigits('$day', locale),
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w700,
                   color: dark ? Colors.white : AppColors.textPrimary,
                 ),
@@ -344,7 +344,7 @@ class _DayCell extends StatelessWidget {
                   child: Text(
                     hide ? '••' : compactTaka(totalPaisa, locale),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppText.caption,
                       fontWeight: FontWeight.w700,
                       color: dark ? Colors.white : AppColors.expenseRed,
                     ),

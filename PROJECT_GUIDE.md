@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.7** (build 58), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.7 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.7/family-finance-1.5.7.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.8** (build 59), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.8 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.8/family-finance-1.5.8.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1071,3 +1071,14 @@ Template for new entries:
 - Sign-out removes the device from the server first (`beforeSignOut` in `auth_repository.dart`), on Android too.
 - Server: migration 0055 (`direct_push_queue`, `send_test_push`, `_queue_web_date_reminders`, daily cron at 9:00 Dhaka) and Edge Function `direct-push` (no JWT, no input, only sends queued rows). Bill, dues and warranty dates go to web devices only; Android schedules its own.
 - A real push was received in a test Chrome. Not tried on an iPhone.
+
+### 2026-12-25 — Dark mode and design polish (#26), v1.5.8
+**Prompt (summary):** owner picked dark mode sample 1 (black).
+**What was done:** dark mode on every screen. It follows the phone; Settings > Theme can fix it to light or dark (saved on the device).
+- `AppColors` names are getters that switch with `AppColors.dark`. Never keep one in a `const`, `final` or `static` field; `test/dark_mode_test.dart` checks this and the text contrast.
+- `*Fill` colours go behind white text; the plain names (`incomeGreen`, `expenseRed`, ...) are for text and icons. For a user or category colour use `AppColors.readable(c)` as text and `AppColors.filled(c)` behind white text.
+- Text sizes come from the seven `AppText` sizes, not numbers.
+- `AppearanceScope` (`lib/core/theme/appearance.dart`) wraps the app and repaints everything when the theme changes.
+- Home shortcut icons are all teal in light mode too.
+- Checked with the demo build in Chrome at 360 px, both themes. Not seen: a real phone, the login screen, and screens that need the server (year review, member limits, iPhone shortcut).
+- No server change apart from `app_remote_config`.

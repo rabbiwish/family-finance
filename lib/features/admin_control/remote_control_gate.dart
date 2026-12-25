@@ -59,8 +59,8 @@ class RemoteControlGate extends ConsumerWidget {
       return _GateScaffold(
         key: const Key('maintenance_gate_screen'),
         icon: Icons.engineering_rounded,
-        iconBg: const Color(0xFFFEF3C7),
-        iconColor: const Color(0xFFD97706),
+        iconBg: AppColors.warningSoft,
+        iconColor: AppColors.warningBright,
         title: isBn ? config.maintenanceTitleBn : config.maintenanceTitleEn,
         message: isBn
             ? config.maintenanceMessageBn
@@ -86,7 +86,7 @@ class RemoteControlGate extends ConsumerWidget {
       return _GateScaffold(
         key: const Key('force_update_gate_screen'),
         icon: Icons.system_update_rounded,
-        iconBg: const Color(0xFFE3F2EF),
+        iconBg: AppColors.tealSoft,
         iconColor: AppColors.indigoStart,
         title: isBn ? 'নতুন আপডেট প্রয়োজন' : 'App Update Required',
         message: isBn
@@ -128,7 +128,7 @@ class RemoteControlGate extends ConsumerWidget {
         children: <Widget>[
           Material(
             key: const Key('maintenance_admin_bypass_banner'),
-            color: const Color(0xFFD97706),
+            color: AppColors.warningFill,
             child: SafeArea(
               bottom: false,
               child: Container(
@@ -144,7 +144,7 @@ class RemoteControlGate extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11.5,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -281,21 +281,21 @@ class RemoteAnnouncementBanner extends StatelessWidget {
     final (Color bg, Color fg, Color border, IconData icon) =
         switch (config.announcementType) {
       AnnouncementType.success => (
-          const Color(0xFFECFDF5),
-          const Color(0xFF047857),
-          const Color(0xFFA7F3D0),
+          AppColors.incomeSoft,
+          AppColors.incomeGreen,
+          AppColors.incomeLine,
           Icons.campaign_rounded,
         ),
       AnnouncementType.warning => (
-          const Color(0xFFFFFBEB),
-          const Color(0xFFB45309),
-          const Color(0xFFFDE68A),
+          AppColors.warningSoft,
+          AppColors.warningText,
+          AppColors.warningLine,
           Icons.warning_amber_rounded,
         ),
       AnnouncementType.info => (
-          const Color(0xFFE6F4F1),
+          AppColors.tealSoft,
           AppColors.indigoStart,
-          const Color(0xFF99F6E4),
+          AppColors.tealLine,
           Icons.notifications_active_rounded,
         ),
     };
@@ -315,7 +315,7 @@ class RemoteAnnouncementBanner extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.8),
+              color: AppColors.cardWhite.withValues(alpha: 0.8),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: fg, size: 20),
@@ -329,7 +329,7 @@ class RemoteAnnouncementBanner extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: fg,
                     ),
@@ -339,7 +339,7 @@ class RemoteAnnouncementBanner extends StatelessWidget {
                   Text(
                     body,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppText.label,
                       height: 1.4,
                       color: fg.withValues(alpha: 0.92),
                     ),
@@ -401,10 +401,10 @@ class _SoftUpdateBannerState extends ConsumerState<SoftUpdateBanner> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFE3F2EF),
+              color: AppColors.tealSoft,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.system_update_alt_rounded,
               color: AppColors.indigoStart,
               size: 20,
@@ -419,8 +419,8 @@ class _SoftUpdateBannerState extends ConsumerState<SoftUpdateBanner> {
                   widget.isBengali
                       ? 'নতুন আপডেট পাওয়া যাচ্ছে (v$versionLabel)'
                       : 'Update available (v$versionLabel)',
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -429,8 +429,8 @@ class _SoftUpdateBannerState extends ConsumerState<SoftUpdateBanner> {
                   widget.isBengali
                       ? 'এক ক্লিকে অ্যাপের ভেতর থেকেই আপডেট করুন'
                       : 'Tap Update to download and install in-app',
-                  style: const TextStyle(
-                    fontSize: 11.5,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     color: AppColors.textSecondary,
                   ),
                 ),

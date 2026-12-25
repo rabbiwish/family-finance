@@ -84,7 +84,7 @@ class MainShellScaffold extends ConsumerWidget {
                 : '${strings.quickAddLabel} is coming soon',
           ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.indigoStart,
+          backgroundColor: AppColors.brandFill,
         ),
       );
   }
@@ -286,7 +286,7 @@ class _FloatingNavTab extends StatelessWidget {
                 label,
                 maxLines: 1,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppText.caption,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: color,
                 ),
@@ -324,15 +324,15 @@ class _CenterQuickEntryFab extends StatelessWidget {
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
+                colors: <Color>[AppColors.brandFill, AppColors.brandFillEnd],
               ),
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.cardWhite, width: 3),
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: AppColors.indigoStart.withValues(alpha: 0.42),
+                  color: AppColors.shadowTint.withValues(alpha: 0.42),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),

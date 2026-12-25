@@ -361,8 +361,8 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                     child: child ??
                         Text(
                           label,
-                          style: const TextStyle(
-                            fontSize: 24,
+                          style: TextStyle(
+                            fontSize: AppText.heading,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -381,7 +381,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         );
 
     return Material(
-      color: AppColors.canvasTop,
+      color: AppColors.surfaceMuted,
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -392,7 +392,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                 key: const Key('app_lock_screen'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.lock_rounded,
                     size: 44,
                     color: AppColors.indigoStart,
@@ -428,7 +428,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: i < _pin.length
-                                ? AppColors.indigoStart
+                                ? AppColors.brandFill
                                 : (i < 4
                                     ? AppColors.borderSubtle
                                     : AppColors.borderSubtle.withValues(alpha: 0.4)),
@@ -450,7 +450,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                           '',
                           k: const Key('app_lock_biometric'),
                           onTap: _tryBiometric,
-                          child: const Icon(
+                          child: Icon(
                             Icons.fingerprint_rounded,
                             size: 30,
                             color: AppColors.indigoStart,
@@ -461,7 +461,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                           '',
                           k: const Key('app_lock_ok'),
                           onTap: () => _submit(s),
-                          child: const Icon(
+                          child: Icon(
                             Icons.check_rounded,
                             size: 28,
                             color: AppColors.indigoStart,
@@ -476,7 +476,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                             _pin = _pin.substring(0, _pin.length - 1);
                           }
                         }),
-                        child: const Icon(
+                        child: Icon(
                           Icons.backspace_outlined,
                           color: AppColors.textSecondary,
                         ),

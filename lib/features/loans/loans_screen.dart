@@ -248,6 +248,7 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
                                 icon: const Icon(Icons.south_west_rounded, size: 18),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
                                 ),
                                 label: Text(tr(s, 'নতুন লোন নেওয়া', 'Borrow money')),
                               ),
@@ -346,7 +347,7 @@ class _LoanTile extends StatelessWidget {
     final Color dueColor = status.isOverdue
         ? AppColors.expenseRed
         : (!status.installmentPaid && status.daysToDue <= 3
-            ? const Color(0xFFD97706)
+            ? AppColors.warningBright
             : AppColors.textSecondary);
     final String rate = loan.ratePercent > 0
         ? ' · ${PaisaFormatter.toLocalizedDigits(formatPercent(loan.ratePercent), locale)}%'

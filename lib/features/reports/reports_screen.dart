@@ -186,7 +186,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     : 'Unable to generate or share PDF. Please try again.',
               ),
               behavior: SnackBarBehavior.floating,
-              backgroundColor: AppColors.expenseRed,
+              backgroundColor: AppColors.expenseFill,
             ),
           );
       }
@@ -429,7 +429,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 50),
-                  side: const BorderSide(color: AppColors.indigoStart),
+                  side: BorderSide(color: AppColors.indigoStart),
                   foregroundColor: AppColors.indigoStart,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -517,7 +517,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           decoration: AppTheme.elevatedCardDecoration(radius: 22),
           child: Column(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 color: AppColors.expenseRed,
                 size: 32,
@@ -551,7 +551,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         decoration: AppTheme.elevatedCardDecoration(radius: 22),
         child: Column(
           children: <Widget>[
-            const CircularProgressIndicator(color: AppColors.indigoStart),
+            CircularProgressIndicator(color: AppColors.indigoStart),
             const SizedBox(height: 12),
             Text(
               strings.loading,
@@ -619,7 +619,7 @@ class _ReportsHeader extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isLocked!
-                              ? const Color(0xFFFEF3C7)
+                              ? AppColors.warningSoft
                               : AppColors.incomeSoft,
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -632,7 +632,7 @@ class _ReportsHeader extends StatelessWidget {
                                   : Icons.lock_open_rounded,
                               size: 12,
                               color: isLocked!
-                                  ? const Color(0xFFB45309)
+                                  ? AppColors.warningText
                                   : AppColors.incomeGreen,
                             ),
                             const SizedBox(width: 4),
@@ -641,10 +641,10 @@ class _ReportsHeader extends StatelessWidget {
                                   ? strings.statusLocked
                                   : strings.statusOpen,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w700,
                                 color: isLocked!
-                                    ? const Color(0xFF92400E)
+                                    ? AppColors.warningText
                                     : AppColors.incomeGreen,
                               ),
                             ),
@@ -682,7 +682,7 @@ class _ReportsHeader extends StatelessWidget {
                   : const Icon(Icons.picture_as_pdf_outlined, size: 17),
               label: Text(
                 strings.downloadPdf,
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: AppText.label),
               ),
             ),
           ],
@@ -729,7 +729,7 @@ class _ReportsHeader extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              const Icon(
+                              Icon(
                                 Icons.calendar_today_rounded,
                                 size: 13,
                                 color: AppColors.indigoStart,
@@ -740,8 +740,8 @@ class _ReportsHeader extends StatelessWidget {
                                   monthLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
+                                  style: TextStyle(
+                                    fontSize: AppText.label,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textPrimary,
                                   ),
@@ -816,7 +816,7 @@ class _ReportsHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.pie_chart_outline_rounded,
                       size: 16,
                       color: AppColors.indigoStart,
@@ -826,14 +826,14 @@ class _ReportsHeader extends StatelessWidget {
                       strings.isBengali
                           ? 'বাজেট ও প্রোজেক্ট'
                           : 'Budgets & Projects',
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w700,
                         color: AppColors.indigoStart,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
                       size: 16,
                       color: AppColors.indigoStart,
@@ -901,7 +901,7 @@ class _CumulativeKpiCard extends StatelessWidget {
           Text(
             strings.netWorthLabel,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: AppText.body,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.88),
             ),
@@ -918,7 +918,7 @@ class _CumulativeKpiCard extends StatelessWidget {
                 hideAmount: hideAmount,
               ),
               style: const TextStyle(
-                fontSize: 30,
+                fontSize: AppText.display,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
                 letterSpacing: -0.4,
@@ -954,7 +954,7 @@ class _CumulativeKpiCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
@@ -1053,7 +1053,7 @@ class _KpiTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppText.caption,
               color: Colors.white.withValues(alpha: 0.80),
             ),
           ),
@@ -1064,7 +1064,7 @@ class _KpiTile extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -1132,7 +1132,7 @@ class _BudgetVsActualCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: hideAmount
-                      ? AppColors.canvasBottom
+                      ? AppColors.track
                       : planningProgressSoftColor(usedPercent),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -1141,7 +1141,7 @@ class _BudgetVsActualCard extends StatelessWidget {
                       ? '••%'
                       : '${_formatPct(usedPercent)} ${strings.isBengali ? 'ব্যবহৃত' : 'used'}',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                     color: hideAmount ? AppColors.textSecondary : statusColor,
                   ),
@@ -1242,8 +1242,8 @@ class _BudgetVsActualCard extends StatelessWidget {
                             cat.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -1255,8 +1255,8 @@ class _BudgetVsActualCard extends StatelessWidget {
                             cat.hasBudget ? '$spentStr / $budgetStr' : spentStr,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: TextStyle(
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textSecondary,
                             ),
@@ -1271,14 +1271,14 @@ class _BudgetVsActualCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: hideAmount
-                                  ? AppColors.canvasBottom
+                                  ? AppColors.track
                                   : planningProgressSoftColor(cat.usedPercent),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               hideAmount ? '••%' : _formatPct(cat.usedPercent),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w700,
                                 color: hideAmount
                                     ? AppColors.textSecondary
@@ -1316,7 +1316,7 @@ class _BudgetVsActualCard extends StatelessWidget {
               label: Text(
                 strings.isBengali ? 'বাজেট পরিচালনা করুন' : 'Manage Budgets',
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1329,12 +1329,12 @@ class _BudgetVsActualCard extends StatelessWidget {
 }
 
 class _BudgetMetricColumn extends StatelessWidget {
-  const _BudgetMetricColumn({
+  _BudgetMetricColumn({
     required this.label,
     required this.value,
-    this.valueColor = AppColors.textPrimary,
+    Color? valueColor,
     this.crossAxisAlignment = CrossAxisAlignment.start,
-  });
+  }) : valueColor = valueColor ?? AppColors.textPrimary;
 
   final String label;
   final String value;
@@ -1353,7 +1353,7 @@ class _BudgetMetricColumn extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: AppText.small, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         FittedBox(
@@ -1362,7 +1362,7 @@ class _BudgetMetricColumn extends StatelessWidget {
           child: Text(
             value,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: valueColor,
             ),
@@ -1435,7 +1435,7 @@ class _CategoryProgressCard extends StatelessWidget {
                   hideAmount: hideAmount,
                 ),
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: AppText.body,
                   fontWeight: FontWeight.w700,
                   color: hideAmount
                       ? AppColors.textSecondary
@@ -1496,8 +1496,8 @@ class _CategoryProgressCard extends StatelessWidget {
                               item.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
+                              style: TextStyle(
+                                fontSize: AppText.body,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
@@ -1511,8 +1511,8 @@ class _CategoryProgressCard extends StatelessWidget {
                               locale: locale,
                               hideAmount: hideAmount,
                             ),
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                             ),
@@ -1530,7 +1530,7 @@ class _CategoryProgressCard extends StatelessWidget {
                             child: Text(
                               _formatPercent(item.amountPaisa),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w700,
                                 color: color,
                               ),
@@ -1544,7 +1544,7 @@ class _CategoryProgressCard extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: ratio,
                           minHeight: 8,
-                          backgroundColor: AppColors.canvasBottom,
+                          backgroundColor: AppColors.track,
                           valueColor: AlwaysStoppedAnimation<Color>(color),
                         ),
                       ),
@@ -1618,8 +1618,8 @@ class _MemberSummaryCard extends StatelessWidget {
                                   member.displayName.isNotEmpty
                                       ? member.displayName.characters.first
                                       : '?',
-                                  style: const TextStyle(
-                                    fontSize: 13,
+                                  style: TextStyle(
+                                    fontSize: AppText.label,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.indigoStart,
                                   ),
@@ -1633,8 +1633,8 @@ class _MemberSummaryCard extends StatelessWidget {
                                   children: <Widget>[
                                     Text(
                                       member.displayName,
-                                      style: const TextStyle(
-                                        fontSize: 14,
+                                      style: TextStyle(
+                                        fontSize: AppText.body,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.textPrimary,
                                       ),
@@ -1642,8 +1642,8 @@ class _MemberSummaryCard extends StatelessWidget {
                                     if (!member.isActive)
                                       Text(
                                         strings.formerMemberTag,
-                                        style: const TextStyle(
-                                          fontSize: 12,
+                                        style: TextStyle(
+                                          fontSize: AppText.small,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -1694,8 +1694,8 @@ class _MemberSummaryCard extends StatelessWidget {
                               '${PaisaFormatter.format(member.internalTransferSentPaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} · '
                               '${strings.isBengali ? 'প্রাপ্ত' : 'Received'} '
                               '${PaisaFormatter.format(member.internalTransferReceivedPaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)}',
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -1748,8 +1748,8 @@ class _MemberAmountPill extends StatelessWidget {
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: AppText.caption,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1760,7 +1760,7 @@ class _MemberAmountPill extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -1930,7 +1930,7 @@ class _BalanceSheetCard extends StatelessWidget {
                         : strings.unbalancedBadge,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w700,
                       color: report.isBalanced
                           ? AppColors.incomeGreen
@@ -1988,8 +1988,8 @@ class _BalanceGroup extends StatelessWidget {
         children: <Widget>[
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               fontWeight: FontWeight.w700,
               color: AppColors.indigoStart,
             ),
@@ -2009,8 +2009,8 @@ class _BalanceGroup extends StatelessWidget {
                           acc.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: TextStyle(
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
                           ),
@@ -2018,8 +2018,8 @@ class _BalanceGroup extends StatelessWidget {
                         if (owner.isNotEmpty)
                           Text(
                             owner,
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -2035,7 +2035,7 @@ class _BalanceGroup extends StatelessWidget {
                       hideAmount: hideAmount,
                     ),
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: hideAmount
                           ? AppColors.textSecondary
@@ -2055,11 +2055,11 @@ class _BalanceGroup extends StatelessWidget {
 }
 
 class _EquationLine extends StatelessWidget {
-  const _EquationLine({
+  _EquationLine({
     required this.label,
     required this.value,
-    this.valueColor = AppColors.textPrimary,
-  });
+    Color? valueColor,
+  }) : valueColor = valueColor ?? AppColors.textPrimary;
 
   final String label;
   final String value;
@@ -2082,7 +2082,7 @@ class _EquationLine extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: AppText.body,
             fontWeight: FontWeight.w700,
             color: valueColor,
           ),
@@ -2102,27 +2102,27 @@ class _OfflineCacheBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+          color: AppColors.warningLine.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.cloud_off_rounded,
             size: 18,
-            color: Color(0xFFB45309),
+            color: AppColors.warningText,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF92400E),
+                color: AppColors.warningText,
               ),
             ),
           ),
@@ -2167,7 +2167,7 @@ class _PeriodSelector extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: BoxDecoration(
                     color: p == period
-                        ? AppColors.indigoStart
+                        ? AppColors.brandFill
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -2177,7 +2177,7 @@ class _PeriodSelector extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w700,
                       color: p == period
                           ? Colors.white

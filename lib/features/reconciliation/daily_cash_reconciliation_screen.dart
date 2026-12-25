@@ -615,7 +615,7 @@ class _Step1SetupCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isDateLocked
                         ? AppColors.expenseSoft
-                        : AppColors.canvasTop,
+                        : AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: isDateLocked
@@ -637,7 +637,7 @@ class _Step1SetupCard extends StatelessWidget {
                       Text(
                         formatPlanningDate(entryDate, strings, locale),
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w600,
                           color: isDateLocked
                               ? AppColors.expenseRed
@@ -653,8 +653,8 @@ class _Step1SetupCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             strings.reconcileSelectAccount,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -686,8 +686,8 @@ class _Step1SetupCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? AppColors.indigoStart
-                          : AppColors.canvasTop,
+                          ? AppColors.brandFill
+                          : AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: selected
@@ -711,7 +711,7 @@ class _Step1SetupCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: AppText.label,
                               fontWeight: selected
                                   ? FontWeight.w600
                                   : FontWeight.w500,
@@ -731,8 +731,8 @@ class _Step1SetupCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 '${strings.reconcileLedgerBalanceHint}: ${PaisaFormatter.format(selectedAccount!.balancePaisa, symbol: symbol, locale: locale)}',
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
                 ),
@@ -810,8 +810,8 @@ class _Step1SetupCard extends StatelessWidget {
             const SizedBox(height: 12),
             _SubtleInfoPill(
               icon: Icons.lock_clock_rounded,
-              color: const Color(0xFFB45309),
-              background: const Color(0xFFFEF3C7),
+              color: AppColors.warningText,
+              background: AppColors.warningSoft,
               message: strings.reconcilePartialSaveLockHint,
             ),
           ],
@@ -863,8 +863,8 @@ class _BalanceInputColumn extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 13,
+          style: TextStyle(
+            fontSize: AppText.label,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -875,16 +875,16 @@ class _BalanceInputColumn extends StatelessWidget {
           controller: controller,
           enabled: enabled,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(
-            fontSize: 16,
+          style: TextStyle(
+            fontSize: AppText.title,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
           decoration: InputDecoration(
             suffixIcon: enabled ? CalculatorButton(controller: controller) : null,
             prefixText: '$symbol ',
-            prefixStyle: const TextStyle(
-              fontSize: 16,
+            prefixStyle: TextStyle(
+              fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: AppColors.indigoStart,
             ),
@@ -899,8 +899,8 @@ class _BalanceInputColumn extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             errorText!,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: AppText.caption,
               fontWeight: FontWeight.w600,
               color: AppColors.expenseRed,
             ),
@@ -1043,7 +1043,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
                       child: Text(
                         strings.reconcileRemainingLabel,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w600,
                           color: badge.fg,
                         ),
@@ -1054,7 +1054,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
                       Text(
                         badge.amountText,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w800,
                           color: badge.fg,
                         ),
@@ -1066,7 +1066,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
                 Text(
                   badge.message,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: badge.fg,
                   ),
@@ -1079,8 +1079,8 @@ class _Step2StatusHeroCard extends StatelessWidget {
             _SubtleInfoPill(
               key: const Key('reconcile_already_balanced_pill'),
               icon: Icons.check_circle_outline_rounded,
-              color: const Color(0xFF047857),
-              background: const Color(0xFFD1FAE5),
+              color: AppColors.incomeGreen,
+              background: AppColors.incomeSoft,
               message: strings.reconcileAlreadyBalancedMessage,
             ),
           ],
@@ -1099,7 +1099,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
   }) _resolveBadgeStyle(ReconciliationCalculation? current) {
     if (current == null) {
       return (
-        bg: AppColors.canvasTop,
+        bg: AppColors.surfaceMuted,
         border: AppColors.borderSubtle,
         fg: AppColors.textSecondary,
         icon: Icons.calculate_outlined,
@@ -1109,9 +1109,9 @@ class _Step2StatusHeroCard extends StatelessWidget {
     }
     if (current.isReconciled) {
       return (
-        bg: const Color(0xFFD1FAE5),
-        border: const Color(0xFF10B981).withValues(alpha: 0.45),
-        fg: const Color(0xFF065F46),
+        bg: AppColors.incomeSoft,
+        border: AppColors.incomeLine.withValues(alpha: 0.45),
+        fg: AppColors.incomeGreen,
         icon: Icons.check_circle_rounded,
         message: strings.reconcileBalancedBadge,
         amountText: PaisaFormatter.format(0, symbol: symbol, locale: locale),
@@ -1126,7 +1126,7 @@ class _Step2StatusHeroCard extends StatelessWidget {
       return (
         bg: AppColors.expenseSoft,
         border: AppColors.expenseRed.withValues(alpha: 0.45),
-        fg: const Color(0xFFB91C1C),
+        fg: AppColors.expenseRed,
         icon: Icons.warning_rounded,
         message: strings.reconcileShortageBadge(formatted),
         amountText: formatted,
@@ -1139,9 +1139,9 @@ class _Step2StatusHeroCard extends StatelessWidget {
       showSign: true,
     );
     return (
-      bg: const Color(0xFFFEF3C7),
-      border: const Color(0xFFF59E0B).withValues(alpha: 0.5),
-      fg: const Color(0xFF92400E),
+      bg: AppColors.warningSoft,
+      border: AppColors.warningLine.withValues(alpha: 0.5),
+      fg: AppColors.warningText,
       icon: Icons.info_rounded,
       message: strings.reconcileSurplusBadge(formatted),
       amountText: formatted,
@@ -1165,7 +1165,7 @@ class _MetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -1176,8 +1176,8 @@ class _MetricTile extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -1189,7 +1189,7 @@ class _MetricTile extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
                 color: valueColor,
               ),
@@ -1256,8 +1256,8 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                     items.length.toString(),
                     locale,
                   ),
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                     color: AppColors.indigoStart,
                   ),
@@ -1274,7 +1274,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                 onPressed: hasExpenseCategories ? onAddExpense : null,
                 style: OutlinedButton.styleFrom(
                   backgroundColor: AppColors.expenseSoft.withValues(alpha: 0.55),
-                  foregroundColor: const Color(0xFFB91C1C),
+                  foregroundColor: AppColors.expenseRed,
                   side: BorderSide(
                     color: AppColors.expenseRed.withValues(alpha: 0.35),
                   ),
@@ -1288,7 +1288,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                   child: Text(
                     strings.reconcileAddExpense,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1302,7 +1302,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                 onPressed: hasIncomeCategories ? onAddIncome : null,
                 style: OutlinedButton.styleFrom(
                   backgroundColor: AppColors.incomeSoft.withValues(alpha: 0.6),
-                  foregroundColor: const Color(0xFF047857),
+                  foregroundColor: AppColors.incomeGreen,
                   side: BorderSide(
                     color: AppColors.incomeGreen.withValues(alpha: 0.35),
                   ),
@@ -1316,7 +1316,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                   child: Text(
                     strings.reconcileAddIncome,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1339,7 +1339,7 @@ class _Step3MissingTransactionsSection extends StatelessWidget {
                     color: AppColors.indigoStart.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.playlist_add_check_rounded,
                     color: AppColors.indigoStart,
                     size: 22,
@@ -1454,8 +1454,8 @@ class _DraftItemTile extends StatelessWidget {
                   item.categoryName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -1480,7 +1480,7 @@ class _DraftItemTile extends StatelessWidget {
                       child: Text(
                         isIncome ? strings.filterIncome : strings.filterExpense,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                           color: amountColor,
                         ),
@@ -1493,15 +1493,15 @@ class _DraftItemTile extends StatelessWidget {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD1FAE5),
+                          color: AppColors.incomeSoft,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           strings.reconcilePostedTag,
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF065F46),
+                            color: AppColors.incomeGreen,
                           ),
                         ),
                       ),
@@ -1510,8 +1510,8 @@ class _DraftItemTile extends StatelessWidget {
                         item.description.trim(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -1527,7 +1527,7 @@ class _DraftItemTile extends StatelessWidget {
               Text(
                 signedAmount,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: AppText.body,
                   fontWeight: FontWeight.w700,
                   color: amountColor,
                 ),
@@ -1546,7 +1546,7 @@ class _DraftItemTile extends StatelessWidget {
                       ),
                       tooltip: strings.edit,
                       onPressed: onEdit,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.edit_outlined,
                         size: 17,
                         color: AppColors.textSecondary,
@@ -1562,7 +1562,7 @@ class _DraftItemTile extends StatelessWidget {
                       ),
                       tooltip: strings.cancel,
                       onPressed: onDelete,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
                         size: 17,
                         color: AppColors.expenseRed,
@@ -1597,7 +1597,7 @@ class _BottomReviewCtaBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
         color: AppColors.cardWhite,
-        border: const Border(top: BorderSide(color: AppColors.borderSubtle)),
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: AppColors.navyHeader.withValues(alpha: 0.05),
@@ -1616,10 +1616,10 @@ class _BottomReviewCtaBar extends StatelessWidget {
               Text(
                 strings.reconcileAlreadyBalancedMessage,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF047857),
+                  color: AppColors.incomeGreen,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1667,7 +1667,7 @@ class _SubtleInfoPill extends StatelessWidget {
             child: Text(
               message,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -1821,8 +1821,8 @@ class _ReconciliationDraftItemSheetState
         children: <Widget>[
           Text(
             widget.strings.categoryLabel,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1839,8 +1839,8 @@ class _ReconciliationDraftItemSheetState
           const SizedBox(height: 12),
           Text(
             widget.strings.amountLabel,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppText.label,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
@@ -1850,16 +1850,16 @@ class _ReconciliationDraftItemSheetState
             key: const Key('reconcile_item_amount_input'),
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(
-              fontSize: 18,
+            style: TextStyle(
+              fontSize: AppText.heading,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               suffixIcon: CalculatorButton(controller: _amountController),
               prefixText: '${widget.currencySymbol} ',
-              prefixStyle: const TextStyle(
-                fontSize: 18,
+              prefixStyle: TextStyle(
+                fontSize: AppText.heading,
                 fontWeight: FontWeight.w700,
                 color: AppColors.indigoStart,
               ),
@@ -1874,7 +1874,7 @@ class _ReconciliationDraftItemSheetState
                 key: const Key('reconcile_fill_remaining_btn'),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                avatar: const Icon(
+                avatar: Icon(
                   Icons.auto_fix_high_rounded,
                   size: 15,
                   color: AppColors.indigoStart,
@@ -1894,8 +1894,8 @@ class _ReconciliationDraftItemSheetState
                       locale: widget.locale,
                     ),
                   ),
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                     color: AppColors.indigoStart,
                   ),
@@ -2072,7 +2072,7 @@ class _ReconciliationConfirmSheetState
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -2139,7 +2139,7 @@ class _ReconciliationConfirmSheetState
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: AppColors.canvasTop,
+                            color: AppColors.surfaceMuted,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppColors.borderSubtle),
                           ),
@@ -2187,7 +2187,7 @@ class _ReconciliationConfirmSheetState
                                     '${widget.strings.reconcileCalculatedClosing} = ${widget.strings.reconcileActualClosing}',
                                 value:
                                     '${fmt(widget.calc.calculatedClosingPaisa)} = ${fmt(widget.calc.closingPaisa)} ✓',
-                                valueColor: const Color(0xFF065F46),
+                                valueColor: AppColors.incomeGreen,
                                 bold: true,
                               ),
                             ],
@@ -2199,8 +2199,8 @@ class _ReconciliationConfirmSheetState
                             widget.items.length,
                             widget.locale,
                           ),
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -2212,7 +2212,7 @@ class _ReconciliationConfirmSheetState
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.canvasTop,
+                            color: AppColors.surfaceMuted,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppColors.borderSubtle),
                           ),
@@ -2279,8 +2279,8 @@ class _ReconciliationConfirmSheetState
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
+                                                  style: TextStyle(
+                                                    fontSize: AppText.body,
                                                     fontWeight: FontWeight.w600,
                                                     color: AppColors.textPrimary,
                                                   ),
@@ -2303,7 +2303,7 @@ class _ReconciliationConfirmSheetState
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      fontSize: 12,
+                                                      fontSize: AppText.small,
                                                       fontWeight: alreadyPosted
                                                           ? FontWeight.w600
                                                           : FontWeight.w400,
@@ -2322,7 +2322,7 @@ class _ReconciliationConfirmSheetState
                                           Text(
                                             amountText,
                                             style: TextStyle(
-                                              fontSize: 14,
+                                              fontSize: AppText.body,
                                               fontWeight: FontWeight.w700,
                                               color: isIncome
                                                   ? AppColors.incomeGreen
@@ -2346,7 +2346,7 @@ class _ReconciliationConfirmSheetState
                 ),
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.cardWhite,
                     border: Border(
                       top: BorderSide(color: AppColors.borderSubtle),
@@ -2362,8 +2362,8 @@ class _ReconciliationConfirmSheetState
                           const SizedBox(height: 8),
                           _SubtleInfoPill(
                             icon: Icons.check_circle_outline_rounded,
-                            color: const Color(0xFF92400E),
-                            background: const Color(0xFFFEF3C7),
+                            color: AppColors.warningText,
+                            background: AppColors.warningSoft,
                             message: widget.strings.reconcilePartialFailureHint(
                               postedCount,
                               widget.items.length,
@@ -2400,12 +2400,12 @@ class _ReconciliationConfirmSheetState
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
+  _SummaryRow({
     required this.label,
     required this.value,
-    this.valueColor = AppColors.textPrimary,
+    Color? valueColor,
     this.bold = false,
-  });
+  }) : valueColor = valueColor ?? AppColors.textPrimary;
 
   final String label;
   final String value;
@@ -2421,7 +2421,7 @@ class _SummaryRow extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppText.label,
               fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
               color: bold ? AppColors.textPrimary : AppColors.textSecondary,
             ),

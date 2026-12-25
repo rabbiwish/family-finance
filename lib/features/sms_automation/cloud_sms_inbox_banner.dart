@@ -43,13 +43,13 @@ class CloudSmsInboxBanner extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFECFDF5),
+            color: AppColors.incomeSoft,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF6EE7B7)),
+            border: Border.all(color: AppColors.incomeLine),
           ),
           child: Row(
             children: <Widget>[
-              const Text('📲', style: TextStyle(fontSize: 20)),
+              const Text('📲', style: TextStyle(fontSize: AppText.heading)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -59,8 +59,8 @@ class CloudSmsInboxBanner extends ConsumerWidget {
                       bn
                           ? '$countStrটি নতুন ব্যাংক/বিকাশ SMS'
                           : '$countStr new Bank/bKash SMS',
-                      style: const TextStyle(
-                        fontSize: 13.5,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                         color: AppColors.indigoStart,
                       ),
@@ -69,8 +69,8 @@ class CloudSmsInboxBanner extends ConsumerWidget {
                       bn
                           ? 'এখানেই রিভিউ, এডিট বা ১-ট্যাপে লেজারে যোগ করুন'
                           : 'Tap to review, edit, or add to ledger right here',
-                      style: const TextStyle(
-                        fontSize: 11.5,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -81,13 +81,13 @@ class CloudSmsInboxBanner extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.indigoStart,
+                  color: AppColors.brandFill,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   bn ? 'রিভিউ ›' : 'Review ›',
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -384,13 +384,13 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                       // Option 1: Premium Emerald Header with live Amount & SMS Quote
                       Container(
                         padding: const EdgeInsets.fromLTRB(18, 12, 14, 16),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: <Color>[
-                              Color(0xFF064E3B),
-                              Color(0xFF0B6E5F),
+                              AppColors.heroDeep,
+                              AppColors.heroStart,
                             ],
                           ),
                         ),
@@ -416,7 +416,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                         ? '✨ SMS এন্ট্রি এডিট'
                                         : '✨ Edit SMS Entry',
                                     style: const TextStyle(
-                                      fontSize: 16,
+                                      fontSize: AppText.title,
                                       fontWeight: FontWeight.w800,
                                       color: Colors.white,
                                     ),
@@ -429,7 +429,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                     locale: locale,
                                   ),
                                   style: const TextStyle(
-                                    fontSize: 18,
+                                    fontSize: AppText.heading,
                                     fontWeight: FontWeight.w800,
                                     color: Color(0xFFFDE68A),
                                   ),
@@ -466,7 +466,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: AppText.small,
                                   color: Colors.white,
                                   height: 1.35,
                                 ),
@@ -485,7 +485,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                             Container(
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE2E8F0),
+                                color: AppColors.borderSubtle,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
@@ -505,7 +505,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: kind == TxKind.expense
-                                              ? AppColors.expenseRed
+                                              ? AppColors.expenseFill
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(9),
@@ -514,7 +514,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           bn ? 'খরচ' : 'Expense',
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: AppText.label,
                                             fontWeight: FontWeight.w800,
                                             color: kind == TxKind.expense
                                                 ? Colors.white
@@ -539,7 +539,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: kind == TxKind.income
-                                              ? AppColors.incomeGreen
+                                              ? AppColors.incomeFill
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(9),
@@ -548,7 +548,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           bn ? 'আয়' : 'Income',
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: AppText.label,
                                             fontWeight: FontWeight.w800,
                                             color: kind == TxKind.income
                                                 ? Colors.white
@@ -572,8 +572,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                 decimal: true,
                               ),
                               onChanged: (_) => setModalState(() {}),
-                              style: const TextStyle(
-                                fontSize: 17,
+                              style: TextStyle(
+                                fontSize: AppText.title,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
                               ),
@@ -591,8 +591,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                             if (wallets.isNotEmpty) ...<Widget>[
                               Text(
                                 bn ? 'অ্যাকাউন্ট' : 'Account',
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppText.small,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textSecondary,
                                 ),
@@ -652,7 +652,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                               Text(
                                                 acc.name,
                                                 style: TextStyle(
-                                                  fontSize: 12.5,
+                                                  fontSize: AppText.label,
                                                   fontWeight: FontWeight.w700,
                                                   color: sel
                                                       ? Colors.white
@@ -674,8 +674,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                             if (activeCats.isNotEmpty) ...<Widget>[
                               Text(
                                 bn ? 'খাত (ক্যাটাগরি)' : 'Category',
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppText.small,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textSecondary,
                                 ),
@@ -743,8 +743,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                                 selectedCat!.categoryGroup!,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 10.5,
+                                                style: TextStyle(
+                                                  fontSize: AppText.caption,
                                                   fontWeight: FontWeight.w600,
                                                   color:
                                                       AppColors.textSecondary,
@@ -757,8 +757,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                                       : 'Select category'),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 14,
+                                              style: TextStyle(
+                                                fontSize: AppText.body,
                                                 fontWeight: FontWeight.w800,
                                                 color: AppColors.textPrimary,
                                               ),
@@ -773,14 +773,14 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFE3F2EF),
+                                          color: AppColors.tealSoft,
                                           borderRadius:
                                               BorderRadius.circular(999),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: <Widget>[
-                                            const Icon(
+                                            Icon(
                                               Icons.search_rounded,
                                               size: 14,
                                               color: AppColors.indigoStart,
@@ -788,8 +788,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                             const SizedBox(width: 3),
                                             Text(
                                               bn ? 'খুঁজুন' : 'Search',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
+                                              style: TextStyle(
+                                                fontSize: AppText.small,
                                                 fontWeight: FontWeight.w800,
                                                 color: AppColors.indigoStart,
                                               ),
@@ -824,12 +824,12 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           label: Text(
                                             c.name,
                                             style: const TextStyle(
-                                              fontSize: 11.5,
+                                              fontSize: AppText.small,
                                               fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                           backgroundColor: AppColors.cardWhite,
-                                          side: const BorderSide(
+                                          side: BorderSide(
                                             color: AppColors.borderSubtle,
                                           ),
                                           onPressed: () => setModalState(
@@ -860,8 +860,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                               Text(
                                 formError!,
                                 key: const Key('cloud_sms_edit_error'),
-                                style: const TextStyle(
-                                  fontSize: 13,
+                                style: TextStyle(
+                                  fontSize: AppText.label,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.expenseRed,
                                 ),
@@ -959,7 +959,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                       }
                                     },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.indigoStart,
+                                backgroundColor: AppColors.brandFill,
                                 foregroundColor: Colors.white,
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 14),
@@ -981,7 +981,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                           ? '✓ সেভ ও লেজারে অ্যাড করুন'
                                           : '✓ Save & Add to Ledger',
                                       style: const TextStyle(
-                                        fontSize: 15,
+                                        fontSize: AppText.title,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -1049,15 +1049,15 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
               const SizedBox(height: 14),
               Row(
                 children: <Widget>[
-                  const Text('📲', style: TextStyle(fontSize: 20)),
+                  const Text('📲', style: TextStyle(fontSize: AppText.heading)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       bn
                           ? 'নতুন ব্যাংক/বিকাশ SMS (${PaisaFormatter.toLocalizedDigits(pending.length.toString(), locale)}টি)'
                           : 'Pending Bank/bKash SMS (${pending.length})',
-                      style: const TextStyle(
-                        fontSize: 16.5,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -1078,8 +1078,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                         ? 'সব SMS রিভিউ সম্পন্ন হয়েছে! 🎉'
                         : 'All SMS entries reviewed! 🎉',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
+                    style: TextStyle(
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: AppColors.indigoStart,
                     ),
@@ -1110,7 +1110,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                       return Container(
                         padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: AppColors.surfaceMuted,
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
@@ -1122,8 +1122,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                 Expanded(
                                   child: Text(
                                     catName,
-                                    style: const TextStyle(
-                                      fontSize: 14,
+                                    style: TextStyle(
+                                      fontSize: AppText.body,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.textPrimary,
                                     ),
@@ -1138,7 +1138,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                     locale: locale,
                                   ),
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: AppText.title,
                                     fontWeight: FontWeight.w800,
                                     color: item.txKind == TxKind.income
                                         ? AppColors.incomeGreen
@@ -1156,8 +1156,8 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                               ].join(' · '),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppText.small,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -1181,14 +1181,14 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                               pendingCloudSmsProvider);
                                         },
                                   style: IconButton.styleFrom(
-                                    side: const BorderSide(
+                                    side: BorderSide(
                                       color: AppColors.borderSubtle,
                                     ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.close_rounded,
                                     size: 18,
                                     color: AppColors.textSecondary,
@@ -1210,7 +1210,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                       horizontal: 10,
                                       vertical: 9,
                                     ),
-                                    side: const BorderSide(
+                                    side: BorderSide(
                                       color: AppColors.borderSubtle,
                                     ),
                                     shape: RoundedRectangleBorder(
@@ -1224,7 +1224,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                   label: Text(
                                     bn ? 'এডিট' : 'Edit',
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppText.small,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -1242,7 +1242,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                               locale,
                                             ),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.indigoStart,
+                                      backgroundColor: AppColors.brandFill,
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 9,
@@ -1258,7 +1258,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
                                     label: Text(
                                       bn ? 'অ্যাড' : 'Add',
                                       style: const TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: AppText.label,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),

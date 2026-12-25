@@ -204,7 +204,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           .setSearchQuery(value),
                       decoration: InputDecoration(
                         hintText: strings.searchHint,
-                        prefixIcon: const Icon(
+                        prefixIcon: Icon(
                           Icons.search_rounded,
                           color: AppColors.textSecondary,
                         ),
@@ -360,7 +360,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     color: AppColors.indigoStart.withValues(alpha: 0.10),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.receipt_long_rounded,
                     color: AppColors.indigoStart,
                     size: 26,
@@ -445,7 +445,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           decoration: AppTheme.elevatedCardDecoration(radius: 22),
           child: Column(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 color: AppColors.expenseRed,
                 size: 32,
@@ -544,8 +544,8 @@ class _DayTotalsHeader extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
+              style: TextStyle(
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textSecondary,
               ),
@@ -613,7 +613,7 @@ class _DayTotalPill extends StatelessWidget {
             TextSpan(
               text: '$label ',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -621,7 +621,7 @@ class _DayTotalPill extends StatelessWidget {
             TextSpan(
               text: value,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppText.body,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -683,7 +683,7 @@ class _TransactionsHeader extends StatelessWidget {
                 key: const Key('transactions_calendar_btn'),
                 tooltip: isBengali ? 'খরচের ক্যালেন্ডার' : 'Spending calendar',
                 onPressed: onOpenCalendar,
-                icon: const Icon(
+                icon: Icon(
                   Icons.calendar_month_rounded,
                   color: AppColors.indigoStart,
                 ),
@@ -695,7 +695,7 @@ class _TransactionsHeader extends StatelessWidget {
                     ? 'এক্সেল / CSV এক্সপোর্ট'
                     : 'Excel / CSV export',
                 onPressed: onOpenExport,
-                icon: const Icon(
+                icon: Icon(
                   Icons.table_chart_outlined,
                   color: AppColors.indigoStart,
                 ),
@@ -723,7 +723,7 @@ class _TransactionsHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.fact_check_outlined,
                         size: 16,
                         color: AppColors.indigoStart,
@@ -731,8 +731,8 @@ class _TransactionsHeader extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         reconcileLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w600,
                           color: AppColors.indigoStart,
                         ),
@@ -772,8 +772,8 @@ class _TransactionsHeader extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     monthLabel,
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -873,7 +873,7 @@ class _TypeFilterPill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? AppColors.indigoStart : Colors.transparent,
+            color: selected ? AppColors.brandFill : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
           alignment: Alignment.center,
@@ -883,7 +883,7 @@ class _TypeFilterPill extends StatelessWidget {
               label,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppText.label,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected ? Colors.white : AppColors.textSecondary,
               ),
@@ -911,17 +911,17 @@ class _FilterButton extends StatelessWidget {
     return Badge(
       isLabelVisible: count > 0,
       label: Text('$count'),
-      backgroundColor: AppColors.indigoStart,
+      backgroundColor: AppColors.brandFill,
       child: IconButton(
         key: const Key('tx_filter_button'),
         tooltip: tooltip,
         onPressed: onTap,
         style: IconButton.styleFrom(
           minimumSize: const Size(52, 52),
-          backgroundColor: AppColors.cardWhite,
-          side: const BorderSide(color: AppColors.borderSubtle),
+          backgroundColor: AppColors.heroButton,
+          side: BorderSide(color: AppColors.borderSubtle),
         ),
-        icon: const Icon(Icons.tune_rounded, color: AppColors.indigoStart),
+        icon: Icon(Icons.tune_rounded, color: AppColors.indigoStart),
       ),
     );
   }
@@ -1054,7 +1054,7 @@ class _MemberFilterChip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+              color: selected ? AppColors.brandFill : AppColors.cardWhite,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: selected
@@ -1065,7 +1065,7 @@ class _MemberFilterChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: selected ? Colors.white : AppColors.textPrimary,
               ),
@@ -1174,8 +1174,8 @@ class _TransactionLedgerRow extends StatelessWidget {
                           _title(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
+                          style: TextStyle(
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
                           ),
@@ -1185,7 +1185,7 @@ class _TransactionLedgerRow extends StatelessWidget {
                       Text(
                         amountDisplay.text,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                           color: amountDisplay.color,
                         ),
@@ -1216,8 +1216,8 @@ class _TransactionLedgerRow extends StatelessWidget {
                               entry.attributedMemberName.trim(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.indigoStart,
                               ),
@@ -1231,8 +1231,8 @@ class _TransactionLedgerRow extends StatelessWidget {
                           detailText,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1247,8 +1247,8 @@ class _TransactionLedgerRow extends StatelessWidget {
                       child: Text(
                         '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
                         key: Key('tx_row_fee_${entry.id}'),
-                        style: const TextStyle(
-                          fontSize: 11,
+                        style: TextStyle(
+                          fontSize: AppText.caption,
                           fontWeight: FontWeight.w600,
                           color: AppColors.expenseRed,
                         ),
@@ -1336,7 +1336,7 @@ class _AccountFilterChip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+              color: selected ? AppColors.brandFill : AppColors.cardWhite,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: selected
@@ -1356,7 +1356,7 @@ class _AccountFilterChip extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: selected ? Colors.white : AppColors.textPrimary,
                   ),
@@ -1430,8 +1430,8 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
                   inLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: AppText.caption,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1444,7 +1444,7 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
                         ? '••••'
                         : '+${PaisaFormatter.format(totalIn, symbol: currencySymbol, locale: locale)}',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: inColor,
                     ),
@@ -1462,8 +1462,8 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
                   outLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: AppText.caption,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1476,7 +1476,7 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
                         ? '••••'
                         : '-${PaisaFormatter.format(totalOut, symbol: currencySymbol, locale: locale)}',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: outColor,
                     ),
@@ -1503,7 +1503,7 @@ class _AccountFilterSummaryStrip extends StatelessWidget {
             icon: const Icon(Icons.description_outlined, size: 15),
             label: Text(
               strings.fullStatement,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: AppText.small, fontWeight: FontWeight.w600),
             ),
           ),
         ],

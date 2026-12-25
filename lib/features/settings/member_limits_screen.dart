@@ -222,7 +222,7 @@ class MemberLimitsSettingsTile extends ConsumerWidget {
           type: MaterialType.transparency,
           child: ListTile(
           key: const Key('settings_member_limits_tile'),
-          leading: const Icon(Icons.person_pin_outlined,
+          leading: Icon(Icons.person_pin_outlined,
               color: AppColors.expenseRed),
           title: Text(bn ? 'সদস্যদের খরচের সীমা' : 'Member spending limits'),
           subtitle: Text(

@@ -73,12 +73,12 @@ class DuplicateMessageNotice extends ConsumerWidget {
       if (duplicate.description.isNotEmpty) duplicate.description,
       '$day ${s.monthName(duplicate.entryDate.month)}',
     ].join(' · ');
-    const Color ink = Color(0xFF92400E);
+    final Color ink = AppColors.warningText;
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Material(
-        color: const Color(0xFFFEF3C7),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           key: Key('duplicate_notice_${duplicate.id}'),
@@ -88,7 +88,7 @@ class DuplicateMessageNotice extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: <Widget>[
-                const Icon(Icons.content_copy_rounded, size: 16, color: ink),
+                Icon(Icons.content_copy_rounded, size: 16, color: ink),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -98,8 +98,8 @@ class DuplicateMessageNotice extends ConsumerWidget {
                         bn
                             ? 'একই কেনাকাটা হতে পারে'
                             : 'May be the same purchase',
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w800,
                           color: ink,
                         ),
@@ -108,13 +108,13 @@ class DuplicateMessageNotice extends ConsumerWidget {
                         detail,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: ink),
+                        style: TextStyle(fontSize: AppText.small, color: ink),
                       ),
                     ],
                   ),
                 ),
                 if (duplicate.isEntry)
-                  const Icon(Icons.chevron_right_rounded, size: 18, color: ink),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: ink),
               ],
             ),
           ),
@@ -146,7 +146,7 @@ class LendMessageButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.indigoStart,
             minimumSize: const Size(0, 44),
-            side: const BorderSide(color: AppColors.borderSubtle),
+            side: BorderSide(color: AppColors.borderSubtle),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -154,7 +154,7 @@ class LendMessageButton extends StatelessWidget {
           icon: const Icon(Icons.handshake_outlined, size: 17),
           label: Text(
             bengali ? 'ধারে দিয়েছি' : 'Lent to someone',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: AppText.label, fontWeight: FontWeight.w700),
           ),
         ),
       ),

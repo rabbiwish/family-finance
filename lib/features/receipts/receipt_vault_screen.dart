@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,7 +45,7 @@ Future<void> showReceiptImageViewer(
               receipt.merchantName?.trim().isNotEmpty == true
                   ? receipt.merchantName!
                   : (bn ? 'রিসিট ছবি' : 'Receipt Photo'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w700),
             ),
             actions: <Widget>[
               IconButton(
@@ -115,7 +116,7 @@ Future<void> showReceiptImageViewer(
                           ),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 16,
+                            fontSize: AppText.title,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -126,7 +127,7 @@ Future<void> showReceiptImageViewer(
                           ),
                           style: const TextStyle(
                             color: Colors.white70,
-                            fontSize: 12.5,
+                            fontSize: AppText.label,
                           ),
                         ),
                       ],
@@ -145,7 +146,7 @@ Future<void> showReceiptImageViewer(
                               : (ws.isExpiringSoon
                                     ? Colors.amberAccent
                                     : const Color(0xFF6EE7B7)),
-                          fontSize: 12.5,
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -187,7 +188,8 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvasTop,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
@@ -197,7 +199,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('scan_new_receipt_fab'),
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.brandFill,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.document_scanner_rounded),
         label: Text(
@@ -253,7 +255,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                     await ref.refresh(familyReceiptsProvider.future);
               },
               child: receiptsAsync.when(
-                loading: () => const Center(
+                loading: () => Center(
                   child: CircularProgressIndicator(color: AppColors.indigoStart),
                 ),
                 error: (Object e, StackTrace _) => ListView(
@@ -264,7 +266,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                           ? 'রিসিট লোড করা যায়নি। নিচে টেনে আবার চেষ্টা করুন।'
                           : 'Could not load receipts. Pull to retry.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.expenseRed),
+                      style: TextStyle(color: AppColors.expenseRed),
                     ),
                   ],
                 ),
@@ -290,7 +292,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                               color: AppColors.indigoStart.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(22),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.receipt_long_rounded,
                               size: 36,
                               color: AppColors.indigoStart,
@@ -301,8 +303,8 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                         Text(
                           bn ? 'কোনো রিসিট সংরক্ষিত নেই' : 'No saved receipts yet',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 16.5,
+                          style: TextStyle(
+                            fontSize: AppText.title,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary,
                           ),
@@ -313,8 +315,8 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                               ? 'ক্যাশমেমো, ডাক্তারের বিল বা ইলেকট্রনিক্সের ওয়ারেন্টি স্লিপ স্ক্যান করে রাখুন — Gemini AI অটো এন্ট্রি দেবে এবং মেয়াদ শেষের আগে রিমাইন্ডার পাবেন।'
                               : 'Scan cash memos, medical bills, or appliance warranties — Gemini AI auto-fills the entry and reminds you before warranty expires.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             color: AppColors.textSecondary,
                             height: 1.45,
                           ),
@@ -343,7 +345,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: (ws?.isExpiringSoon == true)
-                                ? const Color(0xFFF59E0B)
+                                ? AppColors.warningLine
                                 : AppColors.borderSubtle,
                           ),
                         ),
@@ -364,7 +366,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                   width: 44,
                                   height: 52,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFEFCE8),
+                                    color: AppColors.warningSoft,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: AppColors.borderSubtle,
@@ -375,7 +377,7 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                         ? Icons.verified_user_rounded
                                         : Icons.receipt_long_rounded,
                                     color: r.hasWarranty
-                                        ? const Color(0xFFB45309)
+                                        ? AppColors.warningText
                                         : AppColors.indigoStart,
                                     size: 22,
                                   ),
@@ -393,8 +395,8 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                                   : (bn ? 'রিসিট' : 'Receipt')),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14.5,
+                                        style: TextStyle(
+                                          fontSize: AppText.body,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.textPrimary,
                                         ),
@@ -402,8 +404,8 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                       const SizedBox(height: 3),
                                       Text(
                                         dateStr,
-                                        style: const TextStyle(
-                                          fontSize: 12,
+                                        style: TextStyle(
+                                          fontSize: AppText.small,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -416,10 +418,10 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: ws.isExpired
-                                                ? const Color(0xFFFEE2E2)
+                                                ? AppColors.expenseSoft
                                                 : (ws.isExpiringSoon
-                                                      ? const Color(0xFFFEF3C7)
-                                                      : const Color(0xFFE3F2EF)),
+                                                      ? AppColors.warningSoft
+                                                      : AppColors.tealSoft),
                                             borderRadius:
                                                 BorderRadius.circular(7),
                                           ),
@@ -432,12 +434,12 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                                       ? '🛡️ ${PaisaFormatter.toLocalizedDigits(ws.daysRemaining.toString(), locale)} দিন বাকি'
                                                       : '🛡️ ${ws.daysRemaining} days left'),
                                             style: TextStyle(
-                                              fontSize: 11,
+                                              fontSize: AppText.caption,
                                               fontWeight: FontWeight.w700,
                                               color: ws.isExpired
                                                   ? AppColors.expenseRed
                                                   : (ws.isExpiringSoon
-                                                        ? const Color(0xFFB45309)
+                                                        ? AppColors.warningText
                                                         : AppColors.indigoStart),
                                             ),
                                           ),
@@ -457,14 +459,14 @@ class _ReceiptVaultScreenState extends ConsumerState<ReceiptVaultScreen> {
                                         locale: locale,
                                         hideAmount: hideAmount,
                                       ),
-                                      style: const TextStyle(
-                                        fontSize: 14.5,
+                                      style: TextStyle(
+                                        fontSize: AppText.body,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Icon(
+                                    Icon(
                                       Icons.zoom_in_rounded,
                                       size: 18,
                                       color: AppColors.textSecondary,
@@ -506,7 +508,7 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : AppColors.cardWhite,
+          color: selected ? AppColors.brandFill : AppColors.cardWhite,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
@@ -515,7 +517,7 @@ class _FilterChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppText.small,
             fontWeight: FontWeight.w700,
             color: selected ? Colors.white : AppColors.textPrimary,
           ),

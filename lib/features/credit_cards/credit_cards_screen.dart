@@ -436,7 +436,7 @@ class _CardTile extends StatelessWidget {
     final Color dueColor = status.isOverdue
         ? AppColors.expenseRed
         : (hasBill && status.daysToDue <= 3
-            ? const Color(0xFFD97706)
+            ? AppColors.warningBright
             : AppColors.textSecondary);
 
     return Container(
@@ -464,7 +464,7 @@ class _CardTile extends StatelessWidget {
                   child: _Figure(
                     label: tr(s, 'এর মধ্যে EMI', 'In EMI'),
                     value: money(blockedEmiPaisa),
-                    color: const Color(0xFF7C3AED),
+                    color: AppColors.purpleText,
                   ),
                 ),
               Expanded(
@@ -555,7 +555,7 @@ class _CardTile extends StatelessWidget {
               ),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF6D28D9),
+                    color: AppColors.purpleText,
                   ),
             ),
             const SizedBox(height: 8),
@@ -565,10 +565,10 @@ class _CardTile extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAF5FF),
+                  color: AppColors.purpleSoft,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                    color: AppColors.purpleText.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Column(
@@ -581,8 +581,8 @@ class _CardTile extends StatelessWidget {
                             emi.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: TextStyle(
+                              fontSize: AppText.label,
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary,
                             ),
@@ -595,15 +595,15 @@ class _CardTile extends StatelessWidget {
                             vertical: 2.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEDE9FE),
+                            color: AppColors.purpleSoft,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '${PaisaFormatter.toLocalizedDigits(emi.billedInstallments.toString(), locale)}/${PaisaFormatter.toLocalizedDigits(emi.totalInstallments.toString(), locale)} ${tr(s, 'কিস্তি', 'EMIs')}',
-                            style: const TextStyle(
-                              fontSize: 10.5,
+                            style: TextStyle(
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF6D28D9),
+                              color: AppColors.purpleText,
                             ),
                           ),
                         ),
@@ -618,8 +618,8 @@ class _CardTile extends StatelessWidget {
                             '${emi.defaultInterestPaisa > 0 ? ' + ${tr(s, 'সুদ', 'int')} ${money(emi.defaultInterestPaisa)}' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: TextStyle(
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textSecondary,
                             ),
@@ -628,10 +628,10 @@ class _CardTile extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           '${tr(s, 'বাকি', 'Left')}: ${money(emi.remainingPrincipalPaisa)}',
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF6D28D9),
+                            color: AppColors.purpleText,
                           ),
                         ),
                       ],
@@ -642,8 +642,8 @@ class _CardTile extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: emi.progressRatio,
                         minHeight: 6,
-                        color: const Color(0xFF7C3AED),
-                        backgroundColor: const Color(0xFFE9D5FF),
+                        color: AppColors.purpleText,
+                        backgroundColor: AppColors.purpleSoft,
                       ),
                     ),
                     if (isHead) ...<Widget>[
@@ -655,7 +655,7 @@ class _CardTile extends StatelessWidget {
                               key: Key('post_emi_${emi.id}'),
                               onPressed: busy ? null : () => onPostEmi(emi),
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.indigoStart,
+                                backgroundColor: AppColors.brandFill,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 8,
                                 ),
@@ -670,7 +670,7 @@ class _CardTile extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: AppText.small,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -684,10 +684,10 @@ class _CardTile extends StatelessWidget {
                             onPressed: busy
                                 ? null
                                 : () => onEarlySettleEmi(emi),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.done_all_rounded,
                               size: 18,
-                              color: Color(0xFF7C3AED),
+                              color: AppColors.purpleText,
                             ),
                           ),
                           IconButton(
@@ -695,7 +695,7 @@ class _CardTile extends StatelessWidget {
                             tooltip: tr(s, 'এডিট', 'Edit'),
                             visualDensity: VisualDensity.compact,
                             onPressed: busy ? null : () => onEditEmi(emi),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.edit_outlined,
                               size: 18,
                               color: AppColors.indigoStart,
@@ -705,7 +705,7 @@ class _CardTile extends StatelessWidget {
                             tooltip: tr(s, 'মুছুন', 'Delete'),
                             visualDensity: VisualDensity.compact,
                             onPressed: busy ? null : () => onDeleteEmi(emi),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
                               size: 18,
                               color: AppColors.expenseRed,
@@ -734,8 +734,8 @@ class _CardTile extends StatelessWidget {
                   key: Key('add_emi_${card.id}'),
                   onPressed: busy ? null : onAddEmi,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF6D28D9),
-                    side: const BorderSide(color: Color(0xFF7C3AED)),
+                    foregroundColor: AppColors.purpleText,
+                    side: BorderSide(color: AppColors.purpleText),
                   ),
                   icon: const Icon(Icons.calendar_month_rounded, size: 17),
                   label: Text(tr(s, '+ EMI', '+ EMI')),
@@ -848,9 +848,9 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
       key: Key('upcoming_bill_forecast_${widget.cardId}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDFA),
+        color: AppColors.tealSoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF99F6E4)),
+        border: Border.all(color: AppColors.tealLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -867,17 +867,17 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                         'আসন্ন স্টেটমেন্টের সম্ভাব্য বিল',
                         'Estimated Next Statement Bill',
                       ),
-                      style: const TextStyle(
-                        fontSize: 12.5,
+                      style: TextStyle(
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF115E59),
+                        color: AppColors.indigoStart,
                       ),
                     ),
                     Text(
                       '${tr(widget.s, 'স্টেটমেন্ট তারিখ', 'Statement date')}: ${formatDate(widget.nextStatementDate, widget.locale)}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF0F766E),
+                      style: TextStyle(
+                        fontSize: AppText.caption,
+                        color: AppColors.indigoStart,
                       ),
                     ),
                   ],
@@ -887,15 +887,15 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
               Text(
                 '~${widget.money(estimatedBillPaisa)}',
                 key: Key('estimated_bill_total_${widget.cardId}'),
-                style: const TextStyle(
-                  fontSize: 17,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w900,
                   color: AppColors.indigoStart,
                 ),
               ),
             ],
           ),
-          const Divider(height: 16, color: Color(0xFF99F6E4)),
+          Divider(height: 16, color: AppColors.tealLine),
           InkWell(
             key: Key('toggle_non_emi_spend_${widget.cardId}'),
             borderRadius: BorderRadius.circular(8),
@@ -917,19 +917,19 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                               'EMI-ব্যতীত সাধারণ খরচ',
                               'Non-EMI regular spend',
                             ),
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF334155),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),
                   Text(
                     widget.money(regularNonEmiPaisa),
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFFD97706),
+                      color: AppColors.warningBright,
                     ),
                   ),
                   const SizedBox(width: 2),
@@ -938,7 +938,7 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: const Color(0xFF0F766E),
+                    color: AppColors.indigoStart,
                   ),
                 ],
               ),
@@ -949,9 +949,9 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.cardWhite,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFCCFBF1)),
+                border: Border.all(color: AppColors.tealSoft),
               ),
               child: Column(
                 children: <Widget>[
@@ -966,8 +966,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                               '${line.description.trim().isNotEmpty ? line.description.trim() : tr(widget.s, 'কার্ড খরচ', 'Card spend')}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 color: AppColors.textPrimary,
                               ),
                             ),
@@ -975,8 +975,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                           const SizedBox(width: 8),
                           Text(
                             widget.money(line.creditPaisa),
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary,
                             ),
@@ -996,8 +996,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                                 'পূর্ববর্তী / অবশিষ্ট ব্যালেন্স',
                                 'Prior / carried balance',
                               ),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -1005,8 +1005,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                           const SizedBox(width: 8),
                           Text(
                             widget.money(carriedBalancePaisa),
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textSecondary,
                             ),
@@ -1021,8 +1021,8 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                         'এই মাসে EMI-ব্যতীত কোনো সাধারণ খরচ নেই।',
                         'No non-EMI regular spending in this cycle.',
                       ),
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppText.caption,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1041,19 +1041,19 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                       'এই মাসের EMI কিস্তি ($emiCountDigitsটি)',
                       'Monthly EMI installments ($emiCountDigits)',
                     ),
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
                 Text(
                   widget.money(monthlyEmiPaisa),
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF7C3AED),
+                    color: AppColors.purpleText,
                   ),
                 ),
               ],
@@ -1070,17 +1070,17 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                       'অতিরিক্ত পেমেন্ট ক্রেডিট (অগ্রিম)',
                       'Excess payment credit (carried)',
                     ),
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF065F46),
+                      color: AppColors.incomeGreen,
                     ),
                   ),
                 ),
                 Text(
                   '-${widget.money(excessCreditPaisa)}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w800,
                     color: AppColors.incomeGreen,
                   ),
@@ -1095,17 +1095,17 @@ class _UpcomingBillForecastCardState extends State<_UpcomingBillForecastCard> {
                 Expanded(
                   child: Text(
                     tr(widget.s, 'সম্ভাব্য EMI সুদ', 'Estimated EMI interest'),
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
                 Text(
                   widget.money(estimatedInterestPaisa),
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w800,
                     color: AppColors.expenseRed,
                   ),

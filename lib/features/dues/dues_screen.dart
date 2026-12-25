@@ -13,9 +13,9 @@ import 'dues_models.dart';
 import 'dues_repository.dart';
 import 'dues_sheets.dart';
 
-const Color _kGetColor = AppColors.incomeGreen;
-const Color _kGiveColor = AppColors.expenseRed;
-const Color _kHeldColor = Color(0xFFB45309);
+Color get _kGetColor => AppColors.incomeGreen;
+Color get _kGiveColor => AppColors.expenseRed;
+Color get _kHeldColor => AppColors.warningText;
 
 /// ধার-দেনা: everyone we lent to, borrowed from, or keep money for.
 class DuesScreen extends ConsumerStatefulWidget {
@@ -143,7 +143,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                                 'কারো সাথে কোনো বাকি হিসাব নেই',
                                 'Nothing open with anyone',
                               ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -214,8 +214,8 @@ class _TotalsCard extends StatelessWidget {
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
@@ -227,7 +227,7 @@ class _TotalsCard extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 17,
+                fontSize: AppText.title,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -277,7 +277,7 @@ class _EmptyState extends StatelessWidget {
       decoration: AppTheme.elevatedCardDecoration(radius: 20),
       child: Column(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.handshake_rounded,
             size: 40,
             color: AppColors.indigoStart,
@@ -300,7 +300,7 @@ class _EmptyState extends StatelessWidget {
               'Tap "Add person" below. Each person keeps a separate account.',
             ),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -393,7 +393,7 @@ class _ContactRow extends StatelessWidget {
               backgroundColor: AppColors.indigoStart.withValues(alpha: 0.12),
               child: Text(
                 c.name.isEmpty ? '?' : c.name.characters.first.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
                   color: AppColors.indigoStart,
                 ),
@@ -408,8 +408,8 @@ class _ContactRow extends StatelessWidget {
                     c.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: TextStyle(
+                      fontSize: AppText.title,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -426,7 +426,7 @@ class _ContactRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.small,
                           fontWeight: overdue
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -488,7 +488,7 @@ class DueAmountPill extends StatelessWidget {
               TextSpan(
                 text: '$label ',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppText.caption,
                   fontWeight: FontWeight.w600,
                   color: color,
                 ),
@@ -496,7 +496,7 @@ class DueAmountPill extends StatelessWidget {
               TextSpan(
                 text: value,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w800,
                   color: color,
                 ),
@@ -762,7 +762,7 @@ class DuePersonScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Text(
                             tr(s, 'এখনো কোনো লেনদেন নেই', 'No entries yet'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -860,7 +860,7 @@ class _HistoryRow extends StatelessWidget {
                         : '${item.action.label(s)} — ${item.description}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -870,8 +870,8 @@ class _HistoryRow extends StatelessWidget {
                     sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -920,13 +920,13 @@ Future<void> showDueEntryActions(
           ),
           ListTile(
             key: const Key('due_entry_delete'),
-            leading: const Icon(
+            leading: Icon(
               Icons.delete_outline_rounded,
               color: AppColors.expenseRed,
             ),
             title: Text(
               tr(s, 'মুছে ফেলুন', 'Delete'),
-              style: const TextStyle(color: AppColors.expenseRed),
+              style: TextStyle(color: AppColors.expenseRed),
             ),
             onTap: () => Navigator.of(ctx).pop('delete'),
           ),
@@ -964,7 +964,7 @@ Future<void> showDueEntryActions(
         ),
         FilledButton(
           key: const Key('confirm_delete_due_entry'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.expenseRed),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.expenseFill),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(tr(s, 'মুছুন', 'Delete')),
         ),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/appearance.dart';
 import 'features/app_lock/app_lock.dart';
 import 'features/home_widget/home_widget_sync.dart';
 import 'features/settings/member_limits_screen.dart';
@@ -382,10 +383,12 @@ class FamilyFinanceApp extends ConsumerWidget {
       );
     });
 
-    return MaterialApp.router(
+    return AppearanceScope(
+      builder: (BuildContext context) => MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: strings.appTitle,
       theme: AppTheme.lightTheme(),
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (BuildContext context, Widget? child) =>
           AppLockGate(
@@ -393,6 +396,7 @@ class FamilyFinanceApp extends ConsumerWidget {
               child: RemoteControlGate(child: child ?? const SizedBox.shrink()),
             ),
           ),
+      ),
     );
   }
 }

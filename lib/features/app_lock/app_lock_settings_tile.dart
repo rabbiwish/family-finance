@@ -59,7 +59,7 @@ Future<String?> showSetPinDialog(BuildContext context, AppStrings s) async {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     error!,
-                    style: const TextStyle(color: AppColors.expenseRed),
+                    style: TextStyle(color: AppColors.expenseRed),
                   ),
                 ),
             ],
@@ -149,7 +149,7 @@ class AppLockSettingsTile extends ConsumerWidget {
                   color: AppColors.indigoStart.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.lock_outline_rounded,
                   color: AppColors.indigoStart,
                 ),

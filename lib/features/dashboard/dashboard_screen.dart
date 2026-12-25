@@ -92,11 +92,13 @@ class DashboardScreen extends ConsumerWidget {
             // Teal header band (design option B).
             Container(
               padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 56),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
+                  colors: AppColors.dark
+                      ? <Color>[AppColors.canvasTop, AppColors.canvasTop]
+                      : <Color>[AppColors.heroStart, AppColors.heroEnd],
                 ),
                 borderRadius: BorderRadius.vertical(
                   bottom: Radius.circular(28),
@@ -338,7 +340,7 @@ class _DashboardHeader extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: AppText.heading,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -349,7 +351,7 @@ class _DashboardHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppText.label,
                       fontWeight: FontWeight.w500,
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
@@ -378,7 +380,7 @@ class _DashboardHeader extends StatelessWidget {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.expenseRed,
+                          color: AppColors.expenseFill,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -387,7 +389,7 @@ class _DashboardHeader extends StatelessWidget {
                               : unreadNotificationsCount.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -442,7 +444,7 @@ class _DashboardHeader extends StatelessWidget {
                     Text(
                       monthLabel,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
@@ -498,27 +500,27 @@ class _OfflineCacheBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+          color: AppColors.warningLine.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.cloud_off_rounded,
             size: 18,
-            color: Color(0xFFB45309),
+            color: AppColors.warningText,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF92400E),
+                color: AppColors.warningText,
               ),
             ),
           ),
@@ -669,8 +671,8 @@ class _RecentTransactionsCard extends StatelessWidget {
                                     _entryTitle(entry),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 15,
+                                    style: TextStyle(
+                                      fontSize: AppText.body,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ),
@@ -681,8 +683,8 @@ class _RecentTransactionsCard extends StatelessWidget {
                                       subtitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
+                                      style: TextStyle(
+                                        fontSize: AppText.small,
                                         color: AppColors.textSecondary,
                                       ),
                                     ),
@@ -698,7 +700,7 @@ class _RecentTransactionsCard extends StatelessWidget {
                                 Text(
                                   amountDisplay.text,
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: AppText.title,
                                     fontWeight: FontWeight.w700,
                                     color: amountDisplay.color,
                                   ),
@@ -708,8 +710,8 @@ class _RecentTransactionsCard extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     '+${PaisaFormatter.format(entry.feePaisa, symbol: currencySymbol, locale: locale, hideAmount: hideAmount)} ${locale == AppLocale.bn ? 'ফি' : 'fee'}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
+                                    style: TextStyle(
+                                      fontSize: AppText.caption,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.expenseRed,
                                     ),
@@ -765,7 +767,7 @@ class _SectionHeader extends StatelessWidget {
           ),
           child: Text(
             actionLabel,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: AppText.label, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -794,11 +796,11 @@ class _DashboardErrorCard extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.expenseSoft,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.cloud_off_rounded,
               color: AppColors.expenseRed,
             ),

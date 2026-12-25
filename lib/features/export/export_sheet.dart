@@ -231,7 +231,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                   bn
                       ? 'কোন সময়ের লেনদেন নামাবেন? ফাইলটা এক্সেল বা Google Sheets-এ খোলা যাবে।'
                       : 'Which period? The file opens in Excel or Google Sheets.',
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -267,7 +267,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                     bn
                         ? 'সব অ্যাকাউন্ট আর শুরু থেকে সব লেনদেন একটা ফাইলে (JSON)। Drive বা অন্য নিরাপদ জায়গায় রেখে দিন।'
                         : 'All accounts and every entry since the start in one JSON file. Keep it on Drive or somewhere safe.',
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(

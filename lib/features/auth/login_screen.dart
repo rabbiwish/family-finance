@@ -63,13 +63,13 @@ class _LocaleSegment extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : Colors.transparent,
+          color: selected ? AppColors.brandFill : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppText.small,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),
@@ -113,7 +113,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         SnackBar(
           content: Text(message),
           backgroundColor:
-              isError ? AppColors.expenseRed : AppColors.indigoStart,
+              isError ? AppColors.expenseFill : AppColors.brandFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -295,7 +295,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               label: Text(
                                 strings.continueWithGoogle,
                                 style: const TextStyle(
-                                  fontSize: 15,
+                                  fontSize: AppText.title,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -346,8 +346,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             ? 'আগের ইউজার? ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন'
                                             : 'Existing user? Sign in with Email & Password',
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
+                                        style: TextStyle(
+                                          fontSize: AppText.body,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.indigoStart,
                                         ),
@@ -432,7 +432,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
                                   ),
-                                  side: const BorderSide(
+                                  side: BorderSide(
                                     color: AppColors.indigoStart,
                                     width: 1.25,
                                   ),
@@ -441,7 +441,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: Text(
                                   strings.signIn,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: AppText.body,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -481,7 +481,7 @@ class _UnconfiguredBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.info_outline_rounded,
             color: AppColors.royalBlue,
             size: 20,
@@ -493,8 +493,8 @@ class _UnconfiguredBanner extends StatelessWidget {
                   ? 'ডেভেলপমেন্ট মোড: Supabase সংযোগ সেট করতে বিল্ডে SUPABASE_URL এবং SUPABASE_ANON_KEY (--dart-define) দিন।'
                   : 'Setup notice: Pass SUPABASE_URL and SUPABASE_ANON_KEY via --dart-define to connect your Supabase project.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.navyHeader,
-                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                    fontSize: AppText.label,
                   ),
             ),
           ),

@@ -587,7 +587,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? AppColors.indigoStart : const Color(0xFFF1F5F9),
+            color: selected ? AppColors.brandFill : AppColors.surfaceMuted,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? AppColors.indigoStart : AppColors.borderSubtle,
@@ -596,7 +596,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppText.small,
               fontWeight: FontWeight.w800,
               color: selected ? Colors.white : AppColors.textPrimary,
             ),
@@ -694,9 +694,9 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
               key: const Key('pay_excess_credit_note'),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
+                color: AppColors.incomeSoft,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFA7F3D0)),
+                border: Border.all(color: AppColors.incomeLine),
               ),
               child: Text(
                 tr(
@@ -704,10 +704,10 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
                   '✓ অতিরিক্ত ${money(excessPaisa)} পরের মাসের বিলের সাথে অটো সমন্বয় (মাইনাস) হবে',
                   '✓ Extra ${money(excessPaisa)} will auto-credit against next month\'s bill',
                 ),
-                style: const TextStyle(
-                  fontSize: 11.5,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF065F46),
+                  color: AppColors.incomeGreen,
                 ),
               ),
             ),
@@ -793,7 +793,7 @@ class _PayCardBillSheetState extends ConsumerState<PayCardBillSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
+              color: AppColors.expenseSoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(

@@ -193,7 +193,7 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(hint, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text(hint, style: TextStyle(fontSize: AppText.caption, color: AppColors.textSecondary)),
                 const SizedBox(height: 8),
                 Text(
                   r.finishes
@@ -204,11 +204,11 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
                     color: r.finishes ? AppColors.textPrimary : AppColors.expenseRed,
                   ),
                 ),
-                if (r.finishes) Text(when(r.months), style: const TextStyle(fontSize: 12)),
+                if (r.finishes) Text(when(r.months), style: const TextStyle(fontSize: AppText.small)),
                 const SizedBox(height: 4),
                 Text(
                   '${bn ? 'মোট সুদ' : 'Total interest'} ${money(r.totalInterestPaisa)}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.expenseRed, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: AppText.small, color: AppColors.expenseRed, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -239,7 +239,7 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
                       bn
                           ? 'শুধু পরিকল্পনা — কোনো লেনদেন লেখা হবে না। হার বা ন্যূনতম পরিশোধ বদলাতে লাইনে চাপুন।'
                           : 'Planning only — nothing is recorded. Tap a debt to change its rate or minimum.',
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: AppText.small),
                     ),
                     const SizedBox(height: 10),
                     Container(
@@ -256,11 +256,11 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
                                 '${bn ? 'সুদ' : 'Rate'} ${digits(d.annualRatePercent.toStringAsFixed(1).replaceAll('.0', ''))}% · '
                                 '${bn ? 'মাসে' : 'monthly'} ${money(d.minPaymentPaisa)}'
                                 '${shown.payoffMonthByDebt[d.id] != null ? ' · ${bn ? 'শেষ' : 'done'} ${when(shown.payoffMonthByDebt[d.id]!)}' : ''}',
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: AppText.small),
                               ),
                               trailing: Text(
                                 money(d.balancePaisa),
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.expenseRed),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.expenseRed),
                               ),
                               onTap: () => _edit(d, s),
                             ),
@@ -284,7 +284,7 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
                       bn
                           ? 'মোট মাসিক পরিশোধ ${money(totalMin + _extraPaisa)}'
                           : 'Total monthly payment ${money(totalMin + _extraPaisa)}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: AppText.small, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -317,7 +317,7 @@ class _PayoffPlannerScreenState extends ConsumerState<PayoffPlannerScreen> {
                           bn
                               ? 'মাসে ${money(_extraPaisa)} বাড়তি দিলে ${digits(base.months - av.months)} মাস আগে শেষ হবে, সুদ বাঁচবে ${money(base.totalInterestPaisa - av.totalInterestPaisa)}।'
                               : 'Paying ${money(_extraPaisa)} more a month finishes ${base.months - av.months} months sooner and saves ${money(base.totalInterestPaisa - av.totalInterestPaisa)} interest.',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.incomeGreen),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.incomeGreen),
                         ),
                       ),
                     ],

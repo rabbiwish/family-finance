@@ -210,7 +210,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
         isCurved: true,
         curveSmoothness: 0.32,
         preventCurveOverShooting: true,
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
         ),
         barWidth: 3.5,
@@ -262,7 +262,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: AppColors.canvasTop,
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.borderSubtle),
             ),
@@ -317,7 +317,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
               height: 180,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColors.canvasTop,
+                color: AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
@@ -367,8 +367,8 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                             space: 6,
                             child: Text(
                               _formatAxisTaka(value, strings),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -403,8 +403,8 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                                       widget.period,
                                       strings,
                                     ),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                               ),
@@ -449,7 +449,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                           return LineTooltipItem(
                             '$monthPrefix$seriesLabel$formatted',
                             TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w600,
                               color: _mode == _TrendMode.cashflow
                                   ? (spot.barIndex == 0
@@ -494,7 +494,7 @@ class _ModeTabButton extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.indigoStart : Colors.transparent,
+          color: selected ? AppColors.brandFill : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -503,7 +503,7 @@ class _ModeTabButton extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: AppText.label,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),
@@ -532,8 +532,8 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12,
+          style: TextStyle(
+            fontSize: AppText.small,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),

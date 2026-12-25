@@ -182,9 +182,9 @@ class YearReviewHomeCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: Ink(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: <Color>[AppColors.indigoStart, AppColors.indigoEnd],
+              colors: <Color>[AppColors.heroStart, AppColors.heroEnd],
             ),
           ),
           child: InkWell(
@@ -204,14 +204,14 @@ class YearReviewHomeCard extends ConsumerWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
-                            fontSize: 16,
+                            fontSize: AppText.title,
                           ),
                         ),
                         Text(
                           bn
                               ? 'আয়, খরচ, সঞ্চয় আর শীর্ষ খাত এক নজরে'
                               : 'Income, spending, savings and top categories',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                          style: const TextStyle(color: Colors.white70, fontSize: AppText.label),
                         ),
                       ],
                     ),
@@ -505,7 +505,7 @@ class _YearReviewBody extends StatelessWidget {
                                   margin: const EdgeInsets.symmetric(horizontal: 2),
                                   decoration: BoxDecoration(
                                     color: m.month == hi?.month
-                                        ? AppColors.expenseRed
+                                        ? AppColors.expenseFill
                                         : AppColors.expenseRed.withValues(alpha: 0.35),
                                     borderRadius: BorderRadius.circular(4),
                                   ),

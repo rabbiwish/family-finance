@@ -162,7 +162,7 @@ class _OfflineQueueBannerState extends ConsumerState<OfflineQueueBanner> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: const Color(0xFFFFF4E5),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           key: const Key('offline_queue_banner'),
@@ -172,16 +172,16 @@ class _OfflineQueueBannerState extends ConsumerState<OfflineQueueBanner> {
             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
             child: Row(
               children: <Widget>[
-                const Icon(Icons.cloud_upload_outlined, color: Color(0xFFB45309)),
+                Icon(Icons.cloud_upload_outlined, color: AppColors.warningText),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     bn
                         ? 'সিঙ্ক বাকি: $nটি এন্ট্রি${failed > 0 ? ' (${PaisaFormatter.toLocalizedDigits('$failed', s.locale)}টি আটকে আছে)' : ''}'
                         : '$n entries waiting to sync${failed > 0 ? ' ($failed refused)' : ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF92400E),
+                      color: AppColors.warningText,
                     ),
                   ),
                 ),

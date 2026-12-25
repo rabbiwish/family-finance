@@ -13,6 +13,7 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/money/world_currencies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/appearance.dart';
 import '../admin_control/app_control_models.dart';
 import '../admin_control/app_control_repository.dart';
 import '../admin_control/super_admin_screen.dart';
@@ -144,7 +145,7 @@ class SettingsScreen extends ConsumerWidget {
           ..showSnackBar(
             SnackBar(
               content: Text(mapHeadAdminError(error, strings)),
-              backgroundColor: AppColors.expenseRed,
+              backgroundColor: AppColors.expenseFill,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -182,10 +183,10 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
                     Container(
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           colors: <Color>[
-                            AppColors.indigoStart,
-                            AppColors.indigoEnd,
+                            AppColors.heroStart,
+                            AppColors.heroEnd,
                           ],
                         ),
                         borderRadius: BorderRadius.circular(20),
@@ -224,7 +225,7 @@ class SettingsScreen extends ConsumerWidget {
                                 : 'Push broadcast, remote banners, updates & users',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.88),
-                              fontSize: 12,
+                              fontSize: AppText.small,
                             ),
                           ),
                           trailing: const Icon(
@@ -313,7 +314,7 @@ class SettingsScreen extends ConsumerWidget {
                             _SettingsActionTile(
                               key: const Key('settings_categories_tile'),
                               icon: Icons.category_outlined,
-                              iconBg: const Color(0xFFEDE9FE),
+                              iconBg: AppColors.purpleSoft,
                               iconFg: AppColors.indigoStart,
                               title: strings.categoryManagerTitle,
                               subtitle: strings.isBengali
@@ -325,8 +326,8 @@ class SettingsScreen extends ConsumerWidget {
                             _SettingsActionTile(
                               key: const Key('settings_month_lock_tile'),
                               icon: Icons.lock_clock_outlined,
-                              iconBg: const Color(0xFFFEF3C7),
-                              iconFg: const Color(0xFFD97706),
+                              iconBg: AppColors.warningSoft,
+                              iconFg: AppColors.warningBright,
                               title: strings.monthLockTitle,
                               subtitle: strings.isBengali
                                   ? 'ধারাবাহিকভাবে মাসিক হিসাব লক করুন'
@@ -369,7 +370,7 @@ class SettingsScreen extends ConsumerWidget {
                         child: _SettingsActionTile(
                           key: const Key('settings_reset_all_data_tile'),
                           icon: Icons.delete_forever_rounded,
-                          iconBg: const Color(0xFFFEE2E2),
+                          iconBg: AppColors.expenseSoft,
                           iconFg: AppColors.expenseRed,
                           title: strings.isBengali
                               ? 'সব ডেটা রিসেট করুন'
@@ -415,7 +416,7 @@ class SettingsScreen extends ConsumerWidget {
                                   color: AppColors.transferSoft,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.language_rounded,
                                   color: AppColors.indigoStart,
                                   size: 20,
@@ -452,6 +453,8 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ),
                         const Divider(height: 1),
+                        ThemeChoiceTile(isBengali: strings.isBengali),
+                        const Divider(height: 1),
                         InkWell(
                           key: const Key('settings_preferences_currency_tile'),
                           borderRadius: BorderRadius.circular(14),
@@ -473,9 +476,9 @@ class SettingsScreen extends ConsumerWidget {
                                   child: matchedCurrency != null
                                       ? Text(
                                           matchedCurrency.flag,
-                                          style: const TextStyle(fontSize: 18),
+                                          style: const TextStyle(fontSize: AppText.heading),
                                         )
-                                      : const Icon(
+                                      : Icon(
                                           Icons.currency_exchange_rounded,
                                           color: AppColors.incomeGreen,
                                           size: 20,
@@ -507,7 +510,7 @@ class SettingsScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 if (isHead)
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_right_rounded,
                                     color: AppColors.textSecondary,
                                     size: 20,
@@ -525,10 +528,10 @@ class SettingsScreen extends ConsumerWidget {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEDE9FE),
+                                  color: AppColors.purpleSoft,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.visibility_off_outlined,
                                   color: AppColors.indigoStart,
                                   size: 20,
@@ -559,7 +562,7 @@ class SettingsScreen extends ConsumerWidget {
                         _SettingsActionTile(
                           key: const Key('settings_notifications_inbox_tile'),
                           icon: Icons.notifications_none_rounded,
-                          iconBg: const Color(0xFFE3F2EF),
+                          iconBg: AppColors.tealSoft,
                           iconFg: AppColors.indigoStart,
                           title: strings.isBengali
                               ? 'নোটিফিকেশন ইনবক্স'
@@ -648,12 +651,12 @@ class SettingsScreen extends ConsumerWidget {
                                     width: 38,
                                     height: 38,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEDEBFB),
+                                      color: AppColors.purpleSoft,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.alarm_rounded,
-                                      color: Color(0xFF5B4BC4),
+                                      color: AppColors.purpleText,
                                       size: 20,
                                     ),
                                   ),
@@ -720,15 +723,15 @@ class SettingsScreen extends ConsumerWidget {
                                       height: 40,
                                       decoration: BoxDecoration(
                                         color: listenerOn
-                                            ? const Color(0xFFDCFCE7)
-                                            : const Color(0xFFE0F2FE),
+                                            ? AppColors.incomeSoft
+                                            : AppColors.transferSoft,
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Icon(
                                         Icons.bolt_rounded,
                                         color: listenerOn
                                             ? AppColors.incomeGreen
-                                            : const Color(0xFF0369A1),
+                                            : AppColors.transferBlue,
                                       ),
                                     ),
                                     title: Text(
@@ -747,7 +750,7 @@ class SettingsScreen extends ConsumerWidget {
                                           : (bn
                                                 ? 'বিকাশ/ব্যাংক SMS এলে হোমে ১-ট্যাপ অ্যালার্ট পাবেন'
                                                 : 'Detect bKash/bank alerts for 1-tap posting'),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(fontSize: AppText.small),
                                     ),
                                     trailing: Container(
                                       padding: const EdgeInsets.symmetric(
@@ -756,8 +759,8 @@ class SettingsScreen extends ConsumerWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: listenerOn
-                                            ? const Color(0xFFDCFCE7)
-                                            : AppColors.indigoStart,
+                                            ? AppColors.incomeSoft
+                                            : AppColors.brandFill,
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -765,7 +768,7 @@ class SettingsScreen extends ConsumerWidget {
                                             ? (bn ? 'চালু ✓' : 'On ✓')
                                             : (bn ? 'চালু করুন' : 'Enable'),
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: AppText.small,
                                           fontWeight: FontWeight.w700,
                                           color: listenerOn
                                               ? AppColors.incomeGreen
@@ -789,7 +792,7 @@ class SettingsScreen extends ConsumerWidget {
                             type: MaterialType.transparency,
                             child: ListTile(
                               key: const Key('settings_iphone_shortcut_tile'),
-                              leading: const Icon(
+                              leading: Icon(
                                 Icons.bolt_rounded,
                                 color: AppColors.indigoStart,
                               ),
@@ -799,14 +802,14 @@ class SettingsScreen extends ConsumerWidget {
                                     : '🍎 iPhone SMS Shortcut Automation',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 14,
+                                  fontSize: AppText.body,
                                 ),
                               ),
                               subtitle: Text(
                                 strings.isBengali
                                     ? 'কপি-পেস্ট ছাড়াই ব্যাংক/বিকাশ SMS থেকে অটো এন্ট্রি'
                                     : 'Auto-capture bank & bKash SMS via Apple Shortcuts',
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: AppText.small),
                               ),
                               trailing: const Icon(Icons.chevron_right_rounded),
                               onTap: () {
@@ -902,7 +905,7 @@ Future<void> _confirmAndResetAllData(
       ..showSnackBar(
         SnackBar(
           content: Text(mapHeadAdminError(error, strings)),
-          backgroundColor: AppColors.expenseRed,
+          backgroundColor: AppColors.expenseFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -951,7 +954,7 @@ Future<void> _confirmLeaveFamily(
         FilledButton(
           key: const Key('confirm_leave_family_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.expenseRed,
+            backgroundColor: AppColors.expenseFill,
             minimumSize: const Size(100, 42),
           ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1026,7 +1029,7 @@ Future<void> _runLeaveOrDelete(
       ..showSnackBar(
         SnackBar(
           content: Text(_mapMembershipError(error, strings)),
-          backgroundColor: AppColors.expenseRed,
+          backgroundColor: AppColors.expenseFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1090,7 +1093,7 @@ class _DeleteFamilyDialogState extends State<_DeleteFamilyDialog> {
         FilledButton(
           key: const Key('confirm_delete_family_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.expenseRed,
+            backgroundColor: AppColors.expenseFill,
             minimumSize: const Size(100, 42),
           ),
           onPressed: matches ? () => Navigator.of(context).pop(true) : null,
@@ -1157,7 +1160,7 @@ class _ResetAllDataDialogState extends State<_ResetAllDataDialog> {
         FilledButton(
           key: const Key('confirm_reset_all_data_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.expenseRed,
+            backgroundColor: AppColors.expenseFill,
             minimumSize: const Size(100, 42),
           ),
           onPressed: matches ? () => Navigator.of(context).pop(true) : null,
@@ -1240,7 +1243,7 @@ class _NavyFamilyProfileCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 20,
+                        fontSize: AppText.heading,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -1255,7 +1258,7 @@ class _NavyFamilyProfileCard extends StatelessWidget {
                           Text(
                             memberName,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
@@ -1267,14 +1270,14 @@ class _NavyFamilyProfileCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: isHead
-                                ? AppColors.indigoStart
+                                ? AppColors.brandFill
                                 : Colors.white.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             roleLabel,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
@@ -1350,7 +1353,7 @@ class _NavyStatTile extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: AppText.heading,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
@@ -1361,7 +1364,7 @@ class _NavyStatTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppText.caption,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.72),
             ),
@@ -1415,8 +1418,8 @@ class _SettingsActionTile extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: TextStyle(
+                      fontSize: AppText.body,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -1426,8 +1429,8 @@ class _SettingsActionTile extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppText.small,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1435,7 +1438,7 @@ class _SettingsActionTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               color: AppColors.textSecondary,
               size: 20,
@@ -1495,7 +1498,7 @@ class _MembersManagementSheetState
             FilledButton(
               key: const Key('confirm_remove_member_button'),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.expenseRed,
+                backgroundColor: AppColors.expenseFill,
                 minimumSize: const Size(100, 42),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1579,8 +1582,8 @@ class _MembersManagementSheetState
           _SettingsActionTile(
             key: const Key('settings_leave_family_tile'),
             icon: Icons.logout_rounded,
-            iconBg: const Color(0xFFFEF3C7),
-            iconFg: const Color(0xFFD97706),
+            iconBg: AppColors.warningSoft,
+            iconFg: AppColors.warningBright,
             title: strings.isBengali
                 ? 'পরিবার থেকে বের হয়ে যান'
                 : 'Leave family',
@@ -1594,7 +1597,7 @@ class _MembersManagementSheetState
             _SettingsActionTile(
               key: const Key('settings_delete_family_tile'),
               icon: Icons.delete_forever_rounded,
-              iconBg: const Color(0xFFFEE2E2),
+              iconBg: AppColors.expenseSoft,
               iconFg: AppColors.expenseRed,
               title: strings.isBengali ? 'পরিবার ডিলিট করুন' : 'Delete family',
               subtitle: strings.isBengali
@@ -1616,7 +1619,7 @@ class _MembersManagementSheetState
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.expenseRed,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1624,7 +1627,7 @@ class _MembersManagementSheetState
             ),
           ],
           if (metadataAsync.isLoading && !metadataAsync.hasValue)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 28),
               child: Center(
                 child: CircularProgressIndicator(color: AppColors.indigoStart),
@@ -1648,7 +1651,7 @@ class _MembersManagementSheetState
                         m.displayName.isNotEmpty
                             ? m.displayName.characters.first
                             : '?',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppColors.indigoStart,
                         ),
@@ -1661,8 +1664,8 @@ class _MembersManagementSheetState
                         children: <Widget>[
                           Text(
                             m.displayName,
-                            style: const TextStyle(
-                              fontSize: 15,
+                            style: TextStyle(
+                              fontSize: AppText.body,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -1706,9 +1709,9 @@ class _MembersManagementSheetState
                       Expanded(
                         child: Text(
                           '${m.displayName} ${strings.formerMemberTag}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 14,
+                            fontSize: AppText.body,
                           ),
                         ),
                       ),
@@ -1809,7 +1812,7 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
       child: membership == null
           ? Text(strings.genericError)
           : locksAsync.when(
-              loading: () => const Padding(
+              loading: () => Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
                 child: Center(
                   child: CircularProgressIndicator(
@@ -1838,13 +1841,13 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.canvasTop,
+                        color: AppColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.borderSubtle),
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.lock_outline_rounded,
                             color: AppColors.indigoStart,
                           ),
@@ -1906,7 +1909,7 @@ class _MonthLockSheetState extends ConsumerState<_MonthLockSheet> {
                       const SizedBox(height: 10),
                       Text(
                         _errorMessage!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.expenseRed,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2148,7 +2151,7 @@ class _FamilyCurrencySheetState extends ConsumerState<_FamilyCurrencySheet> {
                   const SizedBox(height: 10),
                   Text(
                     _errorMessage!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.expenseRed,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2184,7 +2187,7 @@ class _AdminModalContainer extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),

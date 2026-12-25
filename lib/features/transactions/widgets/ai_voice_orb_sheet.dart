@@ -169,7 +169,9 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
         }
       });
 
-      _pulseController.repeat(reverse: true);
+      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+        _pulseController.repeat(reverse: true);
+      }
       if (mounted) {
         setState(() => _isRecording = true);
       }
@@ -498,8 +500,8 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.canvasTop,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -509,11 +511,11 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
           children: <Widget>[
             // Option 1 Dark-Teal AI Header + Pulsing Mic Orb
             Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: <Color>[Color(0xFF0A3D35), AppColors.indigoStart],
+                  colors: <Color>[AppColors.heroDeep, AppColors.heroStart],
                 ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
@@ -541,7 +543,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                           bn ? 'AI ভয়েস ও SMS অ্যাসিস্ট্যান্ট' : 'AI Voice & SMS Assistant',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 16,
+                            fontSize: AppText.title,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -559,7 +561,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                           'Gemini AI',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 10.5,
+                            fontSize: AppText.caption,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -631,7 +633,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                   children: <Widget>[
                     if (_isAnalyzing) ...<Widget>[
                       const SizedBox(height: 16),
-                      const Center(
+                      Center(
                         child: CircularProgressIndicator(
                           color: AppColors.indigoStart,
                         ),
@@ -642,8 +644,8 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                             ? '✨ Gemini AI আপনার কথা বুঝে এন্ট্রি সাজাচ্ছে…'
                             : '✨ Gemini AI is understanding your entry…',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w600,
                           color: AppColors.indigoStart,
                         ),
@@ -654,18 +656,18 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.expenseSoft,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.expenseLine),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
                             Text(
                               _errorText!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.expenseRed,
-                                fontSize: 12.5,
+                                fontSize: AppText.label,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -684,7 +686,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                                       ),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.indigoStart,
-                                  side: const BorderSide(
+                                  side: BorderSide(
                                     color: AppColors.indigoStart,
                                   ),
                                   padding: const EdgeInsets.symmetric(
@@ -703,7 +705,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                                       ? 'আবার চেষ্টা করুন (অডিও সেভ আছে)'
                                       : 'Retry (Audio Preserved)',
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppText.small,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -728,8 +730,8 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                         ),
                         child: Text(
                           '“${_result!.transcript}”',
-                          style: const TextStyle(
-                            fontSize: 12.5,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             fontStyle: FontStyle.italic,
                             color: AppColors.textSecondary,
                           ),
@@ -759,8 +761,8 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                               ? 'উদাহরণ: “ব্র্যাক ব্যাংক থেকে ২ হাজার ৪৫০ টাকা বিদ্যুৎ বিল দিয়েছি গতকাল” বা “বিকাশ থেকে ৫ হাজার ক্যাশ আউট করলাম ৯২ টাকা ৫০ পয়সা ফি”'
                               : 'Example: "Paid 2,450 electricity bill from Brac Bank yesterday" or "Cash out 5,000 from bKash with 92.50 fee"',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12.5,
+                          style: TextStyle(
+                            fontSize: AppText.label,
                             color: AppColors.textSecondary,
                             height: 1.45,
                           ),
@@ -775,7 +777,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
             if (entries.isNotEmpty)
               Container(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.cardWhite,
                   border: Border(top: BorderSide(color: AppColors.borderSubtle)),
                 ),
@@ -792,7 +794,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                                   ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.textPrimary,
-                            side: const BorderSide(color: AppColors.borderSubtle),
+                            side: BorderSide(color: AppColors.borderSubtle),
                             padding: const EdgeInsets.symmetric(vertical: 13),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -813,7 +815,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                         key: const Key('ai_voice_direct_save_btn'),
                         onPressed: _isSaving ? null : _directSaveAll,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.indigoStart,
+                          backgroundColor: AppColors.brandFill,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(
@@ -845,7 +847,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                                                 : 'Save with Receipt'))
                                     : (bn ? 'সরাসরি সেভ করুন' : 'Save directly')),
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -881,7 +883,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                 height: 76,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _isRecording ? AppColors.expenseRed : Colors.white,
+                  color: _isRecording ? AppColors.expenseFill : AppColors.cardWhite,
                   boxShadow: <BoxShadow>[
                     BoxShadow(
                       color: (_isRecording ? AppColors.expenseRed : Colors.white)
@@ -912,7 +914,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.94),
-            fontSize: 12.5,
+            fontSize: AppText.label,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -955,7 +957,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.94),
-                fontSize: 12,
+                fontSize: AppText.small,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -970,7 +972,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                       ? null
                       : () => _pickReceiptImage(ImageSource.camera),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor: AppColors.heroButton,
                     foregroundColor: AppColors.indigoStart,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(
@@ -1028,18 +1030,18 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: AppColors.warningLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.verified_user_rounded,
-                color: Color(0xFFB45309),
+                color: AppColors.warningText,
                 size: 18,
               ),
               const SizedBox(width: 6),
@@ -1048,10 +1050,10 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                   bn
                       ? 'রিসিট ভল্ট ও ওয়ারেন্টি ট্র্যাকার'
                       : 'Receipt Vault & Warranty Tracker',
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF92400E),
+                    color: AppColors.warningText,
                   ),
                 ),
               ),
@@ -1070,9 +1072,9 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
               bn
                   ? 'ওয়ারেন্টি মেয়াদ (ঐচ্ছিক — শেষ হওয়ার ৩০ দিন আগে রিমাইন্ডার পাবেন):'
                   : 'Warranty duration (optional — reminded 30 days before expiry):',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: Color(0xFF78350F),
+              style: TextStyle(
+                fontSize: AppText.small,
+                color: AppColors.warningText,
               ),
             ),
             const SizedBox(height: 8),
@@ -1085,18 +1087,18 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                   label: Text(
                     bn ? opt.bnLabel : opt.enLabel,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : const Color(0xFF92400E),
+                      color: selected ? Colors.white : AppColors.warningText,
                     ),
                   ),
                   selected: selected,
-                  selectedColor: AppColors.indigoStart,
-                  backgroundColor: Colors.white,
+                  selectedColor: AppColors.brandFill,
+                  backgroundColor: AppColors.cardWhite,
                   side: BorderSide(
                     color: selected
                         ? AppColors.indigoStart
-                        : const Color(0xFFFCD34D),
+                        : AppColors.warningLine,
                   ),
                   onSelected: (_) => setState(() => _warrantyMonths = opt.months),
                 );
@@ -1114,7 +1116,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
       children: <Widget>[
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.cardWhite,
             borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1123,7 +1125,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
             controller: _textController,
             maxLines: 3,
             minLines: 2,
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: AppText.label, color: AppColors.textPrimary),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: bn
@@ -1167,7 +1169,7 @@ class _AiVoiceOrbSheetState extends ConsumerState<AiVoiceOrbSheet>
                         }
                       },
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppColors.heroButton,
                   foregroundColor: AppColors.indigoStart,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   shape: RoundedRectangleBorder(
@@ -1206,14 +1208,14 @@ class _ModeTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
+          color: selected ? AppColors.cardWhite : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppText.small,
             fontWeight: FontWeight.w700,
             color: selected ? AppColors.indigoStart : Colors.white,
           ),
@@ -1351,8 +1353,8 @@ class _SmartActionCard extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 14.5,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -1363,8 +1365,8 @@ class _SmartActionCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         entry.note,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           color: AppColors.textSecondary,
                         ),
                         maxLines: 2,
@@ -1378,7 +1380,7 @@ class _SmartActionCard extends StatelessWidget {
               Text(
                 amountText,
                 style: TextStyle(
-                  fontSize: 15.5,
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w800,
                   color: amountColor,
                 ),
@@ -1390,7 +1392,7 @@ class _SmartActionCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDFA),
+                color: AppColors.tealSoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
@@ -1398,8 +1400,8 @@ class _SmartActionCard extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     bn ? 'স্প্লিট পেমেন্ট:' : 'Split payment:',
-                    style: const TextStyle(
-                      fontSize: 11,
+                    style: TextStyle(
+                      fontSize: AppText.caption,
                       fontWeight: FontWeight.w700,
                       color: AppColors.indigoStart,
                     ),
@@ -1408,8 +1410,8 @@ class _SmartActionCard extends StatelessWidget {
                   for (final FundingSplitInput s in entry.fundingSplits)
                     Text(
                       '• ${accountById[s.accountId]?.name ?? s.accountId}: ${PaisaFormatter.format(s.amountPaisa, symbol: symbol, locale: locale)}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1430,13 +1432,13 @@ class _SmartActionCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2EF),
+                      color: AppColors.tealSoft,
                       borderRadius: BorderRadius.circular(7),
                     ),
                     child: Text(
                       c,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppText.caption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.indigoStart,
                       ),

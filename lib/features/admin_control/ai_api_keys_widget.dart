@@ -468,7 +468,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
         return AlertDialog(
           title: Text(
             bn ? 'দৈনিক লিমিট সেট করুন' : 'Set Daily Quota Limit',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -476,8 +476,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
             children: <Widget>[
               Text(
                 item.label,
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppText.label,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
                 ),
@@ -512,7 +512,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 }
               },
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.indigoStart,
+                backgroundColor: AppColors.brandFill,
               ),
               child: Text(bn ? 'আপডেট' : 'Update'),
             ),
@@ -555,7 +555,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                   ? '✓ ${saved.length}টি AI API Key সিরিজে সেভ হয়েছে!'
                   : '✓ Saved ${saved.length} AI API key(s) in series!',
             ),
-            backgroundColor: AppColors.indigoStart,
+            backgroundColor: AppColors.brandFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -606,15 +606,15 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
       key: const Key('admin_ai_pool_summary_banner'),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF064E3B), Color(0xFF0B6E5F)],
+        gradient: LinearGradient(
+          colors: <Color>[AppColors.heroDeep, AppColors.heroStart],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: const Color(0xFF064E3B).withValues(alpha: 0.22),
+            color: (AppColors.dark ? Colors.black : const Color(0xFF064E3B)).withValues(alpha: 0.22),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -633,7 +633,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                     color: Colors.white.withValues(alpha: 0.88),
                   ),
@@ -652,7 +652,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                       ? '⏳ $countdownLabel পর রিফিল'
                       : '⏳ Refill in $countdownLabel',
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFFFDE68A),
                   ),
@@ -684,7 +684,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 21,
+                    fontSize: AppText.heading,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFFFDE68A),
                   ),
@@ -696,7 +696,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                     ? 'বাকি ${AiQuotaClock.formatCount(totalRemaining, isBn: true)}'
                     : '${AiQuotaClock.formatCount(totalRemaining, isBn: false)} left',
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),
@@ -721,7 +721,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: AppText.caption,
               fontWeight: FontWeight.w600,
               color: Colors.white.withValues(alpha: 0.78),
             ),
@@ -742,23 +742,23 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
 
     if (!item.isActive) {
       label = bn ? 'নিষ্ক্রিয়' : 'Paused';
-      bg = const Color(0xFFE2E8F0);
-      fg = const Color(0xFF475569);
+      bg = AppColors.borderSubtle;
+      fg = AppColors.textSecondary;
     } else if (cooling || exhausted) {
       label = bn ? '⏳ লিমিট শেষ' : '⏳ Rate Limited';
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFFB91C1C);
+      bg = AppColors.expenseSoft;
+      fg = AppColors.expenseRed;
     } else if (ratio >= 0.75) {
       final int pct = (ratio * 100).round();
       label = bn
           ? '⚠️ ${AiQuotaClock.formatCount(pct, isBn: true)}% পূর্ণ'
           : '⚠️ $pct% used';
-      bg = const Color(0xFFFEF3C7);
-      fg = const Color(0xFF92400E);
+      bg = AppColors.warningSoft;
+      fg = AppColors.warningText;
     } else {
       label = bn ? '● সক্রিয়' : '● Active';
-      bg = const Color(0xFFDCFCE7);
-      fg = const Color(0xFF166534);
+      bg = AppColors.incomeSoft;
+      fg = AppColors.incomeGreen;
     }
 
     return Container(
@@ -769,7 +769,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
+        style: TextStyle(fontSize: AppText.caption, fontWeight: FontWeight.w800, color: fg),
       ),
     );
   }
@@ -794,7 +794,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome_rounded,
                     color: AppColors.indigoStart,
                     size: 20,
@@ -805,8 +805,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                       bn
                           ? 'Gemini AI API Key সিরিজ যোগ করুন'
                           : 'Add Gemini AI API Key',
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -818,13 +818,13 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2EF),
+                      color: AppColors.tealSoft,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       bn ? 'অটো-ফেইলওভার' : 'Auto-Failover',
-                      style: const TextStyle(
-                        fontSize: 10.5,
+                      style: TextStyle(
+                        fontSize: AppText.caption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.indigoStart,
                       ),
@@ -837,8 +837,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 bn
                     ? '১ম কী-এর লিমিট শেষ হলে অটোমেটিক ২য় → ৩য় কী চালু হবে।'
                     : 'When Key #1 hits quota, the server automatically fails over to Key #2 → #3.',
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -888,7 +888,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                   suffixIcon: IconButton(
                     tooltip: bn ? 'পেস্ট করুন' : 'Paste',
                     onPressed: _pasteFromClipboard,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.content_paste_rounded,
                       color: AppColors.indigoStart,
                     ),
@@ -901,8 +901,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 onPressed: _addKeyToSeries,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.indigoStart,
-                  backgroundColor: const Color(0xFFF0FDFA),
-                  side: const BorderSide(color: AppColors.indigoStart),
+                  backgroundColor: AppColors.tealSoft,
+                  side: BorderSide(color: AppColors.indigoStart),
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -933,8 +933,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                       bn
                           ? 'সিরিজ অর্ডার ও লাইভ কোটা · ${AiQuotaClock.formatCount(_items.length, isBn: true)}টি'
                           : 'Key Series & Live Quota · ${_items.length}',
-                      style: const TextStyle(
-                        fontSize: 14,
+                      style: TextStyle(
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -947,15 +947,15 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
+                        color: AppColors.warningSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         bn ? 'সেভ বাকি' : 'Unsaved',
-                        style: const TextStyle(
-                          fontSize: 10.5,
+                        style: TextStyle(
+                          fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFB45309),
+                          color: AppColors.warningText,
                         ),
                       ),
                     ),
@@ -963,7 +963,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
               ),
               const SizedBox(height: 10),
               if (_loading)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Center(
                     child: CircularProgressIndicator(
@@ -979,8 +979,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                         ? 'এখনো কোনো API Key যোগ করা হয়নি। উপরের বক্সে পেস্ট করে অ্যাড করুন।'
                         : 'No API keys added yet. Paste a key above and tap Add to Series.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppText.label,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1012,7 +1012,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                     final Color barColor = (cooling || exhausted || ratio >= 0.95)
                         ? AppColors.expenseRed
                         : ratio >= 0.70
-                        ? const Color(0xFFD97706)
+                        ? AppColors.warningBright
                         : AppColors.indigoStart;
 
                     return Container(
@@ -1021,8 +1021,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
                         color: item.isActive
-                            ? const Color(0xFFF8FAFC)
-                            : const Color(0xFFF1F5F9),
+                            ? AppColors.surfaceMuted
+                            : AppColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(15),
                         border: Border.all(
                           color: (cooling || exhausted || item.lastError != null)
@@ -1038,7 +1038,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                             children: <Widget>[
                               ReorderableDragStartListener(
                                 index: index,
-                                child: const Padding(
+                                child: Padding(
                                   padding: EdgeInsets.only(right: 6),
                                   child: Icon(
                                     Icons.drag_indicator_rounded,
@@ -1052,7 +1052,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                 height: 22,
                                 decoration: BoxDecoration(
                                   color: index == 0 && item.isActive
-                                      ? AppColors.indigoStart
+                                      ? AppColors.brandFill
                                       : AppColors.textSecondary,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
@@ -1061,7 +1061,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                   '${index + 1}',
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 11,
+                                    fontSize: AppText.caption,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -1072,8 +1072,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                   item.label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
+                                  style: TextStyle(
+                                    fontSize: AppText.label,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.textPrimary,
                                   ),
@@ -1094,8 +1094,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                   revealed ? item.apiKey : item.maskedKey,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: AppText.caption,
                                     color: AppColors.textSecondary,
                                     fontFamily: 'monospace',
                                   ),
@@ -1110,7 +1110,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                   minHeight: 28,
                                 ),
                                 onPressed: () => _editDailyLimit(index),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.tune_rounded,
                                   size: 16,
                                   color: AppColors.indigoStart,
@@ -1154,7 +1154,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                     _hasUnsavedChanges = true;
                                   });
                                 },
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline_rounded,
                                   size: 17,
                                   color: AppColors.expenseRed,
@@ -1174,8 +1174,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                       : 'Today: ${AiQuotaClock.formatCount(usedToday, isBn: false)} / ${AiQuotaClock.formatCount(item.dailyLimit, isBn: false)} (Total ${AiQuotaClock.formatCount(item.usageCount, isBn: false)})',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: AppText.caption,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textSecondary,
                                   ),
@@ -1185,7 +1185,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                               Text(
                                 bn ? 'রিফিল: $refillText' : 'Refill: $refillText',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: AppText.caption,
                                   fontWeight: FontWeight.w800,
                                   color: (cooling || exhausted)
                                       ? AppColors.expenseRed
@@ -1202,7 +1202,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                             child: LinearProgressIndicator(
                               value: (cooling || exhausted) ? 1.0 : ratio,
                               minHeight: 6,
-                              backgroundColor: const Color(0xFFE2E8F0),
+                              backgroundColor: AppColors.borderSubtle,
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 barColor,
                               ),
@@ -1217,8 +1217,8 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                                   : '⚠️ Last error: ${item.lastError}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10.5,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.expenseRed,
                               ),
@@ -1233,9 +1233,9 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.expenseRed,
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1245,7 +1245,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 key: const Key('admin_ai_key_save_series_btn'),
                 onPressed: _saving ? null : _saveSeries,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.indigoStart,
+                  backgroundColor: AppColors.brandFill,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
@@ -1265,7 +1265,7 @@ class _AdminAiApiKeysCardState extends ConsumerState<AdminAiApiKeysCard> {
                 label: Text(
                   bn ? 'সিরিজ সেভ করুন' : 'Save API Key Series',
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: AppText.body,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

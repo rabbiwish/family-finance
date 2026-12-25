@@ -380,7 +380,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                           child: Text(
                             statusLabel,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppText.small,
                               fontWeight: FontWeight.w700,
                               color: statusFg,
                             ),
@@ -393,14 +393,14 @@ class _ProjectOverviewCard extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.canvasTop,
+                              color: AppColors.surfaceMuted,
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(color: AppColors.borderSubtle),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                const Icon(
+                                Icon(
                                   Icons.event_outlined,
                                   size: 13,
                                   color: AppColors.textSecondary,
@@ -412,8 +412,8 @@ class _ProjectOverviewCard extends StatelessWidget {
                                     strings,
                                     locale,
                                   ),
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppText.small,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textSecondary,
                                   ),
@@ -431,7 +431,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                   key: const Key('edit_project_button'),
                   onPressed: onEdit,
                   tooltip: strings.edit,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.edit_outlined,
                     color: AppColors.indigoStart,
                   ),
@@ -491,7 +491,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                 Text(
                   '${PaisaFormatter.toLocalizedDigits(project.usedPercent.round().toString(), locale)}% ${strings.isBengali ? 'ব্যবহৃত' : 'used'}',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w600,
                     color: planningProgressColor(project.usedPercent),
                   ),
@@ -501,7 +501,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                       ? '${strings.isBengali ? 'বাকি' : 'Remaining'}: ${PaisaFormatter.format(remaining, symbol: symbol, locale: locale)}'
                       : '${strings.isBengali ? 'বাজেট অতিক্রম' : 'Over budget'}: ${PaisaFormatter.format(remaining.abs(), symbol: symbol, locale: locale)}',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w700,
                     color: remaining >= 0
                         ? AppColors.incomeGreen
@@ -575,7 +575,7 @@ class _ProjectMetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -584,8 +584,8 @@ class _ProjectMetricTile extends StatelessWidget {
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppText.small,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -594,7 +594,7 @@ class _ProjectMetricTile extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: valueColor,
             ),
@@ -686,7 +686,7 @@ class _ProjectTaskCard extends StatelessWidget {
                     Text(
                       task.name,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: AppText.body,
                         fontWeight: FontWeight.w600,
                         color: task.isCompleted
                             ? AppColors.textSecondary
@@ -702,7 +702,7 @@ class _ProjectTaskCard extends StatelessWidget {
                           ? '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentText / $budgetText'
                           : '${strings.isBengali ? 'খরচ' : 'Spent'}: $spentText',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppText.label,
                         fontWeight: FontWeight.w500,
                         color: task.isOverBudget
                             ? AppColors.expenseRed
@@ -732,7 +732,7 @@ class _ProjectTaskCard extends StatelessWidget {
                   label: Text(
                     strings.isBengali ? 'খরচ' : 'Expense',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.small,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -743,7 +743,7 @@ class _ProjectTaskCard extends StatelessWidget {
                   key: Key('edit_task_${task.id}'),
                   onPressed: onEdit,
                   tooltip: strings.edit,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.edit_outlined,
                     size: 18,
                     color: AppColors.textSecondary,

@@ -377,7 +377,7 @@ class SplitPaymentToggleButton extends StatelessWidget {
       ),
       label: Text(
         label,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: AppText.small, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -414,7 +414,7 @@ class SplitPaymentEditor extends StatelessWidget {
     final Color statusFg;
     final String statusText;
     if (totalPaisa <= 0) {
-      statusBg = AppColors.canvasTop;
+      statusBg = AppColors.surfaceMuted;
       statusFg = AppColors.textSecondary;
       statusText = strings.isBengali
           ? 'উপরে মোট টাকা লিখুন'
@@ -426,8 +426,8 @@ class SplitPaymentEditor extends StatelessWidget {
           ? 'মোট মিলে গেছে · ${PaisaFormatter.format(totalPaisa, symbol: symbol, locale: locale)}'
           : 'Matched · ${PaisaFormatter.format(totalPaisa, symbol: symbol, locale: locale)}';
     } else if (diff > 0) {
-      statusBg = const Color(0xFFFEF3C7);
-      statusFg = const Color(0xFFB45309);
+      statusBg = AppColors.warningSoft;
+      statusFg = AppColors.warningText;
       statusText = strings.isBengali
           ? 'বাকি আছে ${PaisaFormatter.format(diff, symbol: symbol, locale: locale)}'
           : 'Remaining ${PaisaFormatter.format(diff, symbol: symbol, locale: locale)}';
@@ -443,7 +443,7 @@ class SplitPaymentEditor extends StatelessWidget {
       key: const Key('split_payment_editor'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: AppColors.indigoStart.withValues(alpha: 0.25),
@@ -489,7 +489,7 @@ class SplitPaymentEditor extends StatelessWidget {
                 child: Text(
                   statusText,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppText.small,
                     fontWeight: FontWeight.w700,
                     color: statusFg,
                   ),
@@ -510,7 +510,7 @@ class SplitPaymentEditor extends StatelessWidget {
                       child: Text(
                         strings.isBengali ? 'বাকিটা বসান' : 'Auto-fill',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -529,7 +529,7 @@ class SplitPaymentEditor extends StatelessWidget {
                             ? 'আরেকটি অ্যাকাউন্ট'
                             : 'Add account',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -596,8 +596,8 @@ class _SplitRowCard extends StatelessWidget {
                 strings.isBengali
                     ? 'অ্যাকাউন্ট ${PaisaFormatter.toLocalizedDigits('${index + 1}', locale)}'
                     : 'Account ${index + 1}',
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
                 ),
@@ -613,7 +613,7 @@ class _SplitRowCard extends StatelessWidget {
                     minWidth: 28,
                     minHeight: 28,
                   ),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
                     size: 16,
                     color: AppColors.expenseRed,
@@ -647,7 +647,7 @@ class _SplitRowCard extends StatelessWidget {
                         child: Text(
                           '${a.name} (${PaisaFormatter.format(a.balancePaisa, symbol: symbol, locale: locale)})',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(fontSize: AppText.label),
                         ),
                       ),
                     )

@@ -232,7 +232,7 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
                     onPressed: () => _run(() => _test(bn)),
                     child: Text(bn ? 'পরীক্ষা করুন' : 'Test'),
                   )
-                : const Icon(
+                : Icon(
                     Icons.chevron_right_rounded,
                     color: AppColors.textSecondary,
                   ),
@@ -294,8 +294,8 @@ class _PushHomeCardState extends ConsumerState<PushHomeCard> {
             children: <Widget>[
               Text(
                 bn ? 'নোটিফিকেশন চালু করবেন?' : 'Turn on notifications?',
-                style: const TextStyle(
-                  fontSize: 15,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
@@ -305,8 +305,8 @@ class _PushHomeCardState extends ConsumerState<PushHomeCard> {
                 bn
                     ? 'বিলের তারিখ, বাজেট শেষ হওয়া আর মাসের হিসাবের খবর পাবেন।'
                     : 'Get bill dates, budget alerts and the monthly summary.',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppText.label,
                   color: AppColors.textSecondary,
                 ),
               ),

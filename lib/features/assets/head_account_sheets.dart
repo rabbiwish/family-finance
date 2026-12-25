@@ -667,7 +667,7 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.canvasTop,
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.borderSubtle),
             ),
@@ -708,7 +708,7 @@ class _RevalueAssetSheetState extends ConsumerState<RevalueAssetSheet> {
               '${strings.isBengali ? 'পার্থক্য:' : 'Change:'} '
               '${PaisaFormatter.format(deltaPaisa, symbol: currencySymbol, locale: locale, showSign: true)}',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: deltaPaisa > 0
                     ? AppColors.incomeGreen
@@ -899,7 +899,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
           FilledButton(
             key: const Key('confirm_delete_account_button'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.expenseRed,
+              backgroundColor: AppColors.expenseFill,
               minimumSize: const Size(100, 42),
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1045,7 +1045,7 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.canvasTop,
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.borderSubtle),
             ),
@@ -1132,7 +1132,7 @@ class _SheetShell extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -1185,7 +1185,7 @@ class _SheetErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: AppColors.expenseRed,
             size: 18,
@@ -1194,8 +1194,8 @@ class _SheetErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: AppColors.expenseRed,
               ),
@@ -1251,7 +1251,7 @@ class _AccountColorPickerSection extends StatelessWidget {
       key: const Key('account_color_picker_section'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.canvasTop,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -1260,7 +1260,7 @@ class _AccountColorPickerSection extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.palette_outlined,
                 size: 16,
                 color: AppColors.indigoStart,
@@ -1286,8 +1286,8 @@ class _AccountColorPickerSection extends StatelessWidget {
                     ),
                     child: Text(
                       strings.isBengali ? 'ডিফল্ট' : 'Auto',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w600,
                         color: AppColors.indigoStart,
                       ),

@@ -34,8 +34,8 @@ class AssistantAnswerText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text.rich(
     assistantTextSpan(text),
-    style: const TextStyle(
-      fontSize: 13.5,
+    style: TextStyle(
+      fontSize: AppText.body,
       color: AppColors.textPrimary,
       height: 1.5,
     ),
@@ -63,7 +63,7 @@ class AssistantChartView extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(11, 10, 11, 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -75,8 +75,8 @@ class AssistantChartView extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 chart.title,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
@@ -95,8 +95,8 @@ class AssistantChartView extends StatelessWidget {
                           p.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppText.small,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -104,8 +104,8 @@ class AssistantChartView extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         money(p.paisa),
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: AppText.small,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -152,10 +152,10 @@ class AssistantEntryTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Material(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.surfaceMuted,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppColors.borderSubtle),
+          side: BorderSide(color: AppColors.borderSubtle),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -172,16 +172,16 @@ class AssistantEntryTile extends StatelessWidget {
                         entry.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),
                       Text(
                         dateLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
+                        style: TextStyle(
+                          fontSize: AppText.caption,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -192,7 +192,7 @@ class AssistantEntryTile extends StatelessWidget {
                 Text(
                   money(entry.amountPaisa),
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppText.label,
                     fontWeight: FontWeight.w800,
                     color: switch (entry.kind) {
                       'EXPENSE' => AppColors.expenseRed,
@@ -201,7 +201,7 @@ class AssistantEntryTile extends StatelessWidget {
                     },
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
                   color: AppColors.textSecondary,

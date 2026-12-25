@@ -61,7 +61,7 @@ class _QrScanJoinScreenState extends ConsumerState<QrScanJoinScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: AppColors.expenseRed,
+          backgroundColor: AppColors.expenseFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -252,7 +252,7 @@ class _QrScanJoinScreenState extends ConsumerState<QrScanJoinScreen> {
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                               color: Colors.white,
-                                              fontSize: 13,
+                                              fontSize: AppText.label,
                                             ),
                                           ),
                                         ],
@@ -352,7 +352,7 @@ class _QrScanJoinScreenState extends ConsumerState<QrScanJoinScreen> {
                                 ),
                                 child: Row(
                                   children: <Widget>[
-                                    const Icon(
+                                    Icon(
                                       Icons.error_outline_rounded,
                                       color: AppColors.expenseRed,
                                       size: 20,

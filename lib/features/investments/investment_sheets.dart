@@ -176,7 +176,7 @@ class SheetShell extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -228,7 +228,7 @@ class SheetErrorBanner extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.expenseRed),
+        style: TextStyle(color: AppColors.expenseRed),
       ),
     );
   }
@@ -267,7 +267,11 @@ class AccountDropdown extends StatelessWidget {
       decoration: InputDecoration(labelText: label),
       items: <DropdownMenuItem<String?>>[
         if (allowNone)
-          DropdownMenuItem<String?>(value: null, child: Text(noneLabel)),
+          DropdownMenuItem<String?>(value: null, child: Text(
+              noneLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )),
         ...accounts.map(
           (FamilyAccount a) => DropdownMenuItem<String?>(
             value: a.id,

@@ -130,15 +130,15 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                   children: <Widget>[
                     Text(
                       widget.monthLabel,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppText.caption,
                         fontWeight: FontWeight.w600,
                         color: AppColors.indigoStart,
                       ),
                     ),
                     if (widget.onTap != null) ...<Widget>[
                       const SizedBox(width: 2),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 15,
                         color: AppColors.indigoStart,
@@ -223,8 +223,8 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                               strings.isBengali ? 'মোট খরচ' : 'Total',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppText.caption,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -239,8 +239,8 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                                   locale: widget.locale,
                                   hideAmount: widget.hideAmount,
                                 ),
-                                style: const TextStyle(
-                                  fontSize: 14,
+                                style: TextStyle(
+                                  fontSize: AppText.body,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                 ),
@@ -306,7 +306,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: AppText.label,
                                       fontWeight: isSelected
                                           ? FontWeight.w700
                                           : FontWeight.w500,
@@ -318,7 +318,7 @@ class _SpendingDonutCardState extends State<SpendingDonutCard> {
                                 Text(
                                   _formatPercent(pct),
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: AppText.label,
                                     fontWeight: FontWeight.w700,
                                     color: isSelected
                                         ? color
@@ -400,8 +400,8 @@ class _EmptyDonutContent extends StatelessWidget {
               ),
               Text(
                 zeroText,
-                style: const TextStyle(
-                  fontSize: 16,
+                style: TextStyle(
+                  fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
@@ -424,7 +424,7 @@ class _EmptyDonutContent extends StatelessWidget {
               Text(
                 emptySubtitle,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
+                      fontSize: AppText.label,
                     ),
               ),
             ],

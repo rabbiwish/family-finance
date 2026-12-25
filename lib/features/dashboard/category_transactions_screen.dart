@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -152,7 +153,8 @@ class _CategoryTransactionsScreenState
       key: const Key('category_transactions_screen'),
       backgroundColor: AppColors.canvasBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.indigoStart,
+        backgroundColor: AppColors.headerFill,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Column(
@@ -163,7 +165,7 @@ class _CategoryTransactionsScreenState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 15.5,
+                fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
@@ -171,7 +173,7 @@ class _CategoryTransactionsScreenState
             Text(
               strings.formatMonthYear(widget.yearMonth),
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppText.small,
                 color: Colors.white.withValues(alpha: 0.85),
               ),
             ),
@@ -184,7 +186,7 @@ class _CategoryTransactionsScreenState
           spendingBreakdownEntriesProvider(widget.yearMonth).future,
         ),
         child: entriesAsync.when(
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(color: AppColors.indigoStart),
           ),
           error: (Object _, StackTrace _) => Center(
@@ -193,7 +195,7 @@ class _CategoryTransactionsScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     color: AppColors.expenseRed,
                     size: 34,
@@ -294,8 +296,8 @@ class _CategoryTransactionsScreenState
                                 bucket.categoryName,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
+                                style: TextStyle(
+                                  fontSize: AppText.body,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                 ),
@@ -305,8 +307,8 @@ class _CategoryTransactionsScreenState
                                 bn
                                     ? 'মোট খরচের ${_formatPct(bucket.sharePercent, locale)} · ${PaisaFormatter.toLocalizedDigits(bucket.items.length.toString(), locale)}টি লেনদেন'
                                     : '${_formatPct(bucket.sharePercent, locale)} of total · ${bucket.items.length} ${bucket.items.length == 1 ? 'entry' : 'entries'}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  fontSize: AppText.small,
                                   color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -325,7 +327,7 @@ class _CategoryTransactionsScreenState
                               hideAmount: hideBalances,
                             ),
                             style: TextStyle(
-                              fontSize: 16.5,
+                              fontSize: AppText.title,
                               fontWeight: FontWeight.w800,
                               color: bucket.color,
                             ),
@@ -344,8 +346,8 @@ class _CategoryTransactionsScreenState
                         bn
                             ? 'অ্যাকাউন্ট অনুযায়ী ফিল্টার'
                             : 'Filter by Account',
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppText.label,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                         ),
@@ -515,8 +517,8 @@ class _CategoryTransactionsScreenState
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 13.5,
+                                                  style: TextStyle(
+                                                    fontSize: AppText.body,
                                                     fontWeight: FontWeight.w700,
                                                     color:
                                                         AppColors.textPrimary,
@@ -528,8 +530,8 @@ class _CategoryTransactionsScreenState
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 11.5,
+                                                  style: TextStyle(
+                                                    fontSize: AppText.small,
                                                     color:
                                                         AppColors.textSecondary,
                                                   ),
@@ -542,8 +544,8 @@ class _CategoryTransactionsScreenState
                                             hideBalances
                                                 ? '••••'
                                                 : '-${PaisaFormatter.format(showAmount, symbol: currencySymbol, locale: locale)}',
-                                            style: const TextStyle(
-                                              fontSize: 14,
+                                            style: TextStyle(
+                                              fontSize: AppText.body,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.expenseRed,
                                             ),
@@ -595,10 +597,10 @@ class _AccountFilterPill extends StatelessWidget {
         duration: const Duration(milliseconds: 130),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? color : AppColors.cardWhite,
+          color: selected ? AppColors.filled(color) : AppColors.cardWhite,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? color : color.withValues(alpha: 0.40),
+            color: selected ? AppColors.filled(color) : color.withValues(alpha: 0.40),
           ),
         ),
         child: Row(
@@ -621,7 +623,7 @@ class _AccountFilterPill extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppText.small,
                   fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.textPrimary,
                 ),

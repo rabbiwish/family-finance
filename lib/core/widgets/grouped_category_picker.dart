@@ -236,7 +236,7 @@ class GroupedCategorySelectorField extends StatelessWidget {
         (locale == AppLocale.bn ? 'ক্যাটাগরি নির্বাচন করুন' : 'Select category');
 
     return Material(
-      color: AppColors.canvasTop,
+      color: AppColors.surfaceMuted,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -268,8 +268,8 @@ class GroupedCategorySelectorField extends StatelessWidget {
                       groupLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppText.small,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
@@ -280,7 +280,7 @@ class GroupedCategorySelectorField extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                         color: selectedCategory != null
                             ? AppColors.textPrimary
@@ -291,7 +291,7 @@ class GroupedCategorySelectorField extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 Icons.keyboard_arrow_down_rounded,
                 color: AppColors.textSecondary,
               ),
@@ -318,7 +318,7 @@ Future<FamilyAccount?> showGroupedCategoryPicker(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: AppColors.navyHeader.withValues(alpha: 0.28),
+    barrierColor: AppColors.scrim.withValues(alpha: 0.28),
     builder: (BuildContext sheetContext) {
       return Stack(
         children: <Widget>[
@@ -437,7 +437,7 @@ class _GroupedCategoryPickerSheetState
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.cardWhite,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -568,7 +568,7 @@ class _GroupedCategoryPickerSheetState
         return Material(
           color: isSelected
               ? AppColors.indigoStart.withValues(alpha: 0.08)
-              : AppColors.canvasTop,
+              : AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -602,8 +602,8 @@ class _GroupedCategoryPickerSheetState
                       children: <Widget>[
                         Text(
                           cat.name,
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: TextStyle(
+                            fontSize: AppText.body,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -623,7 +623,7 @@ class _GroupedCategoryPickerSheetState
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: AppText.caption,
                               fontWeight: FontWeight.w600,
                               color: groupColor,
                             ),
@@ -633,7 +633,7 @@ class _GroupedCategoryPickerSheetState
                     ),
                   ),
                   if (isSelected)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(left: 8),
                       child: Icon(
                         Icons.check_circle_rounded,
@@ -673,7 +673,7 @@ class _GroupedCategoryPickerSheetState
             ),
             child: Container(
               decoration: BoxDecoration(
-                color: AppColors.canvasTop,
+                color: AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isExpanded
@@ -707,8 +707,8 @@ class _GroupedCategoryPickerSheetState
                           Expanded(
                             child: Text(
                               section.displayTitle,
-                              style: const TextStyle(
-                                fontSize: 14,
+                              style: TextStyle(
+                                fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
@@ -727,7 +727,7 @@ class _GroupedCategoryPickerSheetState
                             child: Text(
                               countLabel,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: AppText.small,
                                 fontWeight: FontWeight.w700,
                                 color: groupColor,
                               ),
@@ -770,7 +770,7 @@ class _GroupedCategoryPickerSheetState
                             ),
                             selected: selected,
                             showCheckmark: false,
-                            selectedColor: groupColor,
+                            selectedColor: AppColors.filled(groupColor),
                             backgroundColor: AppColors.cardWhite,
                             side: BorderSide(
                               color: selected
@@ -778,7 +778,7 @@ class _GroupedCategoryPickerSheetState
                                   : AppColors.borderSubtle,
                             ),
                             labelStyle: TextStyle(
-                              fontSize: 13,
+                              fontSize: AppText.label,
                               fontWeight:
                                   selected ? FontWeight.w600 : FontWeight.w500,
                               color: selected
