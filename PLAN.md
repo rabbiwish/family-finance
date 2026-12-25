@@ -9,7 +9,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | # | Date | Request | Status |
 |---|------|---------|--------|
 | 1 | 2026-12-06 | Faster, reliable web deploy (checks in parallel, explicit GitHub Pages build); needs a GitHub sign-in with `workflow` scope or an edit on github.com | done (2026-12-22) |
-| 2 | 2026-12-08 | iPhone/web push: paste the Firebase Web Push VAPID key in Super Admin → Control | planned (owner action) |
+| 2 | 2026-12-08 | iPhone/web push. The key alone is not enough: five problems found in the web notification path — see the design below. Still needs the public Web Push key from the Firebase console (owner) | planned (design ready 2026-12-25, waiting for "কোড করো") |
 | 3 | 2026-12-06 | Release signing keystore before the first Play Store upload | moved into #19 |
 | 4 | 2026-12-13 | Personal lending/borrowing and safekeeping (ধার-দেনা ও আমানত) — see the design below | done (1.0.8) |
 | 5 | 2026-12-13 | ধার-দেনা entries cannot be edited (e.g. wrong cash/bank account chosen). Make each history row on the person page tappable → sheet with **Edit** (amount, account, date, return date, note; server does void + re-record in one step so balances stay right) and **Delete**; also allow Edit for these entries from the Transactions detail sheet. Workaround today: Transactions → tap the entry → Void, then record it again. | done (1.0.9) |
@@ -33,7 +33,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 23 | 2026-12-22 | **Backup AI provider (Groq first).** Only after the 1.4.9 log shows Gemini is still slow or failing. Text questions only: Gemini stays for voice and receipt photos. Needs: an OpenAI-format adapter in `ai-assistant-v2`, a provider column on the key table and Super Admin, a smaller prompt (about 160 account names are sent every time; Groq's free limit is 8K tokens a minute), a Bengali test set of about 20 real questions to compare answers before switching on, and the provider named in `web/privacy.html`. Cheaper first step: paid Gemini billing (no new code, data not used for training). | done (1.5.0), off until a Groq key is added |
 | 24 | 2026-12-23 | **Design review, step 1: must fix (Home, Transactions, Reports).** (a) Bug: the Home "যা করতে হবে" card shows the first 4 items unsorted, so an over-spent budget (104 % in the demo) is hidden behind 81 % and 92 % warnings: sort urgent first and add "আরও Nটা". (b) Contrast, needs 4.5:1: income green #16A34A 3.30 on white, 3.00 on its soft pill; expense red #EF4444 3.76 and 3.08; transfer blue 3.68 and 3.01; amber limit #E0A100 2.27; budget percent #D97706 on its pale yellow pill 2.86 (use #92400E, 6.37); grey on the page background 4.45. Add darker text versions (green #15803D 5.02 / 4.57, red #B91C1C 6.47 / 5.30, blue #1D4ED8 5.49 on soft) and keep the bright ones for bars and icons. (c) Text under 11 pt on Home: 9.5 (bell badge), 10 and 10.5 (balance split, donut): raise to 11-12. (d) Reports lock badge overflows by 53 px at double text size (`reports_screen.dart:624`). | done (1.5.1) |
 | 25 | 2026-12-23 | **Design review, step 2: easier to use.** (a) Tap areas under 44 pt: 9 on Home, 21 on Transactions, 10 on Reports (filter chips 31 high, segments 35-37, "সব দেখুন" 27, month arrows 40, donut legend 29): enlarge the touch area without changing the look. (b) Transactions: five rows of controls push the first entry to about 45 % of the screen height: keep month, type and search; move member and account into one "ফিল্টার" button with a count. (c) Transaction rows cut the account and note to a few letters ("বিকাশ (যৌথ) · …"): give the second line full width. (d) Home: 15 equal shortcuts: show the 7 most used plus "সব", user can reorder. (e) Home greeting is cut ("রকিব (…"): drop the role from the greeting. (f) Trend chart axis mixes Bengali digits with Latin "k" ("৭৬k"): use "হাজার". | done (1.5.1); shortcuts are arranged by hand, not by usage |
-| 26 | 2026-12-23 | **Design review, step 3: polish.** (a) Dark mode following the phone setting (none today; colours are fixed in `AppColors`). (b) Respect "reduce motion" and "bold text" phone settings (not read today). (c) Fewer text sizes: these three pages use 9.5 to 32 in about 16 steps; bring them to 7 named styles in the theme. (d) One meaning per colour: shortcut icons use seven colours without meaning. | planned (waiting for "কোড করো") |
+| 26 | 2026-12-23 | **Design review, step 3: polish.** (a) Dark mode following the phone setting (none today; colours are fixed in `AppColors`). (b) "Reduce motion" and "bold text": Flutter already handles both except one endless animation (corrected 2026-12-25). (c) Fewer text sizes: these three pages use 9.5 to 32 in about 16 steps; bring them to 7 named styles in the theme. (d) One meaning per colour: shortcut icons use seven colours without meaning. | planned (design ready 2026-12-25, owner picks dark sample 1, 2 or 3) |
 | 27 | 2026-12-23 | **Wrong category filled in silently:** an AI-read grocery purchase was saved under daily transport, most likely because no category came back and the form kept the most-used one preselected. Fix: never preselect or guess an expense/income category (most-used stay as the first tiles, one tap); require a pick before saving; same for voice direct-save, shared payments and auto inbox (they fall back to the first category); send category groups to `ai-parse-entry` so grocery words map to the grocery categories. | done (1.5.2) |
 | 28 | 2026-12-23 | **ধার-দেনা: pay from a credit card.** The account list offers only cash, bank and mobile wallet, but money can be lent from a credit card too. Offer active cards for LEND (I lend from the card), REPAY (I pay back what I borrowed with the card) and COLLECT (the person pays my card bill directly); not for BORROW, আমানত or দেয়া জমা. Server: `record_personal_due` must accept a LIABILITY/CREDIT_CARD account for those three (`edit_personal_due` goes through it). Show cards with a card label. Check that the card outstanding, available limit, statement and Reports count these lines correctly; COLLECT must not exceed what is owed on the card. Card cash-advance fees or interest stay a separate expense entry. | done (1.5.3) |
 | 29 | 2026-12-23 | **Auto messages: approve instead of delete and re-type.** Owner reports wrong categories, and card purchases made for someone else (on credit) that have to be dismissed and entered again under ধার-দেনা. Found: (a) message cards can only become expense/income/transfer, never a ধার-দেনা entry; (b) in the cloud SMS inbox "অ্যাড" still silently takes the first wallet and first category when none was recognised (missed in #27), and the server prompt forces the miscellaneous category instead of leaving it empty; (c) nothing remembers the category chosen earlier for the same shop; (d) one purchase can arrive twice (shop SMS and bank SMS). Owner chose both ways (button on the message + converting a saved expense). Design below. | done (1.5.4) |
@@ -116,3 +116,52 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 
 **Not included:** splitting one purchase between own expense and a loan; guessing the person automatically.
 **Checks:** the new function tested on the live database in a rolled-back block (balances, member rules, locked month); widget tests for the new button, cancel, missing category and duplicate warning.
+
+## #2 Notifications on iPhone and web — design
+
+**Why:** all three registered devices are Android. On the web the switch exists but no device has ever been registered, because the key is empty.
+**Success:** a family member with an iPhone turns it on with one tap, gets each notification once, and a tap on it opens the right screen.
+
+**Found on 2026-12-25**
+- The web app deletes its own notification registration every time it is opened. `index.html` registers `firebase-messaging-sw.js`; Flutter's bootstrap then sees a worker, installs its self-removing `flutter_service_worker.js` in the same place, unregisters and reloads. Measured on the live site in Chrome: from the second visit on, every visit loads the page twice (about 1.5 s lost).
+- Each push would show twice: the Firebase worker shows one by itself and our `onBackgroundMessage` shows another. A tap on the first one opens nothing (no link is sent).
+- Settings says "সফলভাবে চালু হয়েছে" as soon as permission is given, even when the device was not registered.
+- Sign-out never calls `unregister_push_token`, so a signed-out phone keeps getting the family's notifications (Android too).
+- Bill, ধার-দেনা date and warranty reminders are scheduled on the phone itself, on Android only.
+
+**Approaches considered**
+- A. Keep Firebase for the web and fix the above. One sender for every device; the owner creates the key once. **Proposed.**
+- B. Our own web-push sender and key pair: no console step, but a second sending path, encryption code and one more secret to look after.
+
+**1. Worker:** own `web/flutter_bootstrap.js` without service-worker settings; `firebase-messaging-sw.js` becomes a small worker without the Firebase scripts that shows exactly one notification for every push (iPhone stops delivering if a push shows nothing) and opens `action_route` on tap.
+**2. Turning it on:** the settings row shows the real state (on, off, open from the Home Screen first, blocked in browser settings, not set up) and has "পরীক্ষা করুন", which sends a real notification from the server to that person's devices. One dismissible card on Home for web users who have not turned it on, because iPhone only allows asking after a tap.
+**3. Date reminders:** a daily 9:00 (Asia/Dhaka) server job sends bill, ধার-দেনা and warranty dates to web devices only, with the same visibility as in the app.
+**4. Sign-out** removes the device first.
+
+**Not included:** the daily "আজকের হিসাব লিখেছেন কি?" reminder on the web.
+**Checks:** three visits in a clean Chrome = one page load each and the worker stays; one real push received in Chrome; tests for the settings states; the owner tries it on an iPhone (iOS 16.4 or later, added to the Home Screen).
+
+## #26 Dark mode and polish — design
+
+**Size (2026-12-25):** about 1,600 uses of `AppColors` in 69 files, 94 one-off colours in 425 places, 311 uses of plain white, 28 text sizes in 732 places.
+
+**Approaches considered**
+- A. Keep the `AppColors` names but let each return its light or dark value at run time, and repaint the app when the phone switches. Call sites stay as they are. **Proposed.**
+- B. A theme extension read from the context: the textbook way, but it touches more than 2,000 places for the same result.
+- C. An inverting filter: quick, but it spoils photos, charts and the brand colour.
+
+**1. Look:** the owner picks one of three samples (Home and Report, sent 2026-12-25). All text pairs in the samples are at least 4.5:1.
+
+| | Page | Card | Inner | Line | Text | Muted | Teal text | Button | Header | Income | Expense | Warning |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 Black | 000000 | 1C1C1E | 2C2C2E | 3A3A3C | F5F5F7 | A9A9AF | 4FD8BE | 0C7A69 | none | 4ADE80 | FF8A80 | FBBF24 |
+| 2 Dark teal | 0A1412 | 13211E | 1B2D29 | 28403A | E9F2EF | 9FB5AF | 5FDCC3 | 0C7A69 | 0B5A4E–083F37 | 5BDB8B | FF9488 | FBBF24 |
+| 3 Soft slate | 1A1F27 | 252B36 | 303846 | 3E4756 | E7EAF0 | ADB6C5 | 6ADBC5 | 0C7A69 | 17584E–174840 | 6FDD98 | FFA399 | FBC64A |
+
+**2. Behaviour:** follows the phone; Settings gets "থিম": ফোনের মতো / লাইট / ডার্ক, kept on that phone. Also covers the status bar, start screen, web page background and the Android home-screen widget. PDFs stay light.
+**3. Colour roles:** `indigoStart` is split into teal for text and teal for buttons; one-off colours become named roles; white is either a surface or text on colour. One meaning each: red = overdue or over budget, amber = close to it, green = income or fine, teal = can be tapped. Shortcut icons on Home become teal in light mode too; category icons keep their colours.
+**4. Text sizes:** seven named sizes: 11, 12, 13, 14, 16, 20, 30. Nothing below 11.
+**5. Phone settings:** only the voice button's endless pulse ignores "reduce motion"; fix that and check that bold text cuts nothing off.
+
+**Checks:** a test computes contrast for every text pair in both sets; each screen opened in light and dark at 360 px, also with bold and large text. Light mode must look as before apart from the shortcut icons and rounded text sizes.
+**Order:** #2 first and in its own release, then #26, so a problem in one does not hold up the other.

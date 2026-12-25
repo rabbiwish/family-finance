@@ -1055,3 +1055,9 @@ Template for new entries:
 ### 2026-12-25 — More feature ideas (question)
 **Prompt (summary):** what other features can be added?
 **What was done:** compared PLAN.md and the code with earlier suggestions and gave a short list to pick from. No code or plan change.
+
+### 2026-12-25 — Dark mode (#26) and iPhone/web notifications (#2) picked
+**Prompt (summary):** owner picked the two open plan items: dark mode with the last design polish, and notifications on iPhone and web.
+**What was done:** checked both against the code and the live site, wrote both designs into `PLAN.md`, sent three dark mode samples to choose from. No app code changed.
+- Found: the web app loads twice on every visit after the first and deletes its own notification registration each time (Flutter's cleanup worker against our Firebase worker). Fix is planned in #2.
+- Found: sign-out does not remove the device's push token, on any platform. Fix is planned in #2.
