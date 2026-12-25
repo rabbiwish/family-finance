@@ -62,8 +62,45 @@
       #loading { color: #4FD8BE; }
       .spinner { border-color: rgba(79, 216, 190, 0.2); border-top-color: #4FD8BE; }
     }
+    /* iOS zooms in when a field under 16px gets focus. Hold 16px until the
+       focus has settled, then give the field its real size back so the caret
+       lines up. The attribute is set by the no-zoom script below. */
+    @supports (-webkit-touch-callout: none) {
+      input:not([data-ff-settled]), textarea:not([data-ff-settled]) {
+        font-size: 16px !important;
+      }
+    }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
+  <script>
+    // Never zoom (#32). Flutter replaces our viewport tag at startup with one
+    // that allows 5x zoom, and an iPhone then zooms in on text fields and
+    // cannot be pinched back. Keep putting the no-zoom rule back.
+    (function () {
+      var RULE = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+      function keep() {
+        document.querySelectorAll('meta[name="viewport"]').forEach(function (m) {
+          if (m.content !== RULE) m.content = RULE;
+        });
+      }
+      keep();
+      new MutationObserver(keep).observe(document.head, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['content'],
+      });
+      ['gesturestart', 'gesturechange'].forEach(function (type) {
+        document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener('focusin', function (e) {
+        var el = e.target;
+        setTimeout(function () {
+          if (document.activeElement === el) el.setAttribute('data-ff-settled', '');
+        }, 600);
+      });
+      document.addEventListener('focusout', function (e) {
+        e.target.removeAttribute('data-ff-settled');
+      });
+    })();
+  </script>
 </head>
 <body>
   <div id="loading">

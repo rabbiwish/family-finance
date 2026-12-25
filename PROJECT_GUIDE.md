@@ -1086,3 +1086,8 @@ Template for new entries:
 ### 2026-12-25 — iPhone web app zooms by itself (question, #32)
 **Prompt (summary):** the iPhone web app sometimes zooms in and hides buttons; test it and report whether zoom can be fully blocked.
 **What was done:** found that Flutter replaces our no-zoom viewport tag with `maximum-scale=5.0` at startup, tested a fix on the live page in Chrome, wrote #32 in `PLAN.md`. No app code changed.
+
+### 2026-12-25 — iPhone web app no longer zooms (#32)
+**Prompt (summary):** go ahead with #32.
+**What was done:** `web/index.html` only. A script keeps putting the no-zoom viewport rule back after Flutter replaces it, and blocks Safari's pinch events. Text fields are held at 16 px while they get focus (iOS zooms below that), then get their real size back after 0.6 s so the caret lines up. Test: `test/web_no_zoom_test.dart`.
+- Web only: no APK, version or server change. Checked in Chrome set up as an iPhone; the zoom itself only happens on a real iPhone.
