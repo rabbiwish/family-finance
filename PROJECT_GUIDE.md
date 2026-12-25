@@ -1051,3 +1051,7 @@ Template for new entries:
 - Page numbers use CSS page margin boxes (`@bottom-right`), so an old browser engine simply leaves them out.
 - The web preview scales to fit a phone. All report CSS is scoped to `.ff-doc` because the web overlay injects it into the app page.
 - No server change apart from `app_remote_config`.
+
+### 2026-12-25 — More feature ideas (question)
+**Prompt (summary):** what other features can be added?
+**What was done:** compared PLAN.md and the code with earlier suggestions and gave a short list to pick from. No code or plan change.
