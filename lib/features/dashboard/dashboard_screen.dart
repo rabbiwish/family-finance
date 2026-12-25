@@ -18,6 +18,7 @@ import '../sms_automation/cloud_sms_inbox_banner.dart';
 import '../sms_automation/sms_automation_repository.dart';
 import '../auto_inbox/bank_notification_service.dart';
 import '../notifications/notifications_screen.dart';
+import '../notifications/push_status_widgets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../receipts/receipt_repository.dart';
 import '../recurring/recurring_bill_repository.dart';
@@ -210,6 +211,7 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 14),
         ],
         const OfflineQueueBanner(),
+        const PushHomeCard(),
         const MemberLimitHomeCard(),
         const YearReviewHomeCard(),
         const AutoBankInboxBanner(),

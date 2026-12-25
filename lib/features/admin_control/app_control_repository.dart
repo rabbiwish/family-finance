@@ -20,6 +20,9 @@ abstract class AppControlRepository {
     String? deviceLabel,
   });
   Future<void> unregisterPushToken(String token);
+
+  /// Sends a real notification to the caller's own device with [token].
+  Future<void> sendTestPush(String token);
   Future<List<AppNotificationItem>> listMyNotifications({int limit = 50});
   Future<void> markNotificationRead({String? notificationId});
   Future<AppRemoteConfig> updateRemoteConfig(Map<String, dynamic> patch);
@@ -90,6 +93,14 @@ class SupabaseAppControlRepository implements AppControlRepository {
   Future<void> unregisterPushToken(String token) async {
     await _client.rpc<void>(
       'unregister_push_token',
+      params: <String, dynamic>{'p_token': token},
+    );
+  }
+
+  @override
+  Future<void> sendTestPush(String token) async {
+    await _client.rpc<void>(
+      'send_test_push',
       params: <String, dynamic>{'p_token': token},
     );
   }
@@ -410,6 +421,9 @@ class InMemoryAppControlRepository implements AppControlRepository {
   Future<void> unregisterPushToken(String token) async {
     _tokens.remove(token);
   }
+
+  @override
+  Future<void> sendTestPush(String token) async {}
 
   @override
   Future<List<AppNotificationItem>> listMyNotifications({

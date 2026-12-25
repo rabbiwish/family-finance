@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client_provider.dart';
+import '../admin_control/app_control_repository.dart';
 import '../notifications/push_notification_service.dart';
 
 /// Minimal authenticated user snapshot decoupled from Supabase's [User] type.
@@ -67,7 +68,14 @@ abstract class AuthRepository {
 
 /// Supabase-backed implementation supporting Google Sign-In and Email/Password.
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client, this._config);
+  SupabaseAuthRepository(
+    this._client,
+    this._config, {
+    this._beforeSignOut,
+  });
+
+  /// Runs while the session is still valid.
+  final Future<void> Function()? _beforeSignOut;
 
   final SupabaseClient? _client;
   final SupabaseConfig _config;
@@ -262,6 +270,7 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     final SupabaseClient? client = _client;
     if (client != null) {
+      await _beforeSignOut?.call();
       await client.auth.signOut();
     }
     if (_googleInitialized) {
@@ -286,6 +295,9 @@ final Provider<AuthRepository> authRepositoryProvider = Provider<AuthRepository>
   (Ref ref) => SupabaseAuthRepository(
     ref.watch(supabaseClientProvider),
     ref.watch(supabaseConfigProvider),
+    beforeSignOut: () => ref
+        .read(pushNotificationServiceProvider)
+        .forgetThisDevice(ref.read(appControlRepositoryProvider)),
   ),
 );
 

@@ -10,7 +10,11 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/firebase/firebase_options.dart';
 import '../../core/supabase/supabase_client_provider.dart';
+import '../admin_control/app_control_models.dart';
 import '../admin_control/app_control_repository.dart';
+import '../auth/auth_repository.dart';
+import 'web_push_bridge.dart';
+import 'web_push_support.dart';
 
 const String kAndroidPushChannelId = 'family_finance_alerts';
 const int kDailyReminderNotificationId = 9001;
@@ -64,6 +68,28 @@ Future<void> initializeFirebaseSafely() async {
   }
 }
 
+/// Whether pushes reach this device, as shown in Settings.
+enum PushState {
+  /// Allowed, and the server has this device.
+  on,
+
+  /// Not asked yet, or the question was closed without an answer.
+  off,
+
+  /// Refused; only the browser's or phone's own settings can undo that.
+  blocked,
+
+  /// iPhone browser tab: the app has to be on the Home Screen first.
+  needsHomeScreen,
+  unsupported,
+
+  /// Web only: the server has no Web Push key.
+  notSetUp,
+
+  /// Allowed, but this device could not be registered (offline, server error).
+  failed,
+}
+
 /// Coordinates FCM token registration, foreground local banners, and daily
 /// Android expense-entry reminders.
 class PushNotificationService {
@@ -85,6 +111,8 @@ class PushNotificationService {
   bool _foregroundListening = false;
   StreamSubscription<String>? _tokenRefreshSub;
   String? _lastSavedToken;
+  final StreamController<String> _arrivals =
+      StreamController<String>.broadcast();
 
   String get currentPlatformCode {
     if (kIsWeb) {
@@ -129,7 +157,19 @@ class PushNotificationService {
       return;
     }
     _foregroundListening = true;
+    if (kIsWeb) {
+      // Our own worker shows the notification and tells the open app.
+      listenToPushWorker(
+        onPush: (String category) {
+          _arrivals.add(category);
+          onNotificationReceived?.call();
+        },
+        onOpen: () => unawaited(_openPendingWebRoute()),
+      );
+      return;
+    }
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      _arrivals.add('${message.data['category'] ?? ''}');
       onNotificationReceived?.call();
       final RemoteNotification? notif = message.notification;
       final String title =
@@ -164,50 +204,60 @@ class PushNotificationService {
     });
   }
 
-  /// Syncs FCM token silently when permission is already granted (or on Android
-  /// after requesting standard notification access).
-  Future<bool> syncPushTokenIfPermitted(
+  /// Registers this device silently when notifications are already allowed
+  /// (on Android it asks once) and returns the real state.
+  Future<PushState> syncPushTokenIfPermitted(
     AppControlRepository repo, {
     String vapidKey = '',
     VoidCallback? onNotificationReceived,
   }) async {
+    final PushState? blocker = _webBlocker(vapidKey);
+    if (blocker != null) {
+      return blocker;
+    }
     if (Firebase.apps.isEmpty) {
-      return false;
+      return PushState.failed;
     }
     try {
       await _ensureLocalNotificationsReady();
       _listenForegroundMessages(onNotificationReceived);
 
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
-      final NotificationSettings settings =
-          await messaging.getNotificationSettings();
-
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        return false;
+      AuthorizationStatus status =
+          (await messaging.getNotificationSettings()).authorizationStatus;
+      // Browsers only allow the question right after a tap.
+      if (!kIsWeb && status == AuthorizationStatus.notDetermined) {
+        status = (await messaging.requestPermission()).authorizationStatus;
       }
-
-      if (kIsWeb &&
-          settings.authorizationStatus != AuthorizationStatus.authorized &&
-          settings.authorizationStatus != AuthorizationStatus.provisional) {
-        // iOS Safari & modern browsers require an explicit user tap before prompting.
-        return false;
-      }
-
-      if (!kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android &&
-          settings.authorizationStatus == AuthorizationStatus.notDetermined) {
-        final NotificationSettings granted =
-            await messaging.requestPermission();
-        if (granted.authorizationStatus == AuthorizationStatus.denied) {
-          return false;
-        }
-      }
-
-      return await _registerCurrentToken(repo, vapidKey);
+      return await _registerIfAllowed(repo, status, vapidKey);
     } catch (e) {
       debugPrint('Push token sync failed: $e');
-      return false;
+      return PushState.failed;
     }
+  }
+
+  PushState? _webBlocker(String vapidKey) {
+    return switch (webPushSupport()) {
+      WebPushSupport.notWeb => null,
+      WebPushSupport.needsHomeScreen => PushState.needsHomeScreen,
+      WebPushSupport.unsupported => PushState.unsupported,
+      WebPushSupport.ready =>
+        vapidKey.trim().isEmpty ? PushState.notSetUp : null,
+    };
+  }
+
+  Future<PushState> _registerIfAllowed(
+    AppControlRepository repo,
+    AuthorizationStatus status,
+    String vapidKey,
+  ) async {
+    return switch (status) {
+      AuthorizationStatus.denied => PushState.blocked,
+      AuthorizationStatus.notDetermined => PushState.off,
+      _ => await _registerCurrentToken(repo, vapidKey)
+          ? PushState.on
+          : PushState.failed,
+    };
   }
 
   /// Gets this device's FCM registration token and stores it in Supabase
@@ -222,11 +272,6 @@ class PushNotificationService {
     String vapidKey,
   ) async {
     final FirebaseMessaging messaging = FirebaseMessaging.instance;
-    if (kIsWeb && vapidKey.trim().isEmpty) {
-      // Web push needs the VAPID key from Firebase Console (Super Admin →
-      // Control → Web Push VAPID Public Key).
-      return false;
-    }
     // ignore: deprecated_member_use
     final String? token = await messaging.getToken(
       vapidKey: kIsWeb ? vapidKey.trim() : null,
@@ -250,38 +295,72 @@ class PushNotificationService {
     await repo.registerPushToken(
       token: token,
       platform: currentPlatformCode,
-      deviceLabel: kIsWeb ? 'Web / Safari PWA' : 'Android App',
+      deviceLabel: kIsWeb ? webDeviceLabel() : 'Android App',
     );
     _lastSavedToken = token;
   }
 
-
-  /// Explicit user-initiated push permission & token registration (ideal for
-  /// iPhone/iPad Safari PWA or Android notification toggle in Settings).
-  Future<AuthorizationStatus> requestPermissionAndRegister(
+  /// Asks for permission after a tap and registers this device.
+  Future<PushState> turnOn(
     AppControlRepository repo, {
     String vapidKey = '',
     VoidCallback? onNotificationReceived,
   }) async {
+    final PushState? blocker = _webBlocker(vapidKey);
+    if (blocker != null) {
+      return blocker;
+    }
     if (Firebase.apps.isEmpty) {
-      return AuthorizationStatus.notDetermined;
+      return PushState.failed;
     }
     try {
-      await _ensureLocalNotificationsReady();
+      // First, before anything is awaited: iPhone only accepts the question
+      // while the tap is being handled.
+      final Future<NotificationSettings> answer =
+          FirebaseMessaging.instance.requestPermission();
       _listenForegroundMessages(onNotificationReceived);
-      final FirebaseMessaging messaging = FirebaseMessaging.instance;
-      final NotificationSettings settings = await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
-          settings.authorizationStatus == AuthorizationStatus.provisional) {
-        await _registerCurrentToken(repo, vapidKey);
-      }
-      return settings.authorizationStatus;
-    } catch (_) {
-      return AuthorizationStatus.denied;
+      final AuthorizationStatus status = (await answer).authorizationStatus;
+      await _ensureLocalNotificationsReady();
+      return await _registerIfAllowed(repo, status, vapidKey);
+    } catch (e) {
+      debugPrint('Turning push on failed: $e');
+      return PushState.failed;
+    }
+  }
+
+  /// Asks the server for a real notification to this device and waits until it
+  /// arrives. False when it has not arrived in time.
+  Future<bool> sendTest(
+    AppControlRepository repo, {
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final String? token = _lastSavedToken;
+    if (token == null) {
+      return false;
+    }
+    final Future<bool> arrived = _arrivals.stream
+        .where((String category) => category == 'TEST')
+        .first
+        .then((_) => true)
+        .timeout(timeout, onTimeout: () => false);
+    await repo.sendTestPush(token);
+    return arrived;
+  }
+
+  /// Takes this device off the server before sign-out, so it stops getting the
+  /// family's notifications. Never holds up the sign-out itself.
+  Future<void> forgetThisDevice(AppControlRepository repo) async {
+    final String? token = _lastSavedToken;
+    _lastSavedToken = null;
+    if (token == null) {
+      return;
+    }
+    try {
+      await repo
+          .unregisterPushToken(token)
+          .timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('Push token removal failed: $e');
     }
   }
 
@@ -325,20 +404,31 @@ class PushNotificationService {
     }
   }
 
-  bool _openListening = false;
+  void Function(String route)? _openRoute;
+
+  Future<void> _openPendingWebRoute() async {
+    final String? route = await takePendingPushRoute();
+    if (route != null && route.startsWith('/')) {
+      _openRoute?.call(route);
+    }
+  }
 
   /// Opens a notification's `action_route` (e.g. `/reports?month=2026-11`)
   /// when the user taps a push while the app is in the background or closed.
   Future<void> listenForOpenedNotifications(
     void Function(String route) open,
   ) async {
-    if (_openListening || kIsWeb || Firebase.apps.isEmpty) {
+    if (_openRoute != null || Firebase.apps.isEmpty) {
       return;
     }
-    _openListening = true;
+    _openRoute = open;
+    if (kIsWeb) {
+      await _openPendingWebRoute();
+      return;
+    }
     void handle(RemoteMessage m) {
       final String route = ((m.data['action_route'] as String?) ?? '').trim();
-      if (route.startsWith('/') && route != '/notifications') {
+      if (route.startsWith('/')) {
         open(route);
       }
     }
@@ -513,6 +603,7 @@ class PushNotificationService {
   void dispose() {
     unawaited(_tokenRefreshSub?.cancel());
     _tokenRefreshSub = null;
+    unawaited(_arrivals.close());
   }
 }
 
@@ -522,6 +613,56 @@ final Provider<PushNotificationService> pushNotificationServiceProvider =
   ref.onDispose(service.dispose);
   return service;
 });
+
+/// Keeps this device registered while someone is signed in, and tells Settings
+/// and Home whether notifications really work here.
+class PushStateNotifier extends AsyncNotifier<PushState> {
+  void _refreshBell() {
+    ref.invalidate(myNotificationsProvider);
+    ref.invalidate(appControlStateProvider);
+  }
+
+  String _vapidKey() =>
+      ref.read(appControlStateProvider).value?.config.webPushVapidKey ?? '';
+
+  @override
+  Future<PushState> build() async {
+    final String? userId = ref.watch(
+      authStateProvider.select((AsyncValue<AuthUserSnapshot?> s) => s.value?.id),
+    );
+    final bool ready = ref.watch(
+      appControlStateProvider.select((AsyncValue<Object?> s) => s.hasValue),
+    );
+    ref.watch(
+      appControlStateProvider.select(
+        (AsyncValue<AppControlState> s) => s.value?.config.webPushVapidKey,
+      ),
+    );
+    if (userId == null || !ready) {
+      return PushState.off;
+    }
+    return ref.read(pushNotificationServiceProvider).syncPushTokenIfPermitted(
+          ref.read(appControlRepositoryProvider),
+          vapidKey: _vapidKey(),
+          onNotificationReceived: _refreshBell,
+        );
+  }
+
+  /// Call straight from a tap.
+  Future<PushState> turnOn() async {
+    final PushState result =
+        await ref.read(pushNotificationServiceProvider).turnOn(
+              ref.read(appControlRepositoryProvider),
+              vapidKey: _vapidKey(),
+              onNotificationReceived: _refreshBell,
+            );
+    state = AsyncData<PushState>(result);
+    return result;
+  }
+}
+
+final AsyncNotifierProvider<PushStateNotifier, PushState> pushStateProvider =
+    AsyncNotifierProvider<PushStateNotifier, PushState>(PushStateNotifier.new);
 
 /// Manages the local daily reminder switch persisted in [LocalCacheService].
 class DailyReminderNotifier extends Notifier<bool> {

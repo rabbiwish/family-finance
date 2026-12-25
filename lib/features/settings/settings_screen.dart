@@ -1,4 +1,3 @@
-import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +26,7 @@ import '../dashboard/dashboard_provider.dart';
 import '../dashboard/widgets/home_sections.dart';
 import '../notifications/notifications_screen.dart';
 import '../notifications/push_notification_service.dart';
+import '../notifications/push_status_widgets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
@@ -632,61 +632,7 @@ class SettingsScreen extends ConsumerWidget {
                           },
                         ),
                         const Divider(height: 1),
-                        _SettingsActionTile(
-                          key: const Key('settings_push_notifications_tile'),
-                          icon: Icons.notifications_active_outlined,
-                          iconBg: AppColors.transferSoft,
-                          iconFg: AppColors.indigoStart,
-                          title: strings.isBengali
-                              ? 'পুশ নোটিফিকেশন চালু করুন'
-                              : 'Enable Push Notifications',
-                          subtitle: strings.isBengali
-                              ? (kIsWeb
-                                  ? 'iPhone-এ হোম স্ক্রিন অ্যাপ থেকে অনুমতি দিন'
-                                  : 'অ্যান্ড্রয়েডে তাৎক্ষণিক পুশ অ্যালার্ট পান')
-                              : (kIsWeb
-                                  ? 'Allow push on iPhone/iPad Home Screen PWA'
-                                  : 'Receive instant FCM alerts on this device'),
-                          onTap: () async {
-                            final String vapid =
-                                controlState?.config.webPushVapidKey ?? '';
-                            final AuthorizationStatus status = await ref
-                                .read(pushNotificationServiceProvider)
-                                .requestPermissionAndRegister(
-                                  ref.read(appControlRepositoryProvider),
-                                  vapidKey: vapid,
-                                  onNotificationReceived: () {
-                                    ref.invalidate(myNotificationsProvider);
-                                    ref.invalidate(appControlStateProvider);
-                                  },
-                                );
-                            if (!context.mounted) {
-                              return;
-                            }
-                            final bool ok =
-                                status == AuthorizationStatus.authorized ||
-                                    status == AuthorizationStatus.provisional;
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    ok
-                                        ? (strings.isBengali
-                                            ? 'পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!'
-                                            : 'Push notifications enabled for this device!')
-                                        : (strings.isBengali
-                                            ? 'অনুমতি মেলেনি। iPhone-এ ব্রাউজার থেকে "Add to Home Screen" করে অ্যাপ খুলে চেষ্টা করুন।'
-                                            : 'Permission denied or unavailable. On iPhone, open from Home Screen PWA and allow notifications.'),
-                                  ),
-                                  backgroundColor: ok
-                                      ? AppColors.indigoStart
-                                      : AppColors.expenseRed,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                          },
-                        ),
+                        const PushSettingsTile(),
                         const BudgetAlertsSwitchTile(),
                         const MemberLimitsSettingsTile(),
                         const AppLockSettingsTile(),

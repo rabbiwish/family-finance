@@ -7,12 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/supabase/supabase_client_provider.dart';
 import 'core/theme/app_theme.dart';
-import 'features/admin_control/app_control_models.dart';
 import 'features/app_lock/app_lock.dart';
 import 'features/home_widget/home_widget_sync.dart';
 import 'features/settings/member_limits_screen.dart';
 import 'features/offline/offline_sync.dart';
-import 'features/admin_control/app_control_repository.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
 import 'features/assets/account_statement_screen.dart';
@@ -304,14 +302,36 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
 class FamilyFinanceApp extends ConsumerWidget {
   const FamilyFinanceApp({super.key});
 
+  /// A tapped notification can start the app: wait until Home is up, so the
+  /// screen opens on top of it and has a way back.
+  static Future<void> _openWhenSignedIn(
+    GoRouter router,
+    String route,
+  ) async {
+    for (int i = 0; i < 40; i++) {
+      final String at = router.state.matchedLocation;
+      if (at != '/' && at != '/login' && !at.startsWith('/setup')) {
+        if (router.state.uri.toString() != route) {
+          unawaited(router.push(route));
+        }
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(routerProvider);
     unawaited(
       ref
           .read(pushNotificationServiceProvider)
-          .listenForOpenedNotifications((String route) => router.push(route)),
+          .listenForOpenedNotifications(
+            (String route) => unawaited(_openWhenSignedIn(router, route)),
+          ),
     );
+    // Registers this device for notifications while someone is signed in.
+    ref.listen<AsyncValue<PushState>>(pushStateProvider, (_, _) {});
     wireHomeWidget(ref);
     unawaited(
       listenHomeWidgetLaunches(() {
@@ -323,27 +343,6 @@ class FamilyFinanceApp extends ConsumerWidget {
     );
     final AppLocale locale = ref.watch(appLocaleProvider);
     final AppStrings strings = AppStrings.of(locale);
-
-    ref.listen<AsyncValue<AuthUserSnapshot?>>(authStateProvider, (
-      AsyncValue<AuthUserSnapshot?>? prev,
-      AsyncValue<AuthUserSnapshot?> next,
-    ) {
-      if (next.value != null) {
-        final String vapidKey =
-            ref.read(appControlStateProvider).value?.config.webPushVapidKey ??
-                '';
-        unawaited(
-          ref.read(pushNotificationServiceProvider).syncPushTokenIfPermitted(
-                ref.read(appControlRepositoryProvider),
-                vapidKey: vapidKey,
-                onNotificationReceived: () {
-                  ref.invalidate(myNotificationsProvider);
-                  ref.invalidate(appControlStateProvider);
-                },
-              ),
-        );
-      }
-    });
 
     // ধার-দেনা due dates → phone reminders (Android), refreshed on every change.
     ref.listen<AsyncValue<DuesSummary>>(duesProvider, (
@@ -381,24 +380,6 @@ class FamilyFinanceApp extends ConsumerWidget {
       unawaited(
         ref.read(pushNotificationServiceProvider).scheduleDueReminders(reminders),
       );
-    });
-
-    ref.listen<AsyncValue<AppControlState>>(appControlStateProvider, (
-      AsyncValue<AppControlState>? prev,
-      AsyncValue<AppControlState> next,
-    ) {
-      if (ref.read(authStateProvider).value != null && next.value != null) {
-        unawaited(
-          ref.read(pushNotificationServiceProvider).syncPushTokenIfPermitted(
-                ref.read(appControlRepositoryProvider),
-                vapidKey: next.value!.config.webPushVapidKey,
-                onNotificationReceived: () {
-                  ref.invalidate(myNotificationsProvider);
-                  ref.invalidate(appControlStateProvider);
-                },
-              ),
-        );
-      }
     });
 
     return MaterialApp.router(

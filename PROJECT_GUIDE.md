@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.6** (build 57), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.6 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.6/family-finance-1.5.6.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.7** (build 58), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.7 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.7/family-finance-1.5.7.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1061,3 +1061,13 @@ Template for new entries:
 **What was done:** checked both against the code and the live site, wrote both designs into `PLAN.md`, sent three dark mode samples to choose from. No app code changed.
 - Found: the web app loads twice on every visit after the first and deletes its own notification registration each time (Flutter's cleanup worker against our Firebase worker). Fix is planned in #2.
 - Found: sign-out does not remove the device's push token, on any platform. Fix is planned in #2.
+
+### 2026-12-25 — Notifications on iPhone and web (#2), v1.5.7
+**Prompt (summary):** owner sent the public Web Push key (stored in `app_remote_config.web_push_vapid_key`), and picked dark mode sample 1 (black) for #26.
+**What was done:**
+- `web/flutter_bootstrap.js` starts Flutter without service-worker settings. Do not add them back: Flutter's own worker replaces `firebase-messaging-sw.js`, deletes the push registration and loads the page twice.
+- `web/firebase-messaging-sw.js` is our own worker without the Firebase scripts: one notification per push. A tap stores the route in the `ff-push` cache and `web_push_bridge_web.dart` opens it. Tests: `node --test test/push_worker.test.mjs`.
+- `pushStateProvider` registers the device and holds the real state; `PushSettingsTile` (with a test button) and `PushHomeCard` (web only) show it.
+- Sign-out removes the device from the server first (`beforeSignOut` in `auth_repository.dart`), on Android too.
+- Server: migration 0055 (`direct_push_queue`, `send_test_push`, `_queue_web_date_reminders`, daily cron at 9:00 Dhaka) and Edge Function `direct-push` (no JWT, no input, only sends queued rows). Bill, dues and warranty dates go to web devices only; Android schedules its own.
+- A real push was received in a test Chrome. Not tried on an iPhone.
