@@ -1082,3 +1082,7 @@ Template for new entries:
 - Home shortcut icons are all teal in light mode too.
 - Checked with the demo build in Chrome at 360 px, both themes. Not seen: a real phone, the login screen, and screens that need the server (year review, member limits, iPhone shortcut).
 - No server change apart from `app_remote_config`.
+
+### 2026-12-25 — iPhone web app zooms by itself (question, #32)
+**Prompt (summary):** the iPhone web app sometimes zooms in and hides buttons; test it and report whether zoom can be fully blocked.
+**What was done:** found that Flutter replaces our no-zoom viewport tag with `maximum-scale=5.0` at startup, tested a fix on the live page in Chrome, wrote #32 in `PLAN.md`. No app code changed.
