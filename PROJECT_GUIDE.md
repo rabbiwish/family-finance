@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.5.8** (build 59), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.8 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.8/family-finance-1.5.8.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.5.9** (build 60), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.5.9 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.5.9/family-finance-1.5.9.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1095,3 +1095,9 @@ Template for new entries:
 ### 2026-12-26 — Income and transfers in the calendar (question, #33)
 **Prompt (summary):** should income and transfers also be in the calendar? (screenshot shows an empty calendar with total 0)
 **What was done:** found that the calendar reuses the list's type filter, so it is empty when the list is on income or transfer. Wrote #33 and its design in `PLAN.md`. No app code changed.
+
+### 2026-12-26 — Income and transfers in the calendar (#33), v1.5.9
+**Prompt (summary):** go ahead with the calendar.
+**What was done:** `transactions_calendar_screen.dart` now shows income, expense and transfers with its own type tabs (`transaction_type_tabs.dart`, shared with the list). `calendarEntriesProvider` ignores the list's type tab, which was why the calendar could be empty with total 0; month, member, account and search still follow the list, and a line names active filters. Transfers are never added to income or expense.
+- Tests: `test/features/transactions/transactions_calendar_test.dart`. Checked in the demo build in Chrome at 360 px, light and dark. Not seen on a real phone.
+- No server change apart from `app_remote_config`.

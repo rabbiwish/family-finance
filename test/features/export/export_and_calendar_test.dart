@@ -90,8 +90,8 @@ void main() {
     expect(doc['app_version'], '1.4.6+47');
   });
 
-  test('calendar totals count only posted expenses per day', () {
-    final Map<int, int> t = dailyExpenseTotals(<JournalEntrySummary>[
+  test('calendar totals keep income, expense and transfers apart', () {
+    final Map<int, KindTotals> t = dailyKindTotals(<JournalEntrySummary>[
       _e('a', DateTime(2026, 12, 2), TxKind.expense, 10000),
       _e('b', DateTime(2026, 12, 2), TxKind.expense, 5000),
       _e('c', DateTime(2026, 12, 2), TxKind.income, 900000),
@@ -99,7 +99,10 @@ void main() {
           status: EntryStatus.voided),
       _e('e', DateTime(2026, 12, 9), TxKind.transfer, 7000),
     ]);
-    expect(t, <int, int>{2: 15000});
+    expect(t, <int, KindTotals>{
+      2: (income: 900000, expense: 15000, transfer: 0),
+      9: (income: 0, expense: 0, transfer: 7000),
+    });
     expect(compactTaka(95000, AppLocale.en), '950');
     expect(compactTaka(120000, AppLocale.en), '1.2k');
     expect(compactTaka(1500000, AppLocale.en), '15k');

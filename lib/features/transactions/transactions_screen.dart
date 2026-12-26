@@ -16,6 +16,7 @@ import '../onboarding/onboarding_repository.dart';
 import '../reconciliation/daily_cash_reconciliation_screen.dart';
 import '../reports/reports_repository.dart';
 import 'transaction_detail_sheet.dart';
+import 'transaction_type_tabs.dart';
 import 'transactions_calendar_screen.dart';
 import 'transactions_repository.dart';
 
@@ -185,7 +186,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ),
               const SizedBox(height: 12),
               const OfflineQueueBanner(),
-              _SegmentedTypeFilterBar(
+              TransactionTypeTabs(
                 selectedKind: filter.txKind,
                 strings: strings,
                 onChanged: (TxKind? kind) => ref
@@ -681,7 +682,9 @@ class _TransactionsHeader extends StatelessWidget {
             if (onOpenCalendar != null)
               IconButton(
                 key: const Key('transactions_calendar_btn'),
-                tooltip: isBengali ? 'খরচের ক্যালেন্ডার' : 'Spending calendar',
+                tooltip: isBengali
+                    ? 'লেনদেনের ক্যালেন্ডার'
+                    : 'Transactions calendar',
                 onPressed: onOpenCalendar,
                 icon: Icon(
                   Icons.calendar_month_rounded,
@@ -795,102 +798,6 @@ class _TransactionsHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SegmentedTypeFilterBar extends StatelessWidget {
-  const _SegmentedTypeFilterBar({
-    required this.selectedKind,
-    required this.strings,
-    required this.onChanged,
-  });
-
-  final TxKind? selectedKind;
-  final AppStrings strings;
-  final ValueChanged<TxKind?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.cardWhite,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Row(
-        children: <Widget>[
-          _TypeFilterPill(
-            key: const Key('tx_filter_all'),
-            label: strings.filterAll,
-            selected: selectedKind == null,
-            onTap: () => onChanged(null),
-          ),
-          _TypeFilterPill(
-            key: const Key('tx_filter_income'),
-            label: strings.filterIncome,
-            selected: selectedKind == TxKind.income,
-            onTap: () => onChanged(TxKind.income),
-          ),
-          _TypeFilterPill(
-            key: const Key('tx_filter_expense'),
-            label: strings.filterExpense,
-            selected: selectedKind == TxKind.expense,
-            onTap: () => onChanged(TxKind.expense),
-          ),
-          _TypeFilterPill(
-            key: const Key('tx_filter_transfer'),
-            label: strings.filterTransfer,
-            selected: selectedKind == TxKind.transfer,
-            onTap: () => onChanged(TxKind.transfer),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TypeFilterPill extends StatelessWidget {
-  const _TypeFilterPill({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.brandFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: AppText.label,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Colors.white : AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
