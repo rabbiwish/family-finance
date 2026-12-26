@@ -1091,3 +1091,7 @@ Template for new entries:
 **Prompt (summary):** go ahead with #32.
 **What was done:** `web/index.html` only. A script keeps putting the no-zoom viewport rule back after Flutter replaces it, and blocks Safari's pinch events. Text fields are held at 16 px while they get focus (iOS zooms below that), then get their real size back after 0.6 s so the caret lines up. Test: `test/web_no_zoom_test.dart`.
 - Web only: no APK, version or server change. Checked in Chrome set up as an iPhone; the zoom itself only happens on a real iPhone.
+
+### 2026-12-26 — Income and transfers in the calendar (question, #33)
+**Prompt (summary):** should income and transfers also be in the calendar? (screenshot shows an empty calendar with total 0)
+**What was done:** found that the calendar reuses the list's type filter, so it is empty when the list is on income or transfer. Wrote #33 and its design in `PLAN.md`. No app code changed.

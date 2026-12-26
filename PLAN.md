@@ -40,6 +40,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 30 | 2026-12-24 | **Liquid money grouped by owner.** The তরল অর্থ section on the assets screen shows each member's accounts separately and joint accounts in their own group, each with a total, and full account names. Five designs sent to the owner: (1) grouped lists, (2) tabs per person, (3) folding cards per person, (4) coloured cards scrolling sideways per person, (5) share bar on top with side-by-side cards. The per-account share bar is dropped in all five. | done (1.5.5): owner picked design 1 |
 | 31 | 2026-12-25 | **One well-designed look for every PDF.** The app makes three PDFs (period report, account statement, zakat statement), each with its own styling. Use one shared design for all: common header, tables, footer; page numbers; fonts embedded in all three (only the report does today); colours kept when printing; spending and budget merged into one table. Also fix: the report balance sheet lists only savings and fixed assets, so gold/silver and land accounts are counted in the total but not listed. Four designs sent: (1) clean white with a one-sentence summary, (2) coloured header, (3) cards with charts, (4) formal statement. | done — owner picked design 4 (formal statement), 1.5.6+57 |
 | 32 | 2026-12-25 | **iPhone web app must never zoom.** Cause: `web/index.html` forbids zoom, but Flutter replaces the viewport tag at startup with `maximum-scale=5.0` (seen on the live site), so iOS may zoom in when a text field under 16 px gets focus. Flutter also sets `touch-action: none`, so the user cannot pinch back out. Fix: a small script in `index.html` that watches the viewport tag and puts `maximum-scale=1.0, user-scalable=no, viewport-fit=cover` back; block the Safari `gesturestart` pinch event. Second guard, iOS web only: editing element at least 16 px. Web only, no APK needed. Prototype on the live page in Chrome with an iPhone user agent: the tag stays correct after startup, one rewrite, no loop. The zoom itself can only be seen on a real iPhone. | done (web, 2026-12-25; no version bump) |
+| 33 | 2026-12-26 | **Income and transfers in the calendar.** The calendar only shows spending, and it is empty (total 0) when the transactions list was left on the income or transfer tab, because it reuses the list's type filter and then counts only expenses. Design below. | planned (design sent, waiting for approval) |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
@@ -166,3 +167,18 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 
 **Checks:** a test computes contrast for every text pair in both sets; each screen opened in light and dark at 360 px, also with bold and large text. Light mode must look as before apart from the shortcut icons and rounded text sizes.
 **Order:** #2 first and in its own release, then #26, so a problem in one does not hold up the other.
+
+## Design: #33 Income and transfers in the calendar
+
+**Why:** see the whole month's money movement by day in one place, and never show a false zero.
+
+**Approach (proposed):** one calendar with its own type tabs (all / income / expense / transfer). Not chosen: always three amounts in each cell (unreadable at 360 px); three separate calendars (more taps, no overview).
+
+- Title becomes "লেনদেনের ক্যালেন্ডার". Tabs start on the type selected in the list; changing them does not change the list.
+- **All:** each day shows income (green, +) and expense (red, -), at most two amounts; a small blue dot marks days with a transfer. No heat colour from mixed amounts: the cell keeps the expense shade.
+- **Income / expense / transfer:** one amount per day, shaded in that type's colour by size.
+- Transfer amounts are never added to income or expense. "Transfer" means exactly what the list's transfer tab means.
+- Month summary: income, expense, the difference, and transfers on their own line; a single tab shows its total and day count.
+- Tapping a day lists that day's entries of the selected type, with the day's totals on top.
+- Month, member, account and search filters still follow the list; when any of the last three is on, a line says so.
+- App only: no server change. Tests: totals per type, opening from the income/transfer tab is not empty, 360 px, dark mode.
