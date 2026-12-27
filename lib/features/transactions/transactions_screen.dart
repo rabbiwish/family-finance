@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../comments/entry_comments_repository.dart';
 import '../export/export_sheet.dart';
 import '../offline/offline_sync.dart';
 import '../../core/l10n/app_strings.dart';
@@ -345,6 +346,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     required String currencySymbol,
     required bool hideAmount,
   }) {
+    final Map<String, int> commentCounts =
+        ref.watch(entryCommentCountsProvider).value ?? const <String, int>{};
     if (entriesAsync.hasValue) {
       final List<JournalEntrySummary> entries = entriesAsync.value!;
       if (entries.isEmpty) {
@@ -423,6 +426,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           currencySymbol: currencySymbol,
                           locale: locale,
                           hideAmount: hideAmount,
+                          commentCount: commentCounts[entry.id] ?? 0,
                           onTap: () =>
                               showTransactionDetailSheet(context, entry: entry),
                         ),
@@ -992,9 +996,11 @@ class _TransactionLedgerRow extends StatelessWidget {
     required this.currencySymbol,
     required this.locale,
     required this.hideAmount,
+    this.commentCount = 0,
     required this.onTap,
   });
 
+  final int commentCount;
   final JournalEntrySummary entry;
   final String? categoryGroup;
   final bool isFilteredLiability;
@@ -1144,6 +1150,36 @@ class _TransactionLedgerRow extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (commentCount > 0)
+                        Semantics(
+                          label: locale == AppLocale.bn
+                              ? 'মন্তব্য আছে'
+                              : 'Has comments',
+                          child: Row(
+                            key: Key('tx_row_comments_${entry.id}'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 13,
+                                color: AppColors.transferBlue,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                PaisaFormatter.toLocalizedDigits(
+                                  '$commentCount',
+                                  locale,
+                                ),
+                                style: TextStyle(
+                                  fontSize: AppText.small,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.transferBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                   if (entry.txKind == TxKind.transfer &&

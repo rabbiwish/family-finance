@@ -17,6 +17,9 @@ import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
 import '../../core/widgets/split_payment_selector.dart';
+import '../dues/bill_share.dart';
+import '../dues/dues_models.dart';
+import '../dues/dues_repository.dart';
 import '../dues/dues_sheets.dart';
 import '../assets/account_card_colors.dart';
 import '../dashboard/dashboard_provider.dart';
@@ -154,6 +157,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   String? _selectedProjectId;
   String? _selectedProjectTaskId;
 
+  /// Someone who owes part of this bill, and how much of it.
+  DueContact? _sharePerson;
+  final TextEditingController _shareController = TextEditingController();
+  final String _shareTxId = _uuid.v4();
+
   bool _initializedDefaults = false;
   bool _isPreflighting = false;
   bool _isSubmitting = false;
@@ -222,6 +230,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _splitController.removeListener(_onSplitChanged);
     _splitController.dispose();
     _amountController.dispose();
+    _shareController.dispose();
     _interestController.dispose();
     _feeController.dispose();
     _noteController.dispose();
@@ -767,6 +776,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _feeCategoryManuallyChosen = false;
       _feeExpenseAccountId = null;
       _splitController.disable();
+      _sharePerson = null;
+      _shareController.clear();
       _applySelectionDefaults(metadata: metadata, me: me);
     });
   }
@@ -1112,6 +1123,28 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
+    final DueContact? sharePerson = _sharesBill ? _sharePerson : null;
+    final int sharePaisa = sharePerson == null
+        ? 0
+        : (PaisaFormatter.parseToPaisa(_shareController.text) ?? 0);
+    if (sharePerson != null &&
+        (sharePaisa <= 0 || sharePaisa >= amountPaisa)) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? '${sharePerson.name}-এর অংশ শূন্যের বেশি আর বিলের চেয়ে কম হতে হবে'
+            : "${sharePerson.name}'s part must be more than zero and less than the bill";
+      });
+      return;
+    }
+    if (sharePerson != null && _splitController.isEnabled) {
+      setState(() {
+        _errorMessage = strings.isBengali
+            ? 'বিল ভাগ করলে টাকা একটাই অ্যাকাউন্ট থেকে দিতে হবে'
+            : 'A shared bill must be paid from one account';
+      });
+      return;
+    }
+
     int interestPaisa = 0;
     if (_txKind == TxKind.loanRepayment &&
         _interestController.text.trim().isNotEmpty) {
@@ -1334,7 +1367,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             (catBudget.spentPaisa - alreadyCounted) < 0
             ? 0
             : (catBudget.spentPaisa - alreadyCounted);
-        final int projectedSpentPaisa = effectiveCurrentSpent + amountPaisa;
+        final int projectedSpentPaisa = effectiveCurrentSpent + amountPaisa - sharePaisa;
         if (projectedSpentPaisa > catBudget.budgetPaisa) {
           final bool proceed = await _showOverBudgetDialog(
             categoryName: toAccount.name,
@@ -1393,6 +1426,24 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           newClientTxId: _clientTxId,
           replacement: request,
         );
+      } else if (sharePerson != null) {
+        entryId = await ref
+            .read(duesRepositoryProvider)
+            .recordSplitBill(
+              familyId: request.familyId,
+              clientTxId: _clientTxId,
+              dueClientTxId: _shareTxId,
+              contactId: sharePerson.id,
+              accountId: request.fromAccountId,
+              categoryId: request.toAccountId,
+              totalPaisa: amountPaisa,
+              lentPaisa: sharePaisa,
+              date: _entryDate,
+              description: request.description,
+              attributedMemberId: request.attributedMemberId,
+            );
+        ref.invalidate(duesProvider);
+        ref.invalidate(dueHistoryProvider);
       } else {
         entryId = await repository.postTransaction(request);
       }
@@ -1424,6 +1475,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       }
     } catch (error) {
       // No connection: keep the new entry on the phone and post it later.
+      if (sharePerson != null && isOfflineError(error)) {
+        if (mounted) {
+          setState(() {
+            _isSubmitting = false;
+            _errorMessage = strings.isBengali
+                ? 'ভাগ করা বিল সেভ করতে ইন্টারনেট লাগবে। নেট এলে আবার সেভ চাপুন।'
+                : 'A shared bill needs internet to save. Try again when you are online.';
+          });
+        }
+        return;
+      }
       if (widget.editingEntry == null && isOfflineError(error)) {
         await ref.read(offlineQueueProvider.notifier).enqueue(
           request,
@@ -1880,6 +1942,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         _buildAmountHeroInput(strings, locale, symbol),
         const SizedBox(height: 8),
         _buildQuickAmountChips(locale, symbol),
+        if (_sharesBill) ...<Widget>[
+          const SizedBox(height: 8),
+          _buildBillShare(strings, symbol),
+        ],
         if (_txKind == TxKind.loanRepayment) ...<Widget>[
           const SizedBox(height: 14),
           _buildLoanInterestSection(
@@ -2172,6 +2238,114 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Only a new expense can be shared; saved ones use their details page.
+  bool get _sharesBill =>
+      _txKind == TxKind.expense && widget.editingEntry == null;
+
+  Future<void> _pickSharePerson() async {
+    final DueContact? person = await showLendPersonPicker(context);
+    if (person != null && mounted) {
+      setState(() => _sharePerson = person);
+    }
+  }
+
+  /// "এই বিলের কিছু অংশ অন্যের": that part is lent, the rest is my expense.
+  Widget _buildBillShare(AppStrings strings, String symbol) {
+    final DueContact? person = _sharePerson;
+    if (person == null) {
+      return Align(
+        child: TextButton.icon(
+          key: const Key('share_bill_button'),
+          onPressed: _pickSharePerson,
+          icon: const Icon(Icons.call_split_rounded, size: 18),
+          label: Text(
+            strings.isBengali
+                ? 'বিলের কিছু অংশ অন্যের?'
+                : 'Part of the bill for someone else?',
+          ),
+        ),
+      );
+    }
+    return Container(
+      key: const Key('share_bill_card'),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  strings.isBengali
+                      ? '${person.name}-এর অংশ (ধারে থাকবে)'
+                      : "${person.name}'s part (lent)",
+                  style: TextStyle(
+                    fontSize: AppText.label,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('share_bill_remove'),
+                onPressed: () => setState(() {
+                  _sharePerson = null;
+                  _shareController.clear();
+                }),
+                tooltip: strings.isBengali ? 'ভাগ বাদ দিন' : 'Do not split',
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextField(
+              key: const Key('share_bill_amount_input'),
+              controller: _shareController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                hintText: strings.amountLabel,
+                prefixText: '$symbol ',
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListenableBuilder(
+            listenable: _amountController,
+            builder: (BuildContext _, Widget? _) {
+              final int bill =
+                  PaisaFormatter.parseToPaisa(_amountController.text) ?? 0;
+              return bill <= 0
+                  ? Text(
+                      strings.isBengali
+                          ? 'উপরে পুরো বিলের টাকা লিখুন'
+                          : 'Enter the whole bill above',
+                      style: TextStyle(
+                        fontSize: AppText.label,
+                        color: AppColors.textSecondary,
+                      ),
+                    )
+                  : BillShareLine(
+                      billPaisa: bill,
+                      controller: _shareController,
+                      symbol: symbol,
+                      strings: strings,
+                      allowFull: false,
+                    );
+            },
           ),
         ],
       ),

@@ -429,6 +429,7 @@ class _AutoBankReviewSheetState extends ConsumerState<AutoBankReviewSheet> {
       prefill: DuePrefill(
         amountPaisa: parsed.amountPaisa ?? 0,
         accountId: parsed.fromAccount?.id,
+        categoryId: parsed.category?.id,
         date: _entryDateOf(item, parsed),
         note: _descriptionOf(item, parsed),
       ),

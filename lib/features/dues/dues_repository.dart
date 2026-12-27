@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -51,10 +52,30 @@ abstract class DuesRepository {
   Future<void> delete(String entryId);
 
   /// Voids a saved expense and records it as lent to [contactId], in one step.
+  /// With [lentPaisa] only that part is lent and the rest stays an expense.
   Future<String> convertExpense({
     required String entryId,
     required String clientTxId,
     required String contactId,
+    int? lentPaisa,
+  });
+
+  /// Saves one bill in two parts, together or not at all: [lentPaisa] is owed
+  /// by [contactId], the rest of [totalPaisa] is an expense in [categoryId].
+  /// Returns the expense entry's id.
+  Future<String> recordSplitBill({
+    required String familyId,
+    required String clientTxId,
+    required String dueClientTxId,
+    required String contactId,
+    required String accountId,
+    required String categoryId,
+    required int totalPaisa,
+    required int lentPaisa,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+    String? attributedMemberId,
   });
 
   /// The person a dues entry belongs to, or null.
@@ -201,6 +222,7 @@ class SupabaseDuesRepository implements DuesRepository {
     required String entryId,
     required String clientTxId,
     required String contactId,
+    int? lentPaisa,
   }) async {
     final dynamic id = await _require().rpc(
       'convert_expense_to_due',
@@ -208,20 +230,59 @@ class SupabaseDuesRepository implements DuesRepository {
         'p_entry_id': entryId,
         'p_client_tx_id': clientTxId,
         'p_contact_id': contactId,
+        'p_lent_paisa': lentPaisa,
       },
     );
     return id as String;
+  }
+
+  @override
+  Future<String> recordSplitBill({
+    required String familyId,
+    required String clientTxId,
+    required String dueClientTxId,
+    required String contactId,
+    required String accountId,
+    required String categoryId,
+    required int totalPaisa,
+    required int lentPaisa,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+    String? attributedMemberId,
+  }) async {
+    final dynamic ids = await _require().rpc(
+      'record_split_bill',
+      params: <String, dynamic>{
+        'p_family_id': familyId,
+        'p_client_tx_id': clientTxId,
+        'p_due_client_tx_id': dueClientTxId,
+        'p_contact_id': contactId,
+        'p_account_id': accountId,
+        'p_category_id': categoryId,
+        'p_total_paisa': totalPaisa,
+        'p_lent_paisa': lentPaisa,
+        'p_entry_date': formatSqlDate(date),
+        'p_description': description,
+        'p_due_date': dueDate == null ? null : formatSqlDate(dueDate),
+        'p_attributed_member_id': attributedMemberId,
+      },
+    );
+    return (ids as Map<dynamic, dynamic>)['expense_entry_id'] as String;
   }
 }
 
 /// In-memory version for the offline demo build and widget tests. It keeps
 /// balances and history but does not post to the demo ledger.
 class InMemoryDuesRepository implements DuesRepository {
-  InMemoryDuesRepository({List<DueContact>? seed}) {
+  InMemoryDuesRepository({List<DueContact>? seed, this.postExpense}) {
     for (final DueContact c in seed ?? const <DueContact>[]) {
       _contacts[c.id] = c;
     }
   }
+
+  /// Saves the expense part of a split bill in the demo ledger.
+  final Future<String> Function(PostTransactionRequest request)? postExpense;
 
   static const Uuid _uuid = Uuid();
   final Map<String, DueContact> _contacts = <String, DueContact>{};
@@ -464,7 +525,53 @@ class InMemoryDuesRepository implements DuesRepository {
     required String entryId,
     required String clientTxId,
     required String contactId,
+    int? lentPaisa,
   }) async => throw StateError('NOT_CONVERTIBLE');
+
+  @override
+  Future<String> recordSplitBill({
+    required String familyId,
+    required String clientTxId,
+    required String dueClientTxId,
+    required String contactId,
+    required String accountId,
+    required String categoryId,
+    required int totalPaisa,
+    required int lentPaisa,
+    required DateTime date,
+    String description = '',
+    DateTime? dueDate,
+    String? attributedMemberId,
+  }) async {
+    if (lentPaisa <= 0 || lentPaisa >= totalPaisa) {
+      throw StateError('INVALID_AMOUNT');
+    }
+    await record(
+      familyId: familyId,
+      clientTxId: dueClientTxId,
+      contactId: contactId,
+      action: DueAction.lend,
+      amountPaisa: lentPaisa,
+      cashAccountId: accountId,
+      date: date,
+      description: description,
+      dueDate: dueDate,
+    );
+    return await postExpense?.call(
+          PostTransactionRequest(
+            familyId: familyId,
+            clientTxId: clientTxId,
+            entryDate: date,
+            txKind: TxKind.expense,
+            amountPaisa: totalPaisa - lentPaisa,
+            fromAccountId: accountId,
+            toAccountId: categoryId,
+            description: description,
+            attributedMemberId: attributedMemberId,
+          ),
+        ) ??
+        clientTxId;
+  }
 }
 
 final Provider<DuesRepository> duesRepositoryProvider =
@@ -578,10 +685,13 @@ String mapDueError(Object error, AppStrings s) {
 }
 
 /// Sample people for the offline demo build.
-InMemoryDuesRepository demoDuesRepository() {
+InMemoryDuesRepository demoDuesRepository({
+  Future<String> Function(PostTransactionRequest request)? postExpense,
+}) {
   final DateTime now = DateTime.now();
   final DateTime today = DateTime(now.year, now.month, now.day);
   return InMemoryDuesRepository(
+    postExpense: postExpense,
     seed: <DueContact>[
       DueContact(
         id: 'demo-due-karim',

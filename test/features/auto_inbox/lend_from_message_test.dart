@@ -8,6 +8,7 @@ import 'package:family_finance/features/onboarding/onboarding_repository.dart';
 import 'package:family_finance/features/sms_automation/cloud_sms_inbox_banner.dart';
 import 'package:family_finance/features/sms_automation/sms_automation_models.dart';
 import 'package:family_finance/features/sms_automation/sms_automation_repository.dart';
+import 'package:family_finance/features/transactions/quick_entry_sheet.dart';
 import 'package:family_finance/features/transactions/transaction_detail_sheet.dart';
 import 'package:family_finance/features/transactions/transactions_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,15 +121,16 @@ class _FakeLedger implements TransactionsRepository {
 class _ConvertingDues extends InMemoryDuesRepository {
   _ConvertingDues({super.seed});
 
-  final List<(String, String)> converted = <(String, String)>[];
+  final List<(String, String, int?)> converted = <(String, String, int?)>[];
 
   @override
   Future<String> convertExpense({
     required String entryId,
     required String clientTxId,
     required String contactId,
+    int? lentPaisa,
   }) async {
-    converted.add((entryId, contactId));
+    converted.add((entryId, contactId, lentPaisa));
     return 'loan-1';
   }
 }
@@ -339,7 +341,129 @@ void main() {
     await _tap(tester, 'due_picker_p-1');
     expect(dues.converted, isEmpty);
     await _tap(tester, 'confirm_convert_loan_button');
-    expect(dues.converted, <(String, String)>[('e-1', 'p-1')]);
+    expect(dues.converted, <(String, String, int?)>[('e-1', 'p-1', null)]);
+  });
+
+  testWidgets('only part of a saved expense can become a loan', (
+    WidgetTester tester,
+  ) async {
+    final _ConvertingDues dues = _ConvertingDues(
+      seed: const <DueContact>[DueContact(id: 'p-1', name: 'Karim')],
+    );
+    await _pump(
+      tester,
+      child: TransactionDetailSheet(entry: expense()),
+      ledger: _FakeLedger(),
+      dues: dues,
+    );
+    await _tap(tester, 'tx_detail_convert_loan_button');
+    await _tap(tester, 'due_picker_p-1');
+    final Finder amount = find.byKey(const Key('convert_loan_amount_input'));
+    // More than the expense is not possible.
+    await tester.enterText(amount, '2600');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const Key('confirm_convert_loan_button')),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(amount, '500');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('২,০০০'), findsOneWidget);
+    await _tap(tester, 'confirm_convert_loan_button');
+    expect(dues.converted, <(String, String, int?)>[('e-1', 'p-1', 50000)]);
+  });
+
+  testWidgets('part of a message is lent and the rest is my expense', (
+    WidgetTester tester,
+  ) async {
+    final _FakeSms sms = _FakeSms(<PendingSmsEntry>[_message(to: 'cat-shop')]);
+    final _FakeLedger ledger = _FakeLedger();
+    final InMemoryDuesRepository dues = InMemoryDuesRepository(
+      seed: const <DueContact>[DueContact(id: 'p-1', name: 'Karim')],
+      postExpense: ledger.postTransaction,
+    );
+    await _pump(
+      tester,
+      child: const CloudSmsInboxBanner(),
+      ledger: ledger,
+      dues: dues,
+      sms: sms,
+    );
+    await _tap(tester, 'cloud_sms_inbox_banner');
+    await _tap(tester, 'cloud_sms_lend_btn_sms-1');
+    await _tap(tester, 'due_picker_p-1');
+    expect(find.byKey(const Key('my_share_category_button')), findsNothing);
+    await tester.enterText(find.byKey(const Key('due_amount_input')), '1000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Shop category'), findsWidgets);
+    await _tap(tester, 'save_due_entry_button');
+
+    expect((await dues.listContacts('fam-1')).single.receivablePaisa, 100000);
+    expect(ledger.posted.single.amountPaisa, 150000);
+    expect(ledger.posted.single.toAccountId, 'cat-shop');
+    expect(ledger.posted.single.fromAccountId, 'acc-card');
+    expect(sms.approved['sms-1'], 'entry-1');
+  });
+
+  testWidgets('my part of a message needs a category', (
+    WidgetTester tester,
+  ) async {
+    final _FakeSms sms = _FakeSms(<PendingSmsEntry>[_message()]);
+    final _FakeLedger ledger = _FakeLedger();
+    final InMemoryDuesRepository dues = _dues();
+    await _pump(
+      tester,
+      child: const CloudSmsInboxBanner(),
+      ledger: ledger,
+      dues: dues,
+      sms: sms,
+    );
+    await _tap(tester, 'cloud_sms_inbox_banner');
+    await _tap(tester, 'cloud_sms_lend_btn_sms-1');
+    await _tap(tester, 'due_picker_p-1');
+    await _tap(tester, 'bill_share_half');
+    await _tap(tester, 'save_due_entry_button');
+    expect((await dues.listContacts('fam-1')).single.receivablePaisa, 0);
+    expect(sms.approved, isEmpty);
+  });
+
+  testWidgets('a new expense is shared from quick entry', (
+    WidgetTester tester,
+  ) async {
+    final _FakeLedger ledger = _FakeLedger();
+    final InMemoryDuesRepository dues = InMemoryDuesRepository(
+      seed: const <DueContact>[DueContact(id: 'p-1', name: 'Karim')],
+      postExpense: ledger.postTransaction,
+    );
+    await _pump(
+      tester,
+      child: const QuickEntrySheet(
+        initialKind: TxKind.expense,
+        initialAmountPaisa: 200000,
+        initialAccountId: 'acc-cash',
+        initialCategoryId: 'cat-shop',
+      ),
+      ledger: ledger,
+      dues: dues,
+    );
+    await _tap(tester, 'share_bill_button');
+    await _tap(tester, 'due_picker_p-1');
+    // Nothing is saved until the other person's part makes sense.
+    await _tap(tester, 'quick_entry_save_button');
+    expect(ledger.posted, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('share_bill_amount_input')),
+      '500',
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'quick_entry_save_button');
+    expect(ledger.posted.single.amountPaisa, 150000);
+    expect((await dues.listContacts('fam-1')).single.receivablePaisa, 50000);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an expense with a fee cannot be changed to a loan', (

@@ -8,10 +8,12 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/calculator.dart';
+import '../../core/widgets/grouped_category_picker.dart';
 import '../investments/investment_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
+import 'bill_share.dart';
 import 'dues_models.dart';
 import 'dues_repository.dart';
 
@@ -182,6 +184,7 @@ class DuePrefill {
     required this.amountPaisa,
     required this.date,
     this.accountId,
+    this.categoryId,
     this.note = '',
     this.onSaved,
   });
@@ -191,9 +194,13 @@ class DuePrefill {
 
   /// `null` when the message did not say; the user then has to choose.
   final String? accountId;
+
+  /// Category for my own part when only some of the bill was lent.
+  final String? categoryId;
   final String note;
 
-  /// Runs with the new entry's id after saving, before the sheet closes.
+  /// Runs with the new entry's id (my expense, if the bill was split) after
+  /// saving, before the sheet closes.
   final Future<void> Function(String entryId)? onSaved;
 }
 
@@ -268,6 +275,8 @@ class DueEntrySheet extends ConsumerStatefulWidget {
 class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
   static const Uuid _uuid = Uuid();
   late final String _clientTxId = _uuid.v4();
+  late final String _expenseTxId = _uuid.v4();
+  String? _categoryId;
   final TextEditingController _amount = TextEditingController();
   final TextEditingController _note = TextEditingController();
   String? _cashAccountId;
@@ -296,8 +305,66 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
       }
       _note.text = p.note;
       _cashAccountId = p.accountId;
+      _categoryId = p.categoryId;
       _date = p.date;
     }
+  }
+
+  /// The whole bill of a message; the amount may be only a part of it.
+  int? get _billPaisa {
+    final int bill = widget.prefill?.amountPaisa ?? 0;
+    return !_isEdit && widget.action == DueAction.lend && bill > 0
+        ? bill
+        : null;
+  }
+
+  /// What stays my own expense for the typed amount.
+  int get _myPaisa {
+    final int? bill = _billPaisa;
+    final int lent = PaisaFormatter.parseToPaisa(_amount.text) ?? 0;
+    return bill == null || lent <= 0 || lent >= bill ? 0 : bill - lent;
+  }
+
+  List<FamilyAccount> _categories(FamilyLedgerMetadata? meta) =>
+      (meta?.accounts ?? const <FamilyAccount>[])
+          .where(
+            (FamilyAccount a) =>
+                !a.isArchived &&
+                a.accountType == AccountType.expense &&
+                a.subtype == AccountSubtype.category,
+          )
+          .toList();
+
+  Widget _categoryField(FamilyLedgerMetadata? meta, AppStrings s) {
+    final List<FamilyAccount> cats = _categories(meta);
+    final FamilyAccount? chosen = cats
+        .where((FamilyAccount a) => a.id == _categoryId)
+        .firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton.icon(
+        key: const Key('my_share_category_button'),
+        onPressed: () async {
+          final FamilyAccount? picked = await showGroupedCategoryPicker(
+            context,
+            categories: cats,
+            selectedCategoryId: chosen?.id,
+            locale: s.locale,
+            accountType: AccountType.expense,
+          );
+          if (picked != null && mounted) {
+            setState(() => _categoryId = picked.id);
+          }
+        },
+        icon: const Icon(Icons.category_outlined, size: 18),
+        label: Text(
+          chosen == null
+              ? tr(s, 'আমার অংশের ক্যাটাগরি বেছে নিন', 'Category for my part')
+              : '${tr(s, 'আমার অংশ', 'My part')}: ${chosen.name}',
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
   }
 
   /// The chosen account. A message whose account is unknown (or not usable
@@ -380,6 +447,7 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
     ActiveFamilyContext membership,
     AppStrings s,
     List<FamilyAccount> cash,
+    FamilyLedgerMetadata? meta,
   ) async {
     final int? paisa = PaisaFormatter.parseToPaisa(_amount.text);
     if (paisa == null || paisa <= 0) {
@@ -401,6 +469,29 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
       );
       return;
     }
+    final int? bill = _billPaisa;
+    if (bill != null && paisa > bill) {
+      setState(
+        () => _error = tr(
+          s,
+          'ধারের অংশ বিলের চেয়ে বেশি হতে পারে না',
+          'The lent part cannot be more than the bill',
+        ),
+      );
+      return;
+    }
+    final bool split = _myPaisa > 0;
+    if (split &&
+        !_categories(meta).any((FamilyAccount a) => a.id == _categoryId)) {
+      setState(
+        () => _error = tr(
+          s,
+          'আমার অংশের ক্যাটাগরি বেছে নিন',
+          'Choose a category for my part',
+        ),
+      );
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -417,6 +508,21 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
           description: _note.text.trim(),
           dueDate: widget.action.takesDueDate ? _dueDate : null,
         );
+      } else if (split) {
+        final String expenseId = await repo.recordSplitBill(
+          familyId: membership.family.id,
+          clientTxId: _expenseTxId,
+          dueClientTxId: _clientTxId,
+          contactId: widget.contact.id,
+          accountId: cashId!,
+          categoryId: _categoryId!,
+          totalPaisa: bill!,
+          lentPaisa: paisa,
+          date: _date,
+          description: _note.text.trim(),
+          dueDate: _dueDate,
+        );
+        await widget.prefill?.onSaved?.call(expenseId);
       } else {
         final String entryId = await repo.record(
           familyId: membership.family.id,
@@ -502,10 +608,27 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: '${tr(s, 'টাকার পরিমাণ', 'Amount')} ($symbol)',
+                    labelText: _billPaisa == null
+                        ? '${tr(s, 'টাকার পরিমাণ', 'Amount')} ($symbol)'
+                        : '${tr(s, 'ধারের অংশ', 'Lent part')} ($symbol)',
                     suffixIcon: CalculatorButton(controller: _amount),
                   ),
                 ),
+                if (_billPaisa != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  BillShareLine(
+                    billPaisa: _billPaisa!,
+                    controller: _amount,
+                    symbol: symbol,
+                    strings: s,
+                  ),
+                  ListenableBuilder(
+                    listenable: _amount,
+                    builder: (BuildContext _, Widget? _) => _myPaisa > 0
+                        ? _categoryField(meta, s)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (action.needsCashAccount) ...<Widget>[
                   AccountDropdown(
@@ -588,7 +711,9 @@ class _DueEntrySheetState extends ConsumerState<DueEntrySheet> {
                 const SizedBox(height: 18),
                 FilledButton(
                   key: const Key('save_due_entry_button'),
-                  onPressed: _saving ? null : () => _save(membership, s, cash),
+                  onPressed: _saving
+                      ? null
+                      : () => _save(membership, s, cash, meta),
                   child: _saving
                       ? const SizedBox(
                           width: 20,

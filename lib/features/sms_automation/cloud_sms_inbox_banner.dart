@@ -202,6 +202,7 @@ class _CloudSmsReviewSheetState extends ConsumerState<_CloudSmsReviewSheet> {
       prefill: DuePrefill(
         amountPaisa: entry.amountPaisa,
         accountId: entry.fromAccountId,
+        categoryId: entry.toAccountId,
         date: entry.entryDate,
         note: entry.description,
         onSaved: (String entryId) => ref

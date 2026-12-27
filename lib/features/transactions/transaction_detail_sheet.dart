@@ -14,6 +14,8 @@ import '../credit_cards/credit_card_emi_repository.dart';
 import '../credit_cards/credit_card_emi_sheets.dart';
 import '../credit_cards/credit_card_models.dart';
 import '../credit_cards/credit_card_repository.dart';
+import '../comments/entry_comments_section.dart';
+import '../dues/bill_share.dart';
 import '../dues/dues_models.dart';
 import '../dues/dues_repository.dart';
 import '../dues/dues_sheets.dart';
@@ -23,7 +25,7 @@ import '../receipts/receipt_models.dart';
 import '../receipts/receipt_repository.dart';
 import '../receipts/receipt_vault_screen.dart';
 import '../planning/planning_repository.dart';
-import '../investments/investment_sheets.dart' show tr;
+import '../investments/investment_sheets.dart' show plainAmount, tr;
 import '../reports/reports_repository.dart';
 import 'quick_entry_sheet.dart';
 import 'transactions_repository.dart';
@@ -369,7 +371,8 @@ class _TransactionDetailSheetState
     showQuickEntrySheet(navigatorContext, editingEntry: widget.entry);
   }
 
-  /// "এটা ধারে ছিল": the expense becomes money lent to the chosen person.
+  /// "এটা ধারে ছিল": all or part of the expense becomes money lent to the
+  /// chosen person.
   Future<void> _convertToLoan(AppStrings s) async {
     if (_isVoiding) {
       return;
@@ -378,40 +381,18 @@ class _TransactionDetailSheetState
     if (person == null || !mounted) {
       return;
     }
-    final String amount = PaisaFormatter.format(
-      widget.entry.amountPaisa,
-      symbol:
-          ref.read(currentMembershipProvider).value?.family.currencySymbol ??
-          r'$',
-      locale: s.locale,
-    );
-    final bool? confirmed = await showDialog<bool>(
+    final int? lent = await showDialog<int>(
       context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(tr(s, 'ধারে বদলাবেন?', 'Change to a loan?')),
-        content: Text(
-          tr(
-            s,
-            '$amount আর আপনার খরচে থাকবে না। ${person.name}-এর কাছে পাওনা হিসেবে লেখা হবে।',
-            '$amount will no longer be your expense. It will be recorded as owed to you by ${person.name}.',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(s.cancel),
-          ),
-          FilledButton(
-            key: const Key('confirm_convert_loan_button'),
-            style: FilledButton.styleFrom(minimumSize: const Size(110, 42)),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(tr(s, 'বদলান', 'Change')),
-          ),
-        ],
+      builder: (BuildContext _) => _ConvertToLoanDialog(
+        personName: person.name,
+        billPaisa: widget.entry.amountPaisa,
+        symbol:
+            ref.read(currentMembershipProvider).value?.family.currencySymbol ??
+            r'$',
+        strings: s,
       ),
     );
-    if (confirmed != true || !mounted) {
+    if (lent == null || !mounted) {
       return;
     }
     setState(() {
@@ -425,6 +406,7 @@ class _TransactionDetailSheetState
             entryId: widget.entry.id,
             clientTxId: _convertTxId,
             contactId: person.id,
+            lentPaisa: lent < widget.entry.amountPaisa ? lent : null,
           );
       if (!mounted) {
         return;
@@ -603,7 +585,12 @@ class _TransactionDetailSheetState
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              10,
+              20,
+              22 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -955,7 +942,11 @@ class _TransactionDetailSheetState
                     ),
                     icon: const Icon(Icons.handshake_outlined, size: 18),
                     label: Text(
-                      tr(strings, 'এটা ধারে ছিল', 'This was lent to someone'),
+                      tr(
+                        strings,
+                        'এটা বা এর কিছু অংশ ধারে ছিল',
+                        'All or part of this was lent',
+                      ),
                     ),
                   ),
                 ],
@@ -1057,6 +1048,11 @@ class _TransactionDetailSheetState
                       ],
                     ),
                   ),
+                const SizedBox(height: 18),
+                EntryCommentsSection(
+                  entryId: widget.entry.id,
+                  canWrite: widget.entry.status == EntryStatus.posted,
+                ),
               ],
             ),
           ),
@@ -1324,6 +1320,95 @@ class _ConvertToEmiBannerCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks how much of a saved expense was for [personName]. Pops the lent part.
+class _ConvertToLoanDialog extends StatefulWidget {
+  const _ConvertToLoanDialog({
+    required this.personName,
+    required this.billPaisa,
+    required this.symbol,
+    required this.strings,
+  });
+
+  final String personName;
+  final int billPaisa;
+  final String symbol;
+  final AppStrings strings;
+
+  @override
+  State<_ConvertToLoanDialog> createState() => _ConvertToLoanDialogState();
+}
+
+class _ConvertToLoanDialogState extends State<_ConvertToLoanDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: plainAmount(widget.billPaisa),
+  );
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStrings s = widget.strings;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      scrollable: true,
+      title: Text(tr(s, 'ধারে বদলাবেন?', 'Change to a loan?')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            tr(
+              s,
+              '${widget.personName}-এর অংশটা পাওনা হিসেবে লেখা হবে, আপনার খরচে থাকবে না।',
+              'The part for ${widget.personName} is recorded as owed to you, not as your expense.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('convert_loan_amount_input'),
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: '${tr(s, 'ধারের অংশ', 'Lent part')} (${widget.symbol})',
+            ),
+          ),
+          const SizedBox(height: 8),
+          BillShareLine(
+            billPaisa: widget.billPaisa,
+            controller: _amount,
+            symbol: widget.symbol,
+            strings: s,
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.cancel),
+        ),
+        ListenableBuilder(
+          listenable: _amount,
+          builder: (BuildContext _, Widget? _) {
+            final int lent = PaisaFormatter.parseToPaisa(_amount.text) ?? 0;
+            return FilledButton(
+              key: const Key('confirm_convert_loan_button'),
+              style: FilledButton.styleFrom(minimumSize: const Size(110, 42)),
+              onPressed: lent > 0 && lent <= widget.billPaisa
+                  ? () => Navigator.of(context).pop(lent)
+                  : null,
+              child: Text(tr(s, 'বদলান', 'Change')),
+            );
+          },
+        ),
+      ],
     );
   }
 }
