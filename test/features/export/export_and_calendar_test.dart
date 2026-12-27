@@ -67,29 +67,6 @@ void main() {
     );
   });
 
-  test('backup JSON carries format, version and entries', () {
-    final Map<String, dynamic> doc = jsonDecode(
-      utf8.decode(
-        buildBackupJson(
-          family: <String, dynamic>{'id': 'f1'},
-          members: const <Map<String, dynamic>>[],
-          accounts: const <Map<String, dynamic>>[
-            <String, dynamic>{'id': 'a1'},
-          ],
-          entries: const <Map<String, dynamic>>[
-            <String, dynamic>{'id': 'e1'},
-          ],
-          createdAt: DateTime.utc(2026, 12, 22),
-          appVersion: '1.4.6+47',
-        ),
-      ),
-    ) as Map<String, dynamic>;
-    expect(doc['format'], 'family-finance-backup');
-    expect(doc['version'], 1);
-    expect((doc['journal_entries'] as List).length, 1);
-    expect(doc['app_version'], '1.4.6+47');
-  });
-
   test('calendar totals keep income, expense and transfers apart', () {
     final Map<int, KindTotals> t = dailyKindTotals(<JournalEntrySummary>[
       _e('a', DateTime(2026, 12, 2), TxKind.expense, 10000),

@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.6.1** (build 62), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.1 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.1/family-finance-1.6.1.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.6.2** (build 63), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.2 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.2/family-finance-1.6.2.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1123,3 +1123,10 @@ Template for new entries:
 ### 2026-12-28 — Design for restoring a backup (#40)
 **Prompt (summary):** yes, write the design.
 **What was done:** compared the backup file with the database and wrote the design in `PLAN.md`: complete server-made backup, automatic copies, restore with preview and undo. Found that the free Supabase plan has no automatic backups. No app code changed.
+
+### 2026-12-28 — Automatic backups and restore (#40), v1.6.2
+**Prompt (summary):** yes, build #40.
+**What was done:** migration `202612030058_backup_restore.sql`: nightly copies in `family_backups` (pg_cron, 3:00 Dhaka), a signed backup file, preview and exact restore, a monthly reminder to keep a file. App: `lib/features/backup/`, route `/backup`, entry in Settings and in the export sheet; package `file_selector`. The old client-made backup file (version 1) is gone.
+- **When a new family table is added, add it to `_backup_tables()`** (parents before children), otherwise it is missing from backups and a restore can delete rows that depend on it.
+- "Delete all data" and `delete_family` (also used when a head deletes the account) could not work once a family had recurring bills; both fixed.
+- Checked on the live server in a rolled-back transaction: restore gives byte-for-byte the same data, undo, restoring twice, reset then restore, changed file, other family's file, member and stranger. Tests: `test/features/backup/`. Not tried on a real phone.

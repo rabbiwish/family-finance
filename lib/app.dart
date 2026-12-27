@@ -18,6 +18,7 @@ import 'features/assets/account_statement_screen.dart';
 import 'features/assistant/ai_assistant_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
+import 'features/backup/backup_screen.dart';
 import 'features/comments/entry_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
 import 'features/dashboard/category_transactions_screen.dart';
@@ -194,6 +195,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/loans',
         builder: (BuildContext context, GoRouterState state) =>
             const LoansScreen(),
+      ),
+      GoRoute(
+        path: '/backup',
+        builder: (BuildContext context, GoRouterState state) =>
+            const BackupScreen(),
       ),
       GoRoute(
         path: '/outlook',

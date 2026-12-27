@@ -19,6 +19,8 @@ import '../admin_control/app_control_repository.dart';
 import '../admin_control/super_admin_screen.dart';
 import '../assets/assets_repository.dart';
 import '../assets/head_account_sheets.dart';
+import '../backup/backup_repository.dart';
+import '../backup/backup_screen.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../auto_inbox/bank_notification_service.dart';
@@ -29,7 +31,6 @@ import '../notifications/notifications_screen.dart';
 import '../notifications/push_notification_service.dart';
 import '../notifications/push_status_widgets.dart';
 import '../onboarding/onboarding_repository.dart';
-import '../planning/planning_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
@@ -356,6 +357,25 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     if (isHead) ...<Widget>[
+                      const SizedBox(height: 18),
+                      Container(
+                        decoration: AppTheme.elevatedCardDecoration(radius: 22),
+                        child: _SettingsActionTile(
+                          key: const Key('settings_backup_tile'),
+                          icon: Icons.settings_backup_restore_rounded,
+                          iconBg: AppColors.tealSoft,
+                          iconFg: AppColors.indigoStart,
+                          title: strings.isBengali ? 'ব্যাকআপ' : 'Backup',
+                          subtitle: strings.isBengali
+                              ? 'ফাইল রাখুন বা আগের অবস্থায় ফিরুন'
+                              : 'Keep a file or go back to a copy',
+                          onTap: () => openAppRoute(
+                            context,
+                            '/backup',
+                            (_) => const BackupScreen(),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 18),
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -858,12 +878,8 @@ const String kResetConfirmWord = 'RESET';
 
 /// Invalidates every provider that renders ledger-derived data.
 void invalidateAllFinancialData(WidgetRef ref) {
-  invalidateAfterAccountMutation(ref);
+  invalidateAllFamilyData(ref);
   ref.invalidate(_currentMonthEntriesCountProvider);
-  ref.invalidate(lockedMonthsProvider);
-  ref.invalidate(monthlyBudgetsProvider);
-  ref.invalidate(projectsOverviewProvider);
-  ref.invalidate(shoppingListsProvider);
 }
 
 Future<void> _confirmAndResetAllData(
@@ -1135,8 +1151,8 @@ class _ResetAllDataDialogState extends State<_ResetAllDataDialog> {
         children: <Widget>[
           Text(
             strings.isBengali
-                ? 'সকল লেনদেন, অ্যাকাউন্ট, মাসিক লক, বাজেট, প্রকল্প ও শপিং লিস্ট স্থায়ীভাবে মুছে যাবে। আয়-ব্যয়ের ক্যাটাগরি ও সদস্যরা থাকবে। এটি আর ফেরানো যাবে না।'
-                : 'All transactions, accounts, month locks, budgets, projects and shopping lists will be permanently deleted. Income/expense categories and members are kept. This cannot be undone.',
+                ? 'সকল লেনদেন, অ্যাকাউন্ট, বাজেট, বিল, কার্ড, লোন, বিনিয়োগ, লক্ষ্য, ধার-দেনা, প্রকল্প ও শপিং লিস্ট মুছে যাবে। আয়-ব্যয়ের ক্যাটাগরি ও সদস্যরা থাকবে। ভুল হলে ৩০ দিন পর্যন্ত সেটিংসের ব্যাকআপ থেকে ফেরানো যাবে।'
+                : 'All transactions, accounts, budgets, bills, cards, loans, investments, goals, dues, projects and shopping lists will be deleted. Income/expense categories and members are kept. You can undo this from Backup in Settings for 30 days.',
           ),
           const SizedBox(height: 14),
           TextField(

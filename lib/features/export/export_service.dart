@@ -113,28 +113,3 @@ String exportSummaryText(
       ? '$nটি লেনদেন · আয় $inc · খরচ $exp'
       : '$count transactions · income $inc · expense $exp';
 }
-
-/// Full JSON backup: family, members, accounts with balances and every entry
-/// with its lines. Meant to be kept safe by the head; not a restore format yet.
-Uint8List buildBackupJson({
-  required Map<String, dynamic> family,
-  required List<Map<String, dynamic>> members,
-  required List<Map<String, dynamic>> accounts,
-  required List<Map<String, dynamic>> entries,
-  required DateTime createdAt,
-  required String appVersion,
-}) {
-  final Map<String, dynamic> doc = <String, dynamic>{
-    'format': 'family-finance-backup',
-    'version': 1,
-    'created_at': createdAt.toUtc().toIso8601String(),
-    'app_version': appVersion,
-    'family': family,
-    'members': members,
-    'accounts': accounts,
-    'journal_entries': entries,
-  };
-  return Uint8List.fromList(
-    utf8.encode(const JsonEncoder.withIndent('  ').convert(doc)),
-  );
-}

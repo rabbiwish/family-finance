@@ -3,13 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
-import '../admin_control/app_control_models.dart';
+import '../backup/backup_screen.dart';
+import '../dashboard/widgets/home_sections.dart' show openAppRoute;
 import '../investments/investment_sheets.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
@@ -116,104 +116,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     }
   }
 
-  Future<void> _backup(ActiveFamilyContext m, AppStrings s) async {
-    final SupabaseClient? client = ref.read(supabaseClientProvider);
-    if (client == null) {
-      setState(() => _error = s.isBengali
-          ? 'ব্যাকআপের জন্য ইন্টারনেট ও লগইন দরকার'
-          : 'Backup needs an internet connection and sign-in');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _status = null;
-    });
-    try {
-      final String fid = m.family.id;
-      final Map<String, dynamic> family = Map<String, dynamic>.from(
-        await client
-            .from('families')
-            .select('id, name, currency_code, currency_symbol, created_at')
-            .eq('id', fid)
-            .single(),
-      );
-      final List<Map<String, dynamic>> members = (await client
-              .from('family_members')
-              .select('id, display_name, role, is_active, joined_at')
-              .eq('family_id', fid))
-          .map((dynamic r) => Map<String, dynamic>.from(r as Map))
-          .toList();
-      final FamilyLedgerMetadata meta =
-          await ref.read(familyLedgerMetadataProvider.future);
-      final List<Map<String, dynamic>> accounts = meta.accounts
-          .map(
-            (FamilyAccount a) => <String, dynamic>{
-              'id': a.id,
-              'name': a.name,
-              'account_type': a.accountType.dbValue,
-              'subtype': a.subtype.dbValue,
-              'category_group': a.categoryGroup,
-              'owner_member_id': a.ownerMemberId,
-              'is_archived': a.isArchived,
-              'balance_paisa': a.balancePaisa,
-            },
-          )
-          .toList();
-      final List<Map<String, dynamic>> entries = <Map<String, dynamic>>[];
-      const int page = 500;
-      for (int offset = 0;; offset += page) {
-        final List<dynamic> rows = await client
-            .from('journal_entries')
-            .select(
-              'id, entry_date, tx_kind, transfer_subtype, description, status, '
-              'attributed_member_id, created_by_member_id, created_at, '
-              'replaces_entry_id, journal_lines(account_id, debit_paisa, credit_paisa)',
-            )
-            .eq('family_id', fid)
-            .order('entry_date')
-            .order('id')
-            .range(offset, offset + page - 1);
-        entries.addAll(
-          rows.map((dynamic r) => Map<String, dynamic>.from(r as Map)),
-        );
-        if (mounted) {
-          setState(() => _status = s.isBengali
-              ? '${entries.length}টি এন্ট্রি পড়া হয়েছে…'
-              : '${entries.length} entries read…');
-        }
-        if (rows.length < page) {
-          break;
-        }
-      }
-      final DateTime now = DateTime.now();
-      final Uint8List bytes = buildBackupJson(
-        family: family,
-        members: members,
-        accounts: accounts,
-        entries: entries,
-        createdAt: now,
-        appVersion: '$kAppVersionName+$kAppBuildNumber',
-      );
-      final String date =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      if (mounted) {
-        setState(() => _status = s.isBengali
-            ? '${accounts.length}টি অ্যাকাউন্ট, ${entries.length}টি এন্ট্রি'
-            : '${accounts.length} accounts, ${entries.length} entries');
-      }
-      await _share(bytes, 'family-finance-backup-$date.json', 'application/json');
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = s.genericError);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final AppStrings s = AppStrings.of(ref.watch(appLocaleProvider));
@@ -265,16 +167,26 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                   const SizedBox(height: 4),
                   Text(
                     bn
-                        ? 'সব অ্যাকাউন্ট আর শুরু থেকে সব লেনদেন একটা ফাইলে (JSON)। Drive বা অন্য নিরাপদ জায়গায় রেখে দিন।'
-                        : 'All accounts and every entry since the start in one JSON file. Keep it on Drive or somewhere safe.',
+                        ? 'পুরো হিসাবের ফাইল রাখুন, বা আগের কোনো অবস্থায় ফিরুন।'
+                        : 'Keep a file of everything, or go back to an earlier copy.',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     key: const Key('export_backup_button'),
-                    onPressed: _busy ? null : () => _backup(m, s),
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            final NavigatorState nav = Navigator.of(context);
+                            nav.pop();
+                            openAppRoute(
+                              nav.context,
+                              '/backup',
+                              (_) => const BackupScreen(),
+                            );
+                          },
                     icon: const Icon(Icons.backup_outlined),
-                    label: Text(bn ? 'ব্যাকআপ তৈরি ও শেয়ার' : 'Create & share backup'),
+                    label: Text(bn ? 'ব্যাকআপ খুলুন' : 'Open backup'),
                   ),
                 ],
                 if (_busy) ...<Widget>[
