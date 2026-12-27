@@ -1101,3 +1101,7 @@ Template for new entries:
 **What was done:** `transactions_calendar_screen.dart` now shows income, expense and transfers with its own type tabs (`transaction_type_tabs.dart`, shared with the list). `calendarEntriesProvider` ignores the list's type tab, which was why the calendar could be empty with total 0; month, member, account and search still follow the list, and a line names active filters. Transfers are never added to income or expense.
 - Tests: `test/features/transactions/transactions_calendar_test.dart`. Checked in the demo build in Chrome at 360 px, light and dark. Not seen on a real phone.
 - No server change apart from `app_remote_config`.
+
+### 2026-12-28 — More feature ideas (question)
+**Prompt (summary):** list the features that can be worked on now.
+**What was done:** every `PLAN.md` item is done, so compared the code with earlier suggestions and replied with a list to pick from. No code or plan change.
