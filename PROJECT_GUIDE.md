@@ -1119,3 +1119,7 @@ Template for new entries:
 **Prompt (summary):** next step.
 **What was done:** `lib/features/outlook/` (calculations in `outlook_models.dart`, screen, Home card), migration `202612030057_outlook.sql` (`family_outlook_settings`, `get_outlook_inputs`, head-only `save_outlook_settings`). Fixed the card bill, which counted EMI principal the bank had not billed (`computeCardStatus` takes `emis`).
 - Checked on the live server as head, member and stranger in a rolled-back transaction. Tests: `test/features/outlook/`. Seen in the demo at 360 px, light and dark. Not seen on a real phone.
+
+### 2026-12-28 — Design for restoring a backup (#40)
+**Prompt (summary):** yes, write the design.
+**What was done:** compared the backup file with the database and wrote the design in `PLAN.md`: complete server-made backup, automatic copies, restore with preview and undo. Found that the free Supabase plan has no automatic backups. No app code changed.

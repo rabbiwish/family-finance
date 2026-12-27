@@ -47,7 +47,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 37 | 2026-12-28 | **Comments on a transaction.** Family members write under an entry; the others get a notification that opens it. Own comments can be deleted. New table with family-only access. Small. | done (1.6.0) |
 | 38 | 2026-12-28 | **Emergency fund.** How many months the liquid money covers at the average monthly spending, against a target in months. The owner picks which accounts count. Small. | done (1.6.1) |
 | 39 | 2026-12-28 | **Income-tax helper.** One page for the July-June income year: income by type, investments that may earn a rebate, and an estimated tax. Look up the current NBR rates from the official source before coding, keep them editable on the server, and label the result an estimate, not tax advice. Large. | planned |
-| 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | planned |
+| 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | planned (design below, waiting for the owner) |
 | 41 | 2026-12-28 | **Bank statement matching.** Pick a statement file (CSV/Excel first, PDF later), match by amount and date, and list what is missing in the app and what is missing at the bank; missing ones can be added after review. Needs a sample statement from the owner's bank, with private details removed. Large. | planned |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
@@ -208,3 +208,27 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 - Income to come is only counted when the head has entered a usual month. Money others owe is mentioned, not counted. Savings accounts are not spending money.
 - **Emergency fund** = chosen accounts / monthly need. The need is 30 usual days (cards included) + bills + installments, or a typed amount. Target 3 months by default.
 - **Card bill fix:** the bill shown on the cards screen and Home included the whole EMI principal the bank has not billed yet. `computeCardStatus` now leaves it out and adds the installment of the last statement when nobody has posted it.
+
+## #40 design: automatic backups and restore
+
+**Why it matters more than expected:** the database is on Supabase's free plan, which has no automatic backups (checked 2026-12-28). Today the only copy is the file the head makes by hand, and it cannot be read back. It also misses budgets, bills, cards and EMIs, loans, investments, goals, people in ধার-দেনা, shopping lists, receipts data and comments.
+
+**1. Complete backup, made by the server.** One function returns the whole family in one consistent snapshot, as a versioned format (v2) with counts and a checksum. The file shared from the app uses the same function.
+- In: family settings, accounts, all entries with lines (voided ones too), budgets, locks, bills, cards, EMIs, loans, investments, gold and land, goals, projects, shopping lists, dues people, receipt details, comments, member limits, outlook settings, message history.
+- Not in: logins and members' roles, device tokens, invites, notifications, AI keys, message tokens.
+- Receipt photos stay in storage and are linked again; they are not inside the file.
+
+**2. Automatic copies on the server.** Every night if something changed; keep 7 daily and 4 weekly. One extra copy right before any restore or "delete all data", kept 30 days. This guards against mistakes, not against losing the whole Supabase project, so on the 1st of each month the head is reminded to save a file outside (e.g. Drive).
+
+**3. Restore (head only).** Settings > Backup: pick an automatic copy or a file.
+- Preview first, nothing changed yet: date of the copy, entries that come back, entries that disappear (written after the copy), balances now and after.
+- The data becomes exactly what it was at that moment (replace, not merge), so running it twice cannot create duplicates.
+- All in one transaction: any problem and nothing changes. Before finishing, every entry must balance and the counts and checksum must match.
+- Undo: the copy made just before the restore is at the top of the list.
+- Alerts are silenced while restoring; the other members get one notification.
+
+**Rules:** only a file of the same family is accepted. Files from before this version cannot be restored. Moving a file into a new family (members have to be matched) is a later step.
+
+**Also:** "delete all data" removes accounts that bills still point to, so from reading the code it should fail once a family has recurring bills. Fix it together with its safety copy.
+
+**Checks:** on the live server in a rolled-back transaction: back up, change things, restore, back up again, compare the two; plus member, stranger, damaged file and other family's file.
