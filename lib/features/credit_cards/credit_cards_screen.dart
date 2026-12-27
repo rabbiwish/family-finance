@@ -186,6 +186,7 @@ class _CreditCardsScreenState extends ConsumerState<CreditCardsScreen> {
                       acc?.balancePaisa ?? 0,
                       data.linesByAccount[card.accountId] ?? const <CardLine>[],
                       today,
+                      emis: allEmis,
                     );
                     final List<CreditCardEmi> cardEmis = allEmis
                         .where(

@@ -35,6 +35,7 @@ import '../../recurring/recurring_bill_repository.dart';
 import '../../recurring/recurring_bills_screen.dart';
 import '../../assistant/ai_assistant_screen.dart';
 import '../../goals/dream_goals_screen.dart';
+import '../../outlook/outlook_screen.dart';
 import '../../reports/reports_screen.dart';
 import '../../wealth/wealth_vault_screen.dart';
 import '../home_shortcuts.dart';
@@ -220,6 +221,16 @@ class HomeFeatureGrid extends ConsumerWidget {
         label: bn ? 'স্বর্ণ ও জমি' : 'Gold & Land',
         onTap: () =>
             openAppRoute(context, '/wealth', (_) => const WealthVaultScreen()),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_outlook',
+        icon: Icons.insights_rounded,
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
+        label: bn ? 'সামনের হিসাব' : 'Look ahead',
+        onTap: () =>
+            openAppRoute(context, '/outlook', (_) => const OutlookScreen()),
       ),
       _Feature(
         flagKey: 'planning',
@@ -669,6 +680,7 @@ class _HomeTodoCardState extends ConsumerState<HomeTodoCard> {
         byId[card.accountId]?.balancePaisa ?? 0,
         cards!.linesByAccount[card.accountId] ?? const <CardLine>[],
         today,
+        emis: allEmis,
       );
       if (status.billOutstandingPaisa <= 0 ||
           (!status.isOverdue && status.daysToDue > 7)) {

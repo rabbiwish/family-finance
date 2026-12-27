@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.6.0** (build 61), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.0 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.0/family-finance-1.6.0.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.6.1** (build 62), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.1 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.1/family-finance-1.6.1.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1114,3 +1114,8 @@ Template for new entries:
 **Prompt (summary):** go ahead with the first step.
 **What was done:** migration `202612030056_bill_split_and_comments.sql` (`record_split_bill`, `convert_expense_to_due` with an optional lent part, `entry_comments` with add/delete, `locate_entry`, trigger that moves comments and receipts to the edited entry). `budget-alert-push` now also sends `FAMILY_ACTIVITY`. App: `lib/features/comments/`, `dues/bill_share.dart`, quick entry, dues form, details sheet, comment marks in the list, route `/entry/:id`.
 - Checked on the live server as both members and as a stranger in a rolled-back transaction. Tests: `test/features/comments/`, `test/features/auto_inbox/lend_from_message_test.dart`. Seen in the demo at 360 px. A real comment push has not been sent, and nothing was tried on a real phone.
+
+### 2026-12-28 — Month-end estimate and emergency fund (#35, #38), v1.6.1
+**Prompt (summary):** next step.
+**What was done:** `lib/features/outlook/` (calculations in `outlook_models.dart`, screen, Home card), migration `202612030057_outlook.sql` (`family_outlook_settings`, `get_outlook_inputs`, head-only `save_outlook_settings`). Fixed the card bill, which counted EMI principal the bank had not billed (`computeCardStatus` takes `emis`).
+- Checked on the live server as head, member and stranger in a rolled-back transaction. Tests: `test/features/outlook/`. Seen in the demo at 360 px, light and dark. Not seen on a real phone.

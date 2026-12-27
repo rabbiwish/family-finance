@@ -14,6 +14,8 @@ import 'features/auth/auth_repository.dart';
 import 'features/dashboard/dashboard_provider.dart';
 import 'features/comments/entry_comments_repository.dart';
 import 'features/dues/dues_repository.dart';
+import 'features/outlook/outlook_models.dart';
+import 'features/outlook/outlook_repository.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/planning/planning_repository.dart';
@@ -75,6 +77,18 @@ Future<void> main() async {
           ),
           duesRepositoryProvider.overrideWithValue(
             demoDuesRepository(postExpense: demoStore.postTransaction),
+          ),
+          outlookRepositoryProvider.overrideWithValue(
+            InMemoryOutlookRepository(
+              const OutlookInputs(
+                sampleDays: 28,
+                liquidSpentPaisa: 2800000,
+                oneOffCount: 1,
+                oneOffPaisa: 1650000,
+                monthIncomePaisa: 9500000,
+                settings: OutlookSettings(monthlyIncomePaisa: 9500000),
+              ),
+            ),
           ),
           entryCommentsRepositoryProvider.overrideWithValue(
             InMemoryEntryCommentsRepository(),

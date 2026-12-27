@@ -36,6 +36,7 @@ import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/family_setup_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
+import 'features/outlook/outlook_screen.dart';
 import 'features/planning/planning_hub_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/reports/year_review_screen.dart';
@@ -193,6 +194,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/loans',
         builder: (BuildContext context, GoRouterState state) =>
             const LoansScreen(),
+      ),
+      GoRoute(
+        path: '/outlook',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OutlookScreen(),
       ),
       GoRoute(
         path: '/entry/:id',

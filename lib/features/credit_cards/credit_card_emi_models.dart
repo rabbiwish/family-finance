@@ -28,8 +28,11 @@ class CreditCardEmi {
     this.isDeferredExpense = false,
     this.status = 'ACTIVE',
     this.notes = '',
+    this.updatedAt,
   });
 
+  /// Last change on the server, e.g. when an installment was billed.
+  final DateTime? updatedAt;
   final String id;
   final String familyId;
   final String creditCardId;
@@ -88,6 +91,9 @@ class CreditCardEmi {
       sourceEntryId: json['source_entry_id']?.toString(),
       isDeferredExpense: json['is_deferred_expense'] == true,
       status: (json['status'] ?? 'ACTIVE').toString(),
+      updatedAt: DateTime.tryParse(
+        (json['updated_at'] ?? '').toString(),
+      )?.toLocal(),
       notes: (json['notes'] ?? '').toString(),
     );
   }

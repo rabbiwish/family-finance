@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'credit_card_emi_models.dart';
+
 int _asInt(Object? value) {
   if (value == null) {
     return 0;
@@ -134,7 +136,12 @@ class CardStatus {
     required this.dueDate,
     required this.isOverdue,
     required this.daysToDue,
+    this.nextBillBasePaisa = 0,
   });
+
+  /// Already on the next statement: use since the last one, less any overpaid
+  /// amount. EMI installments are not in it.
+  final int nextBillBasePaisa;
 
   final int owedPaisa;
   final int availablePaisa;
@@ -151,12 +158,16 @@ class CardStatus {
   final int daysToDue;
 }
 
+/// The card account owes the whole EMI principal, but the bank bills only one
+/// installment a month. With [emis] the bill leaves out what is not billed yet
+/// and adds an installment the statement has but nobody posted here.
 CardStatus computeCardStatus(
   CreditCard card,
   int owedPaisa,
   List<CardLine> linesAfterStatement,
-  DateTime today,
-) {
+  DateTime today, {
+  Iterable<CreditCardEmi> emis = const <CreditCardEmi>[],
+}) {
   final DateTime last = lastStatementDate(today, card.statementDay);
   final DateTime next = nextStatementDate(today, card.statementDay);
   int netAfter = 0;
@@ -167,9 +178,32 @@ CardStatus computeCardStatus(
       paidSince += line.debitPaisa;
     }
   }
-  final int statementBalance = (owedPaisa - netAfter) < 0 ? 0 : owedPaisa - netAfter;
+  int notBilled = 0;
+  int notBilledNew = 0;
+  int notPosted = 0;
+  // Installments can be posted up to three days before the statement.
+  final DateTime postedFrom = DateTime(last.year, last.month, last.day - 3);
+  for (final CreditCardEmi e in emis) {
+    if (e.creditCardId != card.id || !e.isActive) continue;
+    final String source = e.sourceEntryId ?? '';
+    final bool onStatement =
+        !e.startDate.isAfter(last) ||
+        (source.isNotEmpty &&
+            !linesAfterStatement.any((CardLine l) => l.entryId == source));
+    if (!onStatement) {
+      notBilledNew += e.remainingPrincipalPaisa;
+      continue;
+    }
+    notBilled += e.remainingPrincipalPaisa;
+    if (e.updatedAt != null && e.updatedAt!.isBefore(postedFrom)) {
+      notPosted += e.monthlyInstallmentPaisa + e.defaultInterestPaisa;
+    }
+  }
+  final int signedStatement = owedPaisa - netAfter - notBilled + notPosted;
+  final int statementBalance = signedStatement < 0 ? 0 : signedStatement;
   final int outstanding =
       (statementBalance - paidSince) < 0 ? 0 : statementBalance - paidSince;
+  final int overpaid = signedStatement - paidSince - outstanding;
   final DateTime due = dueDateFor(last, card.dueDay);
   final int owed = owedPaisa < 0 ? 0 : owedPaisa;
   final int available = card.creditLimitPaisa - owed;
@@ -187,5 +221,6 @@ CardStatus computeCardStatus(
     dueDate: due,
     isOverdue: outstanding > 0 && due.isBefore(today),
     daysToDue: due.difference(today).inDays,
+    nextBillBasePaisa: netAfter + paidSince - notBilledNew + overpaid,
   );
 }

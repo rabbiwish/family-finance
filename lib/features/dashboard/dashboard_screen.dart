@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../outlook/outlook_screen.dart';
 import '../offline/offline_sync.dart';
 import '../reports/year_review_screen.dart';
 import '../settings/member_limits_screen.dart';
@@ -225,6 +226,7 @@ class DashboardScreen extends ConsumerWidget {
           currencySymbol: currencySymbol,
           hideAmount: hideBalances,
         ),
+        OutlookHomeCard(hideAmount: hideBalances),
         const SizedBox(height: 16),
         _RecentTransactionsCard(
           entries: summary.recentEntries,
