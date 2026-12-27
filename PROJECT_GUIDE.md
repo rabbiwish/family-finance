@@ -1105,3 +1105,7 @@ Template for new entries:
 ### 2026-12-28 — More feature ideas (question)
 **Prompt (summary):** list the features that can be worked on now.
 **What was done:** every `PLAN.md` item is done, so compared the code with earlier suggestions and replied with a list to pick from. No code or plan change.
+
+### 2026-12-28 — Add eight ideas to the plan
+**Prompt (summary):** 1, 2, 3, 4, 5, 7, 8, 9 (from the list above).
+**What was done:** added `PLAN.md` #34 to #41: bill split, month-end estimate, bazar price history, transaction comments, emergency fund, income-tax helper, restore from backup, bank statement matching. No app code changed.
