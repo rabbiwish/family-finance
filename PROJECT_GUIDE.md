@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.6.2** (build 63), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.2 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.2/family-finance-1.6.2.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.6.3** (build 64), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.3/family-finance-1.6.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1130,3 +1130,9 @@ Template for new entries:
 - **When a new family table is added, add it to `_backup_tables()`** (parents before children), otherwise it is missing from backups and a restore can delete rows that depend on it.
 - "Delete all data" and `delete_family` (also used when a head deletes the account) could not work once a family had recurring bills; both fixed.
 - Checked on the live server in a rolled-back transaction: restore gives byte-for-byte the same data, undo, restoring twice, reset then restore, changed file, other family's file, member and stranger. Tests: `test/features/backup/`. Not tried on a real phone.
+
+### 2026-12-28 — Bazar price history and income-tax helper (#36, #39), v1.6.3
+**Prompt (summary):** yes, build #36 and #39.
+**What was done:** `lib/features/planning/price_history*.dart` (route `/bazar-prices`, button on the shopping tab, last price in the price box); `lib/features/tax/` (route `/tax`, Home shortcut); migration `202612030059_tax_helper.sql` (`app_tax_rules`, `tax_worksheets`, `get_tax_inputs`, `save_tax_worksheet`; the worksheet is part of backups).
+- When NBR changes the rates, update the row of that income year in `app_tax_rules`; the app has no rates of its own.
+- Checked on the live server in a rolled-back transaction, including restoring a backup made before the new table. Tests: `test/features/tax/`, `test/features/planning/price_history_test.dart`. Not seen on a real phone.

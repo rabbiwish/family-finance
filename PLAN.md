@@ -43,10 +43,10 @@ Status: `planned` → `in progress` → `done (version)`.
 | 33 | 2026-12-26 | **Income and transfers in the calendar.** The calendar only shows spending, and it is empty (total 0) when the transactions list was left on the income or transfer tab, because it reuses the list's type filter and then counts only expenses. Design below. | done (1.5.9) |
 | 34 | 2026-12-28 | **Split one bill between me and someone else.** Part of a purchase is my expense, the rest is lent to a person under ধার-দেনা. One payment from the account or card, saved together or not at all. Offer it in quick entry, in the auto-message review and on a saved expense (extends #29, which only handles the whole bill). Medium. | done (1.6.0) |
 | 35 | 2026-12-28 | **How much will be left at month end.** From cash, bank and wallet balances, expected income, bills, loan instalments and card dues still to come, and the usual daily spending. Show what the number is made of and mark it as an estimate. Medium. | done (1.6.1) |
-| 36 | 2026-12-28 | **Bazar price history.** Per item: last price, when, and the change, from priced shopping-list items. Compare only like units (kg with kg). Check first how much price and quantity data the lists really hold. Medium. | planned |
+| 36 | 2026-12-28 | **Bazar price history.** Per item: last price, when, and the change, from priced shopping-list items. Compare only like units (kg with kg). Check first how much price and quantity data the lists really hold. Medium. | done (1.6.3) |
 | 37 | 2026-12-28 | **Comments on a transaction.** Family members write under an entry; the others get a notification that opens it. Own comments can be deleted. New table with family-only access. Small. | done (1.6.0) |
 | 38 | 2026-12-28 | **Emergency fund.** How many months the liquid money covers at the average monthly spending, against a target in months. The owner picks which accounts count. Small. | done (1.6.1) |
-| 39 | 2026-12-28 | **Income-tax helper.** One page for the July-June income year: income by type, investments that may earn a rebate, and an estimated tax. Look up the current NBR rates from the official source before coding, keep them editable on the server, and label the result an estimate, not tax advice. Large. | planned |
+| 39 | 2026-12-28 | **Income-tax helper.** One page for the July-June income year: income by type, investments that may earn a rebate, and an estimated tax. Look up the current NBR rates from the official source before coding, keep them editable on the server, and label the result an estimate, not tax advice. Large. | done (1.6.3) |
 | 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | done (1.6.2) |
 | 41 | 2026-12-28 | **Bank statement matching.** Pick a statement file (CSV/Excel first, PDF later), match by amount and date, and list what is missing in the app and what is missing at the bank; missing ones can be added after review. Needs a sample statement from the owner's bank, with private details removed. Large. | planned |
 
@@ -232,3 +232,11 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 **Also:** "delete all data" removes accounts that bills still point to, so from reading the code it should fail once a family has recurring bills. Fix it together with its safety copy.
 
 **Checks:** on the live server in a rolled-back transaction: back up, change things, restore, back up again, compare the two; plus member, stranger, damaged file and other family's file.
+
+## #36 and #39 design (built in 1.6.3)
+
+- **Bazar prices** come from shopping lists, no new table. Price = what was paid / amount, compared only in the same unit (grams as kg, hali and dozen as pieces). Lists made by voice keep the unit in the name ("পেঁয়াজ ২ কেজি"), so the name is read too. The price box shows the last price of the same item.
+- **Tax** is per member and income year (July-June). Income comes from the ledger by category; a typed yearly amount replaces it. The head sees everyone, others only themselves.
+- **Rates** were read from NBR's own Paripatra 2026-2027 (parts 1.1-1.3) and Nirdeshika 2026-2027 (pages 34, 56-61, 68-70, 85-87), because websites disagreed (the budget proposal said 375,000, the Act 400,000). They sit in `app_tax_rules`, income years 2025 to 2029, and can be changed there without an app update.
+- NBR's worked examples are the tests.
+- Not included, and said on the screen: surcharge, turnover tax, gains on selling assets, early or late filing.

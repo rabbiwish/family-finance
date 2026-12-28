@@ -37,6 +37,7 @@ import '../../assistant/ai_assistant_screen.dart';
 import '../../goals/dream_goals_screen.dart';
 import '../../outlook/outlook_screen.dart';
 import '../../reports/reports_screen.dart';
+import '../../tax/tax_screen.dart';
 import '../../wealth/wealth_vault_screen.dart';
 import '../home_shortcuts.dart';
 import '../../zakat/zakat_calculator_screen.dart';
@@ -231,6 +232,15 @@ class HomeFeatureGrid extends ConsumerWidget {
         label: bn ? 'সামনের হিসাব' : 'Look ahead',
         onTap: () =>
             openAppRoute(context, '/outlook', (_) => const OutlookScreen()),
+      ),
+      _Feature(
+        flagKey: 'planning',
+        key: 'quick_action_tax',
+        icon: Icons.request_quote_rounded,
+        bg: AppColors.tealSoft,
+        fg: AppColors.indigoStart,
+        label: bn ? 'আয়কর' : 'Tax',
+        onTap: () => openAppRoute(context, '/tax', (_) => const TaxScreen()),
       ),
       _Feature(
         flagKey: 'planning',

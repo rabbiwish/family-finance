@@ -11,6 +11,7 @@ import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import 'planning_models.dart';
+import 'price_history_screen.dart';
 import 'planning_repository.dart';
 import 'planning_widgets.dart';
 import 'project_detail_screen.dart';
@@ -549,7 +550,24 @@ class _PlanningHubScreenState extends ConsumerState<PlanningHubScreen> {
                       : '+ New Shopping List',
                 ),
               ),
-              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('open_price_history_button'),
+                  onPressed: () => navigateToPlanningRoute(
+                    context,
+                    path: '/bazar-prices',
+                    fallbackBuilder: (_) => const PriceHistoryScreen(),
+                  ),
+                  icon: const Icon(Icons.trending_up_rounded, size: 18),
+                  label: Text(
+                    strings.isBengali
+                        ? 'আগে কত দামে কিনেছি'
+                        : 'What things cost before',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
             ],
             if (listsAsync.isLoading && !listsAsync.hasValue)
               PlanningLoadingCard(message: strings.loading)

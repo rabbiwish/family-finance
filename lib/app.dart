@@ -39,6 +39,7 @@ import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/qr_scan_join_screen.dart';
 import 'features/outlook/outlook_screen.dart';
 import 'features/planning/planning_hub_screen.dart';
+import 'features/planning/price_history_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/reports/year_review_screen.dart';
 import 'features/planning/project_detail_screen.dart';
@@ -48,6 +49,7 @@ import 'features/settings/category_manager_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/goals/dream_goals_screen.dart';
 import 'features/shell/main_shell_scaffold.dart';
+import 'features/tax/tax_screen.dart';
 import 'features/transactions/quick_entry_sheet.dart';
 import 'features/sms_automation/iphone_shortcut_screen.dart';
 import 'features/wealth/wealth_vault_screen.dart';
@@ -200,6 +202,16 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/backup',
         builder: (BuildContext context, GoRouterState state) =>
             const BackupScreen(),
+      ),
+      GoRoute(
+        path: '/tax',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TaxScreen(),
+      ),
+      GoRoute(
+        path: '/bazar-prices',
+        builder: (BuildContext context, GoRouterState state) =>
+            const PriceHistoryScreen(),
       ),
       GoRoute(
         path: '/outlook',

@@ -17,6 +17,7 @@ import 'features/comments/entry_comments_repository.dart';
 import 'features/dues/dues_repository.dart';
 import 'features/outlook/outlook_models.dart';
 import 'features/outlook/outlook_repository.dart';
+import 'features/tax/tax_repository.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/planning/planning_repository.dart';
@@ -79,6 +80,7 @@ Future<void> main() async {
           duesRepositoryProvider.overrideWithValue(
             demoDuesRepository(postExpense: demoStore.postTransaction),
           ),
+          taxRepositoryProvider.overrideWithValue(demoTaxRepository()),
           backupRepositoryProvider.overrideWithValue(demoBackupRepository()),
           outlookRepositoryProvider.overrideWithValue(
             InMemoryOutlookRepository(

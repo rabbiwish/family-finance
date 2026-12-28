@@ -15,7 +15,9 @@ import '../onboarding/onboarding_repository.dart';
 import '../transactions/quick_entry_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import 'market_item_catalog.dart';
+import '../dues/dues_sheets.dart' show formatDueDate;
 import 'planning_models.dart';
+import 'price_history.dart';
 import 'planning_repository.dart';
 import 'planning_widgets.dart';
 
@@ -1811,6 +1813,12 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
         ref.watch(currentMembershipProvider).value?.family.currencySymbol ??
             r'$';
 
+    final PricePoint? last = lastPriceOf(
+      widget.item,
+      ref.watch(shoppingListsProvider).value ?? const <FamilyShoppingList>[],
+      exceptListId: widget.shoppingListId,
+    );
+
     return PlanningSheetShell(
       title: strings.isBengali ? 'দাম ইনপুট' : 'Enter Actual Price',
       subtitle: widget.item.quantityLabel.trim().isNotEmpty
@@ -1836,6 +1844,20 @@ class _QuickItemPriceSheetState extends ConsumerState<_QuickItemPriceSheet> {
               hintText: PaisaFormatter.toLocalizedDigits('0', locale),
             ),
           ),
+          if (last != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              '${strings.isBengali ? 'আগেরবার' : 'Last time'} '
+              '${PaisaFormatter.format(last.unitPaisa, symbol: symbol, locale: locale)}'
+              '/${last.unit.label(locale)} (${formatDueDate(last.date, strings)})',
+              key: const Key('shopping_last_price'),
+              style: TextStyle(
+                fontSize: AppText.label,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
           if (widget.expenseCategories.isNotEmpty) ...<Widget>[
             const SizedBox(height: 14),
             Text(
