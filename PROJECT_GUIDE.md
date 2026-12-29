@@ -1136,3 +1136,7 @@ Template for new entries:
 **What was done:** `lib/features/planning/price_history*.dart` (route `/bazar-prices`, button on the shopping tab, last price in the price box); `lib/features/tax/` (route `/tax`, Home shortcut); migration `202612030059_tax_helper.sql` (`app_tax_rules`, `tax_worksheets`, `get_tax_inputs`, `save_tax_worksheet`; the worksheet is part of backups).
 - When NBR changes the rates, update the row of that income year in `app_tax_rules`; the app has no rates of its own.
 - Checked on the live server in a rolled-back transaction, including restoring a backup made before the new table. Tests: `test/features/tax/`, `test/features/planning/price_history_test.dart`. Not seen on a real phone.
+
+### 2026-12-29 — Accounts by person in the entry form (designs, #42)
+**Prompt (summary):** group the accounts in quick entry by person and joint; show five designs first.
+**What was done:** drew five designs with the owner's own account list, sent them, and added `PLAN.md` #42. No app code changed.

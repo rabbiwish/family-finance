@@ -49,6 +49,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 39 | 2026-12-28 | **Income-tax helper.** One page for the July-June income year: income by type, investments that may earn a rebate, and an estimated tax. Look up the current NBR rates from the official source before coding, keep them editable on the server, and label the result an estimate, not tax advice. Large. | done (1.6.3) |
 | 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | done (1.6.2) |
 | 41 | 2026-12-28 | **Bank statement matching.** Pick a statement file (CSV/Excel first, PDF later), match by amount and date, and list what is missing in the app and what is missing at the bank; missing ones can be added after review. Needs a sample statement from the owner's bank, with private details removed. Large. | planned |
+| 42 | 2026-12-29 | **Accounts by person in the entry form.** The account buttons in quick entry are one mixed list; group them per member, with joint accounts in their own group. Applies to every account choice in the form (expense, income, both sides of a transfer). Five designs sent to the owner: sections, tabs, three columns, one sliding row per person, one line that opens a list. | waiting for the owner to pick a design |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
