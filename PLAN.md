@@ -49,7 +49,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 39 | 2026-12-28 | **Income-tax helper.** One page for the July-June income year: income by type, investments that may earn a rebate, and an estimated tax. Look up the current NBR rates from the official source before coding, keep them editable on the server, and label the result an estimate, not tax advice. Large. | done (1.6.3) |
 | 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | done (1.6.2) |
 | 41 | 2026-12-28 | **Bank statement matching.** Pick a statement file (CSV/Excel first, PDF later), match by amount and date, and list what is missing in the app and what is missing at the bank; missing ones can be added after review. Needs a sample statement from the owner's bank, with private details removed. Large. | planned |
-| 42 | 2026-12-29 | **Accounts by person in the entry form.** The account buttons in quick entry are one mixed list; group them per member, with joint accounts in their own group. Applies to every account choice in the form (expense, income, both sides of a transfer). Five designs sent to the owner: sections, tabs, three columns, one sliding row per person, one line that opens a list. | waiting for the owner to pick a design |
+| 42 | 2026-12-29 | **Accounts by person in the entry form.** The account buttons in quick entry are one mixed list; group them per member, with joint accounts in their own group. Applies to every account choice in the form (expense, income, both sides of a transfer). Five designs sent to the owner: sections, tabs, three columns, one sliding row per person, one line that opens a list. | done (1.6.4), design 2: tabs |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
@@ -241,3 +241,11 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 - **Rates** were read from NBR's own Paripatra 2026-2027 (parts 1.1-1.3) and Nirdeshika 2026-2027 (pages 34, 56-61, 68-70, 85-87), because websites disagreed (the budget proposal said 375,000, the Act 400,000). They sit in `app_tax_rules`, income years 2025 to 2029, and can be changed there without an app update.
 - NBR's worked examples are the tests.
 - Not included, and said on the screen: surcharge, turnover tax, gains on selling assets, early or late filing.
+
+## #42 design (built in 1.6.4)
+
+- Tabs per person above the account buttons in quick entry: whoever is writing comes first and is open, then the other members, joint last.
+- The open tab follows the chosen account: own cash by default, the starred default account if there is one, or the account a message already names.
+- In another tab, a line says which account is still chosen, and its tab has a tick.
+- Members still cannot spend from someone else's account; that tab says why instead of being hidden.
+- With several accounts paying, the list is ordered the same way: own, others, joint.

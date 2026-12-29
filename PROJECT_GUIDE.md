@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.6.3** (build 64), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.3 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.3/family-finance-1.6.3.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.6.4** (build 65), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.4 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.4/family-finance-1.6.4.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1140,3 +1140,7 @@ Template for new entries:
 ### 2026-12-29 — Accounts by person in the entry form (designs, #42)
 **Prompt (summary):** group the accounts in quick entry by person and joint; show five designs first.
 **What was done:** drew five designs with the owner's own account list, sent them, and added `PLAN.md` #42. No app code changed.
+
+### 2026-12-29 — Account tabs per person in the entry form (#42), v1.6.4
+**Prompt (summary):** build the tab design; whoever enters should have their own tab open.
+**What was done:** `_AccountSelectorBlock` in `quick_entry_sheet.dart` now has a tab per person and one for joint accounts. Tests: `test/features/transactions/account_tabs_test.dart` (as head and as member). Seen in the demo at 360 px, light and dark; not on a real phone. No server change apart from `app_remote_config`.

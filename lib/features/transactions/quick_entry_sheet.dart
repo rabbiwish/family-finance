@@ -1966,6 +1966,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ],
         const SizedBox(height: 10),
         ..._buildAccountSelectors(
+          me: me,
+          members: metadata.members,
           strings: strings,
           locale: locale,
           symbol: symbol,
@@ -2545,6 +2547,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Widget _buildFundingAccountSection({
+    required FamilyMember me,
+    required List<FamilyMember> members,
     required String title,
     required AppStrings strings,
     required AppLocale locale,
@@ -2552,6 +2556,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     required List<FamilyAccount> fromList,
     ValueChanged<String>? onSingleSelect,
   }) {
+    int rank(FamilyAccount a) => a.ownerMemberId == me.id
+        ? 0
+        : (a.ownerMemberId == null ? 2 : 1);
+    final List<FamilyAccount> byPerson = <FamilyAccount>[
+      for (int r = 0; r < 3; r++)
+        ...fromList.where((FamilyAccount a) => rank(a) == r),
+    ];
     final Widget? toggleButton = fromList.length >= 2
         ? SplitPaymentToggleButton(
             isSplitEnabled: _splitController.isEnabled,
@@ -2563,7 +2574,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   _fromAccountId = _splitController.disable() ?? _fromAccountId;
                 } else {
                   _splitController.enable(
-                    accounts: fromList,
+                    accounts: byPerson,
                     primaryAccountId: _fromAccountId,
                     totalPaisa: _currentTotalOutflowPaisa,
                   );
@@ -2595,7 +2606,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           const SizedBox(height: 8),
           SplitPaymentEditor(
             controller: _splitController,
-            accounts: fromList,
+            accounts: byPerson,
             totalPaisa: _currentTotalOutflowPaisa,
             strings: strings,
             locale: locale,
@@ -2607,6 +2618,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
 
     return _AccountSelectorBlock(
+      meId: me.id,
+      members: members,
+      explainOthers: !me.isHead && _txKind != TxKind.loanRepayment,
       title: title,
       accounts: fromList,
       selectedId: _fromAccountId,
@@ -2621,6 +2635,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   List<Widget> _buildAccountSelectors({
+    required FamilyMember me,
+    required List<FamilyMember> members,
     required AppStrings strings,
     required AppLocale locale,
     required String symbol,
@@ -2637,6 +2653,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             .firstOrNull;
         return <Widget>[
           _buildFundingAccountSection(
+            me: me,
+            members: members,
             title: strings.fromAccountLabel,
             strings: strings,
             locale: locale,
@@ -2703,6 +2721,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ),
           const SizedBox(height: 10),
           _AccountSelectorBlock(
+            meId: me.id,
+            members: members,
+            explainOthers: !me.isHead,
             title: strings.toAccountLabel,
             accounts: toList,
             selectedId: _toAccountId,
@@ -2718,6 +2739,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       case TxKind.transfer:
         return <Widget>[
           _buildFundingAccountSection(
+            me: me,
+            members: members,
             title: strings.fromAccountLabel,
             strings: strings,
             locale: locale,
@@ -2741,6 +2764,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ),
           const SizedBox(height: 14),
           _AccountSelectorBlock(
+            meId: me.id,
+            members: members,
             title: strings.toAccountLabel,
             accounts: toList,
             selectedId: _toAccountId,
@@ -2754,6 +2779,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       case TxKind.loanBorrow:
         return <Widget>[
           _AccountSelectorBlock(
+            meId: me.id,
+            members: members,
             title: strings.isBengali ? 'ঋণ অ্যাকাউন্ট' : 'Loan Account',
             accounts: fromList,
             selectedId: _fromAccountId,
@@ -2764,6 +2791,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ),
           const SizedBox(height: 14),
           _AccountSelectorBlock(
+            meId: me.id,
+            members: members,
             title: strings.toAccountLabel,
             accounts: toList,
             selectedId: _toAccountId,
@@ -2777,6 +2806,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       case TxKind.loanRepayment:
         return <Widget>[
           _buildFundingAccountSection(
+            me: me,
+            members: members,
             title: strings.fromAccountLabel,
             strings: strings,
             locale: locale,
@@ -2785,6 +2816,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ),
           const SizedBox(height: 14),
           _AccountSelectorBlock(
+            meId: me.id,
+            members: members,
             title: strings.isBengali ? 'ঋণ অ্যাকাউন্ট' : 'Loan Account',
             accounts: toList,
             selectedId: _toAccountId,
@@ -3392,7 +3425,17 @@ class _CategoryTile extends StatelessWidget {
   }
 }
 
-class _AccountSelectorBlock extends StatelessWidget {
+/// Tab key of the accounts nobody owns alone.
+const String _jointTab = '';
+
+/// "রকিবুল (প্রধান)" reads as "রকিবুল" on a tab.
+String _tabName(FamilyMember m) =>
+    m.displayName.replaceFirst(RegExp(r'\s*\([^)]*\)\s*$'), '').trim();
+
+/// The accounts to choose from, one tab per person and one for joint accounts.
+/// Opens on the chosen account's tab, which for a new entry is the person who
+/// is writing it.
+class _AccountSelectorBlock extends StatefulWidget {
   const _AccountSelectorBlock({
     required this.title,
     required this.accounts,
@@ -3401,6 +3444,9 @@ class _AccountSelectorBlock extends StatelessWidget {
     required this.symbol,
     required this.showBalance,
     required this.onSelect,
+    required this.meId,
+    required this.members,
+    this.explainOthers = false,
     this.defaultId,
     this.onSetDefault,
     this.headerTrailing,
@@ -3413,6 +3459,12 @@ class _AccountSelectorBlock extends StatelessWidget {
   final String symbol;
   final bool showBalance;
   final ValueChanged<String> onSelect;
+  final String meId;
+  final List<FamilyMember> members;
+
+  /// Shows the other members' tabs even when their accounts cannot be used
+  /// here, and says why.
+  final bool explainOthers;
 
   /// The account the user marked as their usual one (shown with a star).
   final String? defaultId;
@@ -3424,12 +3476,169 @@ class _AccountSelectorBlock extends StatelessWidget {
   final Widget? headerTrailing;
 
   @override
+  State<_AccountSelectorBlock> createState() => _AccountSelectorBlockState();
+}
+
+class _AccountSelectorBlockState extends State<_AccountSelectorBlock> {
+  late String _tab = _tabOf(widget.selectedId) ?? widget.meId;
+
+  String? _tabOf(String? accountId) {
+    for (final FamilyAccount a in widget.accounts) {
+      if (a.id == accountId) return a.ownerMemberId ?? _jointTab;
+    }
+    return null;
+  }
+
+  @override
+  void didUpdateWidget(_AccountSelectorBlock old) {
+    super.didUpdateWidget(old);
+    // A new choice (default, AI, switching expense to income) shows its tab;
+    // looking around in another tab does not move it back.
+    if (old.selectedId != widget.selectedId) {
+      _tab = _tabOf(widget.selectedId) ?? _tab;
+    }
+  }
+
+  /// Me, the other members, then joint; only those with something to show.
+  List<({String key, String name})> _tabs(bool bn) {
+    final Set<String> used = <String>{
+      for (final FamilyAccount a in widget.accounts)
+        a.ownerMemberId ?? _jointTab,
+    };
+    final List<FamilyMember> people = <FamilyMember>[
+      ...widget.members.where((FamilyMember m) => m.id == widget.meId),
+      ...widget.members.where((FamilyMember m) => m.id != widget.meId),
+    ];
+    final Set<String> known = people.map((FamilyMember m) => m.id).toSet();
+    return <({String key, String name})>[
+      for (final FamilyMember m in people)
+        if (used.contains(m.id) || (widget.explainOthers && m.isActive))
+          (key: m.id, name: _tabName(m)),
+      for (final String id in used)
+        if (id != _jointTab && !known.contains(id))
+          (
+            key: id,
+            name:
+                widget.accounts
+                    .firstWhere((FamilyAccount a) => a.ownerMemberId == id)
+                    .ownerDisplayName ??
+                (bn ? 'অন্য সদস্য' : 'Other member'),
+          ),
+      if (used.contains(_jointTab)) (key: _jointTab, name: bn ? 'যৌথ' : 'Joint'),
+    ];
+  }
+
+  Widget _tabBar(List<({String key, String name})> tabs, String current) {
+    final String? chosen = _tabOf(widget.selectedId);
+    Widget tab(({String key, String name}) t) {
+      final bool on = t.key == current;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: InkWell(
+          key: Key(
+            'account_tab_${t.key == _jointTab ? 'joint' : t.key}',
+          ),
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => setState(() => _tab = t.key),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: on ? AppColors.brandFill : null,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    t.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppText.label,
+                      fontWeight: FontWeight.w700,
+                      color: on ? Colors.white : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                // Where the chosen account is, while another tab is open.
+                if (!on && t.key == chosen) ...<Widget>[
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 13,
+                    color: AppColors.indigoStart,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: tabs.length <= 3
+          ? Row(
+              children: <Widget>[
+                for (final ({String key, String name}) t in tabs)
+                  Expanded(child: tab(t)),
+              ],
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final ({String key, String name}) t in tabs) tab(t),
+                ],
+              ),
+            ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _AccountSelectorBlock(
+      :title,
+      :accounts,
+      :selectedId,
+      :locale,
+      :symbol,
+      :showBalance,
+      :onSelect,
+      :defaultId,
+      :onSetDefault,
+      :headerTrailing,
+    ) = widget;
     final bool bn = locale == AppLocale.bn;
     final bool canSetDefault = onSetDefault != null &&
         selectedId != null &&
         selectedId != defaultId &&
         accounts.any((FamilyAccount a) => a.id == selectedId);
+    final List<({String key, String name})> tabs = _tabs(bn);
+    final String current =
+        tabs.any((({String key, String name}) t) => t.key == _tab)
+        ? _tab
+        : (tabs.firstOrNull?.key ?? _jointTab);
+    final List<FamilyAccount> shown = tabs.length < 2
+        ? accounts
+        : accounts
+              .where(
+                (FamilyAccount a) => (a.ownerMemberId ?? _jointTab) == current,
+              )
+              .toList();
+    final FamilyAccount? elsewhere = accounts
+        .where((FamilyAccount a) => a.id == selectedId && !shown.contains(a))
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -3449,6 +3658,10 @@ class _AccountSelectorBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
+        if (tabs.length > 1) ...<Widget>[
+          _tabBar(tabs, current),
+          const SizedBox(height: 8),
+        ],
         if (accounts.isEmpty)
           Text(
             bn
@@ -3456,10 +3669,21 @@ class _AccountSelectorBlock extends StatelessWidget {
                 : 'No permitted accounts available',
             style: TextStyle(fontSize: AppText.label, color: AppColors.expenseRed),
           )
+        else if (shown.isEmpty)
+          Text(
+            bn
+                ? 'এখানকার অ্যাকাউন্ট শুধু মালিক নিজে বা পরিবারের প্রধান ব্যবহার করতে পারেন।'
+                : 'Only the owner or the family head can use these accounts.',
+            key: const Key('account_tab_locked'),
+            style: TextStyle(
+              fontSize: AppText.label,
+              color: AppColors.textSecondary,
+            ),
+          )
         else
           Builder(
             builder: (BuildContext context) {
-              final List<FamilyAccount> ordered = sortAccountsBankMfsCash(accounts);
+              final List<FamilyAccount> ordered = sortAccountsBankMfsCash(shown);
               final List<Widget> rows = <Widget>[];
               for (int i = 0; i < ordered.length; i += 2) {
                 final FamilyAccount left = ordered[i];
@@ -3514,7 +3738,20 @@ class _AccountSelectorBlock extends StatelessWidget {
               return Column(children: rows);
             },
           ),
-        if (canSetDefault)
+        if (elsewhere != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${bn ? 'বাছা আছে' : 'Chosen'}: ${elsewhere.name}',
+              key: const Key('account_chosen_elsewhere'),
+              style: TextStyle(
+                fontSize: AppText.small,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        if (canSetDefault && elsewhere == null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: TextButton.icon(
@@ -3524,7 +3761,7 @@ class _AccountSelectorBlock extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              onPressed: () => onSetDefault!(selectedId!),
+              onPressed: () => onSetDefault(selectedId),
               icon: const Icon(Icons.star_border_rounded, size: 18),
               label: Text(
                 bn
