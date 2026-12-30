@@ -58,4 +58,12 @@ class LocalCacheService {
   }
 
   Future<bool> remove(String key) => _prefs.remove(key);
+
+  Future<void> removeByPrefixes(List<String> prefixes) async {
+    for (final String key in _prefs.getKeys().toList()) {
+      if (prefixes.any(key.startsWith)) {
+        await _prefs.remove(key);
+      }
+    }
+  }
 }

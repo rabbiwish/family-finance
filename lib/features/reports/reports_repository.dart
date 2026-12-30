@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/cache/local_cache_service.dart';
+import '../../core/cache/stored_copies.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -95,36 +95,21 @@ final monthlyReportProvider =
 
     final String familyId = membership.family.id;
     final String cacheKey = 'monthly_report_${familyId}_$yearMonth';
-    final LocalCacheService cache = ref.read(localCacheServiceProvider);
     final ReportsRepository repository = ref.watch(reportsRepositoryProvider);
 
-    try {
-      final MonthlyReportData report = await repository.fetchMonthlyReport(
-        familyId: familyId,
-        yearMonth: yearMonth,
-      );
-      try {
-        await cache.saveJson(cacheKey, report.toJson());
-      } catch (_) {
-        // Ignore non-fatal cache persistence failures.
-      }
-      return MonthlyReportFetchResult(report: report, fromCache: false);
-    } catch (_) {
-      final Map<String, dynamic>? cachedJson = cache.readJson(cacheKey);
-      if (cachedJson != null) {
-        try {
-          final MonthlyReportData cachedReport =
-              MonthlyReportData.fromJson(cachedJson);
-          return MonthlyReportFetchResult(
-            report: cachedReport,
-            fromCache: true,
-          );
-        } catch (_) {
-          // Ignore corrupt cache and propagate the original fetch error.
-        }
-      }
-      rethrow;
-    }
+    return ref.read(storedCopiesProvider).load<MonthlyReportFetchResult>(
+      ref,
+      cacheKey,
+      copyOnAnyError: true,
+      fetch: () async => MonthlyReportFetchResult(
+        report: await repository.fetchMonthlyReport(familyId: familyId, yearMonth: yearMonth),
+      ),
+      encode: (MonthlyReportFetchResult r) => r.report.toJson(),
+      decode: (Object? d) => MonthlyReportFetchResult(
+        report: MonthlyReportData.fromJson(Map<String, dynamic>.from(d! as Map)),
+        fromCache: true,
+      ),
+    );
   },
   retry: (int _, Object _) => null,
 );
@@ -197,29 +182,20 @@ final periodReportProvider =
       }
       final String familyId = membership.family.id;
       final String cacheKey = 'period_report_${familyId}_${range.key}';
-      final LocalCacheService cache = ref.read(localCacheServiceProvider);
       final PeriodReportsRepository repository = ref.watch(
         periodReportsRepositoryProvider,
       );
-      try {
-        final MonthlyReportData report = await repository.fetchPeriodReport(
-          familyId: familyId,
-          range: range,
-        );
-        try {
-          await cache.saveJson(cacheKey, report.toJson());
-        } catch (_) {}
-        return MonthlyReportFetchResult(report: report);
-      } catch (_) {
-        final Map<String, dynamic>? cachedJson = cache.readJson(cacheKey);
-        if (cachedJson != null) {
-          try {
-            return MonthlyReportFetchResult(
-              report: MonthlyReportData.fromJson(cachedJson),
-              fromCache: true,
-            );
-          } catch (_) {}
-        }
-        rethrow;
-      }
+      return ref.read(storedCopiesProvider).load<MonthlyReportFetchResult>(
+        ref,
+        cacheKey,
+        copyOnAnyError: true,
+        fetch: () async => MonthlyReportFetchResult(
+          report: await repository.fetchPeriodReport(familyId: familyId, range: range),
+        ),
+        encode: (MonthlyReportFetchResult r) => r.report.toJson(),
+        decode: (Object? d) => MonthlyReportFetchResult(
+          report: MonthlyReportData.fromJson(Map<String, dynamic>.from(d! as Map)),
+          fromCache: true,
+        ),
+      );
     }, retry: (int _, Object _) => null);

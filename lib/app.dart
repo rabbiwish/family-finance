@@ -12,12 +12,14 @@ import 'features/app_lock/app_lock.dart';
 import 'features/home_widget/home_widget_sync.dart';
 import 'features/settings/member_limits_screen.dart';
 import 'features/offline/offline_sync.dart';
+import 'features/offline/stored_copy_notice.dart';
 import 'features/admin_control/remote_control_gate.dart';
 import 'features/admin_control/super_admin_screen.dart';
 import 'features/assets/account_statement_screen.dart';
 import 'features/assistant/ai_assistant_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/start_screen.dart';
 import 'features/backup/backup_screen.dart';
 import 'features/comments/entry_screen.dart';
 import 'features/credit_cards/credit_cards_screen.dart';
@@ -74,7 +76,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   );
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/start',
     refreshListenable: refreshNotifier,
     redirect: (BuildContext context, GoRouterState state) {
       final AsyncValue<AuthUserSnapshot?> authState = ref.read(
@@ -94,12 +96,17 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       final AsyncValue<ActiveFamilyContext?> membershipState = ref.read(
         currentMembershipProvider,
       );
-      if (membershipState.isLoading && !membershipState.hasValue) {
-        return null;
-      }
-
       final ActiveFamilyContext? membership = membershipState.value;
       if (membership == null) {
+        // Not known yet, or the server could not say: wait on the start page.
+        // Only a clear "no family" answer may lead to the setup page.
+        if (membershipState.isLoading || membershipState.hasError) {
+          final bool wait =
+              location == '/login' ||
+              location == '/' ||
+              (membershipState.hasError && !location.startsWith('/setup'));
+          return wait && location != '/start' ? '/start' : null;
+        }
         if (location == '/setup' || location == '/setup/scan-qr') {
           return null;
         }
@@ -108,6 +115,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
 
       if (location == '/login' ||
           location == '/' ||
+          location == '/start' ||
           location.startsWith('/setup')) {
         return '/home';
       }
@@ -115,7 +123,12 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       return null;
     },
     routes: <RouteBase>[
-      GoRoute(path: '/', redirect: (_, _) => '/login'),
+      GoRoute(path: '/', redirect: (_, _) => '/start'),
+      GoRoute(
+        path: '/start',
+        builder: (BuildContext context, GoRouterState state) =>
+            const StartScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (BuildContext context, GoRouterState state) =>
@@ -341,7 +354,10 @@ class FamilyFinanceApp extends ConsumerWidget {
   ) async {
     for (int i = 0; i < 40; i++) {
       final String at = router.state.matchedLocation;
-      if (at != '/' && at != '/login' && !at.startsWith('/setup')) {
+      if (at != '/' &&
+          at != '/start' &&
+          at != '/login' &&
+          !at.startsWith('/setup')) {
         if (router.state.uri.toString() != route) {
           unawaited(router.push(route));
         }
@@ -423,7 +439,9 @@ class FamilyFinanceApp extends ConsumerWidget {
       builder: (BuildContext context, Widget? child) =>
           AppLockGate(
             child: OfflineSyncGate(
-              child: RemoteControlGate(child: child ?? const SizedBox.shrink()),
+              child: RemoteControlGate(
+                child: StoredCopyNotice(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
       ),

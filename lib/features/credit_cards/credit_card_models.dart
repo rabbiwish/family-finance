@@ -46,6 +46,16 @@ class CreditCard {
         dueDay: _asInt(json['due_day']),
         notes: (json['notes'] as String?) ?? '',
       );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'account_id': accountId,
+    'bank_name': bankName,
+    'credit_limit_paisa': creditLimitPaisa,
+    'statement_day': statementDay,
+    'due_day': dueDay,
+    'notes': notes,
+  };
 }
 
 /// A ledger line on the card account (used to rebuild the last statement and
@@ -61,6 +71,24 @@ class CardLine {
     this.txKind = '',
   });
 
+  factory CardLine.fromJson(Map<String, dynamic> json) => CardLine(
+    date: DateTime.parse(json['date'] as String),
+    debitPaisa: _asInt(json['debit_paisa']),
+    creditPaisa: _asInt(json['credit_paisa']),
+    entryId: (json['entry_id'] as String?) ?? '',
+    description: (json['description'] as String?) ?? '',
+    txKind: (json['tx_kind'] as String?) ?? '',
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'date': date.toIso8601String(),
+    'debit_paisa': debitPaisa,
+    'credit_paisa': creditPaisa,
+    'entry_id': entryId,
+    'description': description,
+    'tx_kind': txKind,
+  };
+
   final DateTime date;
   final int debitPaisa;
   final int creditPaisa;
@@ -75,6 +103,34 @@ class CreditCardsData {
     this.cards = const <CreditCard>[],
     this.linesByAccount = const <String, List<CardLine>>{},
   });
+
+  factory CreditCardsData.fromJson(Map<String, dynamic> json) =>
+      CreditCardsData(
+        cards: (json['cards'] as List<dynamic>)
+            .map(
+              (dynamic c) =>
+                  CreditCard.fromJson(Map<String, dynamic>.from(c as Map)),
+            )
+            .toList(),
+        linesByAccount: <String, List<CardLine>>{
+          for (final MapEntry<dynamic, dynamic> e
+              in (json['lines'] as Map<dynamic, dynamic>).entries)
+            e.key as String: (e.value as List<dynamic>)
+                .map(
+                  (dynamic l) =>
+                      CardLine.fromJson(Map<String, dynamic>.from(l as Map)),
+                )
+                .toList(),
+        },
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'cards': cards.map((CreditCard c) => c.toJson()).toList(),
+    'lines': <String, dynamic>{
+      for (final MapEntry<String, List<CardLine>> e in linesByAccount.entries)
+        e.key: e.value.map((CardLine l) => l.toJson()).toList(),
+    },
+  };
 
   final List<CreditCard> cards;
 

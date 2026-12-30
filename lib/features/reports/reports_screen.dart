@@ -338,10 +338,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       final MonthlyReportData report = result.report;
 
       return <Widget>[
-        if (result.fromCache) ...<Widget>[
-          _OfflineCacheBanner(message: strings.offlineBanner),
-          const SizedBox(height: 14),
-        ],
         _CumulativeKpiCard(
           report: report,
           period: _period,
@@ -2088,46 +2084,6 @@ class _EquationLine extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _OfflineCacheBanner extends StatelessWidget {
-  const _OfflineCacheBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.warningLine.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Icons.cloud_off_rounded,
-            size: 18,
-            color: AppColors.warningText,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: AppText.label,
-                fontWeight: FontWeight.w500,
-                color: AppColors.warningText,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

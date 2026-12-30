@@ -1445,7 +1445,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ref.invalidate(duesProvider);
         ref.invalidate(dueHistoryProvider);
       } else {
-        entryId = await repository.postTransaction(request);
+        // On a dead connection keep it on the phone instead of waiting on. The
+        // same client id is used later, so it can never be saved twice.
+        entryId = await repository
+            .postTransaction(request)
+            .timeout(const Duration(seconds: 20));
       }
 
       if (_txKind == TxKind.expense && _selectedProjectId != null) {

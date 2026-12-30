@@ -103,9 +103,6 @@ class AppStrings {
   String get retry => isBengali ? 'আবার চেষ্টা করুন' : 'Retry';
   String get seeAll => isBengali ? 'সব দেখুন' : 'See all';
   String get loading => isBengali ? 'লোড হচ্ছে...' : 'Loading...';
-  String get offlineBanner => isBengali
-      ? 'অফলাইন ক্যাশ থেকে সর্বশেষ সংরক্ষিত তথ্য দেখানো হচ্ছে'
-      : 'Showing latest cached data offline';
   String get genericError => isBengali
       ? 'কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন'
       : 'Something went wrong, please try again';

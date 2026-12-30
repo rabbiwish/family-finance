@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -115,9 +116,19 @@ final FutureProvider<LoansData> loansProvider = FutureProvider<LoansData>(
       throw StateError('NO_ACTIVE_FAMILY');
     }
     final DateTime now = DateTime.now();
-    return ref
-        .watch(loanRepositoryProvider)
-        .fetch(membership.family.id, DateTime(now.year, now.month, now.day));
+    final LoanRepository repository = ref.watch(loanRepositoryProvider);
+    // One copy per month: it holds what was repaid "this month".
+    return ref.read(storedCopiesProvider).load<LoansData>(
+      ref,
+      'copy_loans_${membership.family.id}_${now.year}_${now.month}',
+      fetch: () => repository.fetch(
+        membership.family.id,
+        DateTime(now.year, now.month, now.day),
+      ),
+      encode: (LoansData d) => d.toJson(),
+      decode: (Object? d) =>
+          LoansData.fromJson(Map<String, dynamic>.from(d! as Map)),
+    );
   },
   retry: (int _, Object _) => null,
 );

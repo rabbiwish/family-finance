@@ -16,5 +16,9 @@ bool isOfflineError(Object error) {
       m.contains('xmlhttprequest error') ||
       m.contains('failed to fetch') ||
       m.contains('timeoutexception') ||
+      m.contains('handshakeexception') ||
+      m.contains('connection abort') ||
+      m.contains('connection timed out') ||
+      m.contains('load failed') ||
       m.contains('authretryablefetchexception');
 }

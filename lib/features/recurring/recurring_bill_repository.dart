@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/money/paisa_formatter.dart';
@@ -343,9 +344,21 @@ final FutureProvider<List<RecurringBill>> recurringBillsProvider =
   }
   final List<FamilyAccount>? cachedAccounts =
       ref.read(familyLedgerMetadataProvider).value?.accounts;
+  final RecurringBillRepository repository = ref.watch(
+    recurringBillRepositoryProvider,
+  );
   final List<RecurringBill> bills = await ref
-      .watch(recurringBillRepositoryProvider)
-      .fetchBills(membership.family.id, demoAccounts: cachedAccounts);
+      .read(storedCopiesProvider)
+      .loadList<RecurringBill>(
+        ref,
+        'copy_bills_${membership.family.id}',
+        fetch: () => repository.fetchBills(
+          membership.family.id,
+          demoAccounts: cachedAccounts,
+        ),
+        encode: (RecurringBill b) => b.toJson(),
+        decode: RecurringBill.fromJson,
+      );
 
   // Best-effort local notification sync on Android for upcoming bill dates.
   final AppLocale locale = ref.read(appLocaleProvider);

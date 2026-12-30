@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/demo/demo_ledger_store.dart';
-import '../../core/cache/local_cache_service.dart';
+import '../../core/cache/stored_copies.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/network/offline_error.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -680,15 +680,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
       );
 
       if (search.isNotEmpty) {
-        final bool matches = summary.description.toLowerCase().contains(search) ||
-            summary.primaryAccountName.toLowerCase().contains(search) ||
-            summary.secondaryAccountName.toLowerCase().contains(search) ||
-            summary.attributedMemberName.toLowerCase().contains(search) ||
-            summary.feeAccountName.toLowerCase().contains(search) ||
-            summary.fundingSplits.any(
-              (FundingSplitDetail s) =>
-                  s.accountName.toLowerCase().contains(search),
-            );
+        final bool matches = _matchesSearch(summary, search);
         if (!matches) {
           continue;
         }
@@ -1078,39 +1070,91 @@ final FutureProvider<FamilyLedgerMetadata> familyLedgerMetadataProvider =
     }
     final TransactionsRepository repository =
         ref.watch(transactionsRepositoryProvider);
-    final LocalCacheService cache = ref.read(localCacheServiceProvider);
-    final String key = 'cached_ledger_metadata_${membership.family.id}';
-    try {
-      final FamilyLedgerMetadata meta =
-          await repository.fetchLedgerMetadata(membership.family.id);
-      try {
-        await cache.saveJson(key, <String, dynamic>{
-          'accounts': meta.accounts.map((FamilyAccount a) => a.toJson()).toList(),
-          'members': meta.members.map((FamilyMember m) => m.toJson()).toList(),
-          'max_locked_month_end': meta.maxLockedMonthEnd?.toIso8601String(),
-        });
-      } catch (_) {}
-      return meta;
-    } catch (e) {
-      // Offline: last known accounts and members, so the entry form still works.
-      final Map<String, dynamic>? c = cache.readJson(key);
-      if (!isOfflineError(e) || c == null) {
-        rethrow;
-      }
-      final String? locked = c['max_locked_month_end'] as String?;
-      return FamilyLedgerMetadata(
-        accounts: ((c['accounts'] as List<dynamic>?) ?? const <dynamic>[])
-            .map((dynamic a) => FamilyAccount.fromJson(Map<String, dynamic>.from(a as Map)))
-            .toList(),
-        members: ((c['members'] as List<dynamic>?) ?? const <dynamic>[])
-            .map((dynamic m) => FamilyMember.fromJson(Map<String, dynamic>.from(m as Map)))
-            .toList(),
-        maxLockedMonthEnd: locked == null ? null : DateTime.tryParse(locked),
-      );
-    }
+    // Last known accounts and members, so the entry form works offline.
+    return ref.read(storedCopiesProvider).load<FamilyLedgerMetadata>(
+      ref,
+      'cached_ledger_metadata_${membership.family.id}',
+      fetch: () => repository.fetchLedgerMetadata(membership.family.id),
+      encode: (FamilyLedgerMetadata m) => <String, dynamic>{
+        'accounts': m.accounts.map((FamilyAccount a) => a.toJson()).toList(),
+        'members': m.members.map((FamilyMember x) => x.toJson()).toList(),
+        'max_locked_month_end': m.maxLockedMonthEnd?.toIso8601String(),
+      },
+      decode: (Object? d) {
+        final Map<dynamic, dynamic> c = d! as Map<dynamic, dynamic>;
+        final String? locked = c['max_locked_month_end'] as String?;
+        return FamilyLedgerMetadata(
+          accounts: ((c['accounts'] as List<dynamic>?) ?? const <dynamic>[])
+              .map((dynamic a) => FamilyAccount.fromJson(Map<String, dynamic>.from(a as Map)))
+              .toList(),
+          members: ((c['members'] as List<dynamic>?) ?? const <dynamic>[])
+              .map((dynamic m) => FamilyMember.fromJson(Map<String, dynamic>.from(m as Map)))
+              .toList(),
+          maxLockedMonthEnd: locked == null ? null : DateTime.tryParse(locked),
+        );
+      },
+    );
   },
   retry: (int _, Object _) => null,
 );
+
+bool _matchesSearch(JournalEntrySummary e, String search) =>
+    e.description.toLowerCase().contains(search) ||
+    e.primaryAccountName.toLowerCase().contains(search) ||
+    e.secondaryAccountName.toLowerCase().contains(search) ||
+    e.attributedMemberName.toLowerCase().contains(search) ||
+    e.feeAccountName.toLowerCase().contains(search) ||
+    e.fundingSplits.any(
+      (FundingSplitDetail s) => s.accountName.toLowerCase().contains(search),
+    );
+
+/// One month's entries. The whole month is kept on the phone; without a
+/// connection the type, member and search filters are applied to that copy.
+/// An account filter needs the server (it works out the account's own change).
+Future<List<JournalEntrySummary>> loadTransactions(
+  Ref ref,
+  TransactionsRepository repository,
+  String familyId,
+  TransactionFilter filter,
+) async {
+  final StoredCopies copies = ref.read(storedCopiesProvider);
+  final String key = 'copy_entries_${familyId}_${filter.yearMonth}';
+  if (filter == TransactionFilter(yearMonth: filter.yearMonth)) {
+    return copies.loadList<JournalEntrySummary>(
+      ref,
+      key,
+      fetch: () => repository.listTransactions(familyId, filter),
+      encode: (JournalEntrySummary e) => e.toJson(),
+      decode: JournalEntrySummary.fromJson,
+    );
+  }
+  try {
+    return await repository
+        .listTransactions(familyId, filter)
+        .timeout(StoredCopies.laterWait);
+  } catch (e) {
+    if (!isOfflineError(e) || (filter.accountId ?? '').isNotEmpty) {
+      rethrow;
+    }
+    final List<JournalEntrySummary>? month = copies.peekList(
+      key,
+      JournalEntrySummary.fromJson,
+    );
+    if (month == null) {
+      rethrow;
+    }
+    final String search = filter.searchQuery.trim().toLowerCase();
+    return month
+        .where(
+          (JournalEntrySummary e) =>
+              (filter.txKind == null || e.txKind == filter.txKind) &&
+              ((filter.memberId ?? '').isEmpty ||
+                  e.attributedMemberId == filter.memberId) &&
+              (search.isEmpty || _matchesSearch(e, search)),
+        )
+        .toList();
+  }
+}
 
 /// Fetches filtered `POSTED` ledger entries for the active family.
 final FutureProvider<List<JournalEntrySummary>> transactionsListProvider =
@@ -1124,7 +1168,7 @@ final FutureProvider<List<JournalEntrySummary>> transactionsListProvider =
     final TransactionFilter filter = ref.watch(transactionFilterProvider);
     final TransactionsRepository repository =
         ref.watch(transactionsRepositoryProvider);
-    return repository.listTransactions(membership.family.id, filter);
+    return loadTransactions(ref, repository, membership.family.id, filter);
   },
   retry: (int _, Object _) => null,
 );

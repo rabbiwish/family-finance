@@ -81,7 +81,9 @@ final FutureProvider<List<JournalEntrySummary>> calendarEntriesProvider =
     final ActiveFamilyContext? membership =
         await ref.watch(currentMembershipProvider.future);
     if (membership == null) throw StateError('NO_ACTIVE_FAMILY');
-    return repository.listTransactions(
+    return loadTransactions(
+      ref,
+      repository,
       membership.family.id,
       filter.copyWith(clearTxKind: true),
     );

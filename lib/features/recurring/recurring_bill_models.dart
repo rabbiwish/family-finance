@@ -111,6 +111,24 @@ class RecurringBill {
     );
   }
 
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'family_id': familyId,
+    'title': title,
+    'amount_paisa': amountPaisa,
+    'category_account_id': categoryAccountId,
+    'payment_account_id': paymentAccountId,
+    'frequency': frequency.code,
+    'due_day': dueDay,
+    'due_month': dueMonth,
+    'remind_days_before': remindDaysBefore,
+    'note': note,
+    'is_active': isActive,
+    'last_paid_on': lastPaidOn?.toIso8601String(),
+    'last_paid_entry_id': lastPaidEntryId,
+    'created_by': createdBy,
+  };
+
   RecurringBill copyWith({
     String? title,
     int? amountPaisa,

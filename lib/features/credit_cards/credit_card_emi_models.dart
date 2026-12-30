@@ -97,4 +97,25 @@ class CreditCardEmi {
       notes: (json['notes'] ?? '').toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'family_id': familyId,
+    'credit_card_id': creditCardId,
+    'card_account_id': cardAccountId,
+    'expense_account_id': expenseAccountId,
+    'interest_account_id': interestAccountId,
+    'title': title,
+    'principal_paisa': principalPaisa,
+    'monthly_installment_paisa': monthlyInstallmentPaisa,
+    'default_interest_paisa': defaultInterestPaisa,
+    'total_installments': totalInstallments,
+    'billed_installments': billedInstallments,
+    'start_date': startDate.toIso8601String(),
+    'source_entry_id': sourceEntryId,
+    'is_deferred_expense': isDeferredExpense,
+    'status': status,
+    'updated_at': updatedAt?.toUtc().toIso8601String(),
+    'notes': notes,
+  };
 }

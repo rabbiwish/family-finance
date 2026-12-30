@@ -11,6 +11,7 @@ import 'package:family_finance/core/l10n/app_strings.dart';
 import 'package:family_finance/core/models/accounting_models.dart';
 import 'package:family_finance/core/supabase/supabase_client_provider.dart';
 import 'package:family_finance/core/theme/app_theme.dart';
+import 'package:family_finance/features/offline/stored_copy_notice.dart';
 import 'package:family_finance/features/auth/auth_repository.dart';
 import 'package:family_finance/features/dashboard/dashboard_provider.dart';
 import 'package:family_finance/features/dashboard/dashboard_screen.dart';
@@ -558,7 +559,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: DashboardScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: DashboardScreen()),
+              ),
             ),
           ),
         );
@@ -569,7 +572,7 @@ void main() {
         expect(find.text('+৳৬০,০০০'), findsOneWidget);
         expect(find.text('⇄ ৳১০,০০০'), findsOneWidget);
         expect(
-          find.text(AppStrings.of(AppLocale.bn).offlineBanner),
+          find.byKey(const Key('stored_copy_notice')),
           findsNothing,
         );
 
@@ -604,7 +607,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: DashboardScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: DashboardScreen()),
+              ),
             ),
           ),
         );
@@ -612,7 +617,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(
-          find.text(AppStrings.of(AppLocale.bn).offlineBanner),
+          find.byKey(const Key('stored_copy_notice')),
           findsOneWidget,
         );
         expect(find.byKey(const Key('personal_liquid_total_amount')), findsOneWidget);
@@ -658,7 +663,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: DashboardScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: DashboardScreen()),
+              ),
             ),
           ),
         );

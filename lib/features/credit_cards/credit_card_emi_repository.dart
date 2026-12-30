@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -352,7 +353,16 @@ final FutureProvider<List<CreditCardEmi>> creditCardEmisProvider =
         currentMembershipProvider.future,
       );
       if (ctx == null) return const <CreditCardEmi>[];
-      return ref.watch(creditCardEmiRepositoryProvider).listEmis(ctx.family.id);
+      final CreditCardEmiRepository repository = ref.watch(
+        creditCardEmiRepositoryProvider,
+      );
+      return ref.read(storedCopiesProvider).loadList<CreditCardEmi>(
+        ref,
+        'copy_emis_${ctx.family.id}',
+        fetch: () => repository.listEmis(ctx.family.id),
+        encode: (CreditCardEmi e) => e.toJson(),
+        decode: CreditCardEmi.fromJson,
+      );
     });
 
 void invalidateAfterEmiMutation(WidgetRef ref) {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/models/accounting_models.dart';
 
 import '../../core/supabase/supabase_client_provider.dart';
@@ -175,9 +176,20 @@ final FutureProvider<CreditCardsData> creditCardsProvider =
       throw StateError('NO_ACTIVE_FAMILY');
     }
     final DateTime now = DateTime.now();
-    return ref
-        .watch(creditCardRepositoryProvider)
-        .fetch(membership.family.id, DateTime(now.year, now.month, now.day));
+    final CreditCardRepository repository = ref.watch(
+      creditCardRepositoryProvider,
+    );
+    return ref.read(storedCopiesProvider).load<CreditCardsData>(
+      ref,
+      'copy_cards_${membership.family.id}',
+      fetch: () => repository.fetch(
+        membership.family.id,
+        DateTime(now.year, now.month, now.day),
+      ),
+      encode: (CreditCardsData d) => d.toJson(),
+      decode: (Object? d) =>
+          CreditCardsData.fromJson(Map<String, dynamic>.from(d! as Map)),
+    );
   },
   retry: (int _, Object _) => null,
 );

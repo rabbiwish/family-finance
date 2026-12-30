@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -12,7 +13,8 @@ import '../onboarding/onboarding_repository.dart';
 import 'offline_queue.dart';
 
 /// Tries to post queued entries when the app starts, comes back to the
-/// foreground, and every 30 seconds while anything is waiting.
+/// foreground, and every 15 seconds while anything is waiting. While stored
+/// copies are on screen it also checks for a connection and then reloads them.
 class OfflineSyncGate extends ConsumerStatefulWidget {
   const OfflineSyncGate({super.key, required this.child});
 
@@ -30,7 +32,7 @@ class _OfflineSyncGateState extends ConsumerState<OfflineSyncGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _sync());
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _sync());
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
@@ -48,14 +50,46 @@ class _OfflineSyncGateState extends ConsumerState<OfflineSyncGate>
     }
   }
 
-  void _sync() {
-    if (!mounted || ref.read(offlineQueueProvider).isEmpty) {
+  bool _checking = false;
+
+  void _sync() => unawaited(_syncOnce());
+
+  Future<void> _syncOnce() async {
+    if (!mounted || _checking) {
       return;
     }
-    if (ref.read(authStateProvider).value == null) {
+    final AuthUserSnapshot? user = ref.read(authStateProvider).value;
+    if (user == null) {
       return;
     }
-    unawaited(ref.read(offlineQueueProvider.notifier).syncNow());
+    final StoredCopies copies = ref.read(storedCopiesProvider);
+    final bool stale = copies.shown.value.isNotEmpty;
+    if (!stale && ref.read(offlineQueueProvider).isEmpty) {
+      return;
+    }
+    _checking = true;
+    try {
+      if (stale) {
+        await ref
+            .read(onboardingRepositoryProvider)
+            .fetchActiveFamilyContext(user.id)
+            .timeout(const Duration(seconds: 12));
+        if (!mounted) {
+          return;
+        }
+      }
+      // Entries first, so the reloaded figures already include them.
+      await ref.read(offlineQueueProvider.notifier).syncNow();
+      if (stale && mounted) {
+        copies.markAllLive();
+        // Every list depends on the family, so this reloads what is open.
+        ref.invalidate(currentMembershipProvider);
+      }
+    } catch (_) {
+      // Still no connection; the timer tries again.
+    } finally {
+      _checking = false;
+    }
   }
 
   @override

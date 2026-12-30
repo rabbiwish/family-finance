@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/cache/local_cache_service.dart';
+import '../../core/cache/stored_copies.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/network/offline_error.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -189,41 +192,95 @@ final Provider<OnboardingRepository> onboardingRepositoryProvider =
   (Ref ref) => SupabaseOnboardingRepository(ref.watch(supabaseClientProvider)),
 );
 
+const String _kMembershipKey = 'cached_membership';
+
 /// Active family & member membership for the signed-in user (`null` if none).
+///
+/// Opens from the copy on the phone and asks the server behind it, so a slow or
+/// missing connection never keeps a signed-in user out.
 final FutureProvider<ActiveFamilyContext?> currentMembershipProvider =
     FutureProvider<ActiveFamilyContext?>((Ref ref) async {
   final AuthUserSnapshot? user = await ref.watch(authStateProvider.future);
+  final StoredCopies copies = ref.read(storedCopiesProvider);
+  await copies.setUser(user?.id);
   if (user == null) {
     return null;
   }
   final OnboardingRepository repository =
       ref.watch(onboardingRepositoryProvider);
   final LocalCacheService cache = ref.read(localCacheServiceProvider);
-  const String key = 'cached_membership';
-  try {
-    final ActiveFamilyContext? ctx =
-        await repository.fetchActiveFamilyContext(user.id);
-    try {
-      if (ctx == null) {
-        await cache.remove(key);
-      } else {
-        await cache.saveJson(key, <String, dynamic>{
-          'user_id': user.id,
-          'family': ctx.family.toJson(),
-          'member': ctx.member.toJson(),
-        });
-      }
-    } catch (_) {}
+  final ActiveFamilyContext? stored = _readMembership(cache, user.id);
+
+  Future<ActiveFamilyContext?> ask() async {
+    final ActiveFamilyContext? ctx = await repository
+        .fetchActiveFamilyContext(user.id)
+        .timeout(const Duration(seconds: 20));
+    if (ref.read(authStateProvider).value?.id == user.id) {
+      copies.membershipVerified = true;
+      copies.markLive(_kMembershipKey);
+      try {
+        if (ctx == null) {
+          await cache.remove(_kMembershipKey);
+        } else {
+          await cache.saveJson(_kMembershipKey, <String, dynamic>{
+            'user_id': user.id,
+            ..._membershipJson(ctx),
+          });
+        }
+      } catch (_) {}
+    }
     return ctx;
+  }
+
+  if (stored != null && !copies.membershipVerified) {
+    copies.membershipCheck ??= () async {
+      try {
+        final ActiveFamilyContext? ctx = await ask();
+        if (ref.mounted &&
+            (ctx == null ||
+                jsonEncode(_membershipJson(ctx)) !=
+                    jsonEncode(_membershipJson(stored)))) {
+          ref.invalidateSelf();
+        }
+      } catch (e) {
+        if (isOfflineError(e)) {
+          copies.markShown(_kMembershipKey);
+        }
+      } finally {
+        copies.membershipCheck = null;
+      }
+    }();
+    return stored;
+  }
+
+  try {
+    return await ask();
   } catch (e) {
-    // Offline: open with the last known family so entries can still be made.
-    final Map<String, dynamic>? c = cache.readJson(key);
-    if (isOfflineError(e) && c != null && c['user_id'] == user.id) {
-      return ActiveFamilyContext(
-        family: Family.fromJson(Map<String, dynamic>.from(c['family'] as Map)),
-        member: FamilyMember.fromJson(Map<String, dynamic>.from(c['member'] as Map)),
-      );
+    if (isOfflineError(e) && stored != null) {
+      copies.markShown(_kMembershipKey);
+      return stored;
     }
     rethrow;
   }
 });
+
+Map<String, dynamic> _membershipJson(ActiveFamilyContext ctx) =>
+    <String, dynamic>{
+      'family': ctx.family.toJson(),
+      'member': ctx.member.toJson(),
+    };
+
+ActiveFamilyContext? _readMembership(LocalCacheService cache, String userId) {
+  final Map<String, dynamic>? c = cache.readJson(_kMembershipKey);
+  if (c == null || c['user_id'] != userId) {
+    return null;
+  }
+  try {
+    return ActiveFamilyContext(
+      family: Family.fromJson(Map<String, dynamic>.from(c['family'] as Map)),
+      member: FamilyMember.fromJson(Map<String, dynamic>.from(c['member'] as Map)),
+    );
+  } catch (_) {
+    return null;
+  }
+}

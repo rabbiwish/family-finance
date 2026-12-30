@@ -65,6 +65,19 @@ class Loan {
         endDate: _asDate(json['end_date']),
         notes: (json['notes'] as String?) ?? '',
       );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'account_id': accountId,
+    'lender_name': lenderName,
+    'principal_paisa': principalPaisa,
+    'interest_rate_percent': ratePercent,
+    'installment_paisa': installmentPaisa,
+    'due_day': dueDay,
+    'start_date': startDate?.toIso8601String(),
+    'end_date': endDate?.toIso8601String(),
+    'notes': notes,
+  };
 }
 
 @immutable
@@ -73,6 +86,18 @@ class LoansData {
     this.loans = const <Loan>[],
     this.repaidThisMonthByAccount = const <String, int>{},
   });
+
+  factory LoansData.fromJson(Map<String, dynamic> json) => LoansData(
+    loans: (json['loans'] as List<dynamic>)
+        .map((dynamic l) => Loan.fromJson(Map<String, dynamic>.from(l as Map)))
+        .toList(),
+    repaidThisMonthByAccount: Map<String, int>.from(json['repaid'] as Map),
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'loans': loans.map((Loan l) => l.toJson()).toList(),
+    'repaid': repaidThisMonthByAccount,
+  };
 
   final List<Loan> loans;
 

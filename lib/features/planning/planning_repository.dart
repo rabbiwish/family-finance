@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -442,7 +443,15 @@ final monthlyBudgetsProvider =
       throw StateError('NO_ACTIVE_FAMILY');
     }
     final PlanningRepository repository = ref.watch(planningRepositoryProvider);
-    return repository.fetchMonthlyBudgets(membership.family.id, yearMonth);
+    return ref.read(storedCopiesProvider).load<MonthlyBudgetsOverview>(
+      ref,
+      'copy_budgets_${membership.family.id}_$yearMonth',
+      fetch: () =>
+          repository.fetchMonthlyBudgets(membership.family.id, yearMonth),
+      encode: (MonthlyBudgetsOverview b) => b.toJson(),
+      decode: (Object? d) =>
+          MonthlyBudgetsOverview.fromJson(Map<String, dynamic>.from(d! as Map)),
+    );
   },
   retry: (int _, Object _) => null,
 );
@@ -457,7 +466,13 @@ final FutureProvider<List<FamilyProject>> projectsOverviewProvider =
       throw StateError('NO_ACTIVE_FAMILY');
     }
     final PlanningRepository repository = ref.watch(planningRepositoryProvider);
-    return repository.fetchProjectsOverview(membership.family.id);
+    return ref.read(storedCopiesProvider).loadList<FamilyProject>(
+      ref,
+      'copy_projects_${membership.family.id}',
+      fetch: () => repository.fetchProjectsOverview(membership.family.id),
+      encode: (FamilyProject p) => p.toJson(),
+      decode: FamilyProject.fromJson,
+    );
   },
   retry: (int _, Object _) => null,
 );
@@ -472,7 +487,13 @@ final FutureProvider<List<FamilyShoppingList>> shoppingListsProvider =
       throw StateError('NO_ACTIVE_FAMILY');
     }
     final PlanningRepository repository = ref.watch(planningRepositoryProvider);
-    return repository.fetchShoppingLists(membership.family.id);
+    return ref.read(storedCopiesProvider).loadList<FamilyShoppingList>(
+      ref,
+      'copy_shopping_${membership.family.id}',
+      fetch: () => repository.fetchShoppingLists(membership.family.id),
+      encode: (FamilyShoppingList l) => l.toJson(),
+      decode: FamilyShoppingList.fromJson,
+    );
   },
   retry: (int _, Object _) => null,
 );

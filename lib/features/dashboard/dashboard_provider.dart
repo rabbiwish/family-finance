@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/cache/local_cache_service.dart';
+import '../../core/cache/stored_copies.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../onboarding/onboarding_repository.dart';
@@ -161,37 +161,24 @@ final dashboardSummaryProvider =
 
     final String familyId = membership.family.id;
     final String cacheKey = 'dashboard_${familyId}_$yearMonth';
-    final LocalCacheService cache = ref.read(localCacheServiceProvider);
     final DashboardRepository repository =
         ref.watch(dashboardRepositoryProvider);
-
-    try {
-      final DashboardSummary summary = await repository.fetchDashboardSummary(
-        familyId: familyId,
-        yearMonth: yearMonth,
-      );
-      try {
-        await cache.saveJson(cacheKey, summary.toJson());
-      } catch (_) {
-        // Ignore non-fatal cache persistence failures.
-      }
-      return DashboardFetchResult(summary: summary, fromCache: false);
-    } catch (_) {
-      final Map<String, dynamic>? cachedJson = cache.readJson(cacheKey);
-      if (cachedJson != null) {
-        try {
-          final DashboardSummary cachedSummary =
-              DashboardSummary.fromJson(cachedJson);
-          return DashboardFetchResult(
-            summary: cachedSummary,
-            fromCache: true,
-          );
-        } catch (_) {
-          // Ignore corrupt cache and propagate the original fetch error.
-        }
-      }
-      rethrow;
-    }
+    return ref.read(storedCopiesProvider).load<DashboardFetchResult>(
+      ref,
+      cacheKey,
+      copyOnAnyError: true,
+      fetch: () async => DashboardFetchResult(
+        summary: await repository.fetchDashboardSummary(
+          familyId: familyId,
+          yearMonth: yearMonth,
+        ),
+      ),
+      encode: (DashboardFetchResult r) => r.summary.toJson(),
+      decode: (Object? d) => DashboardFetchResult(
+        summary: DashboardSummary.fromJson(Map<String, dynamic>.from(d! as Map)),
+        fromCache: true,
+      ),
+    );
   },
   retry: (int _, Object _) => null,
 );

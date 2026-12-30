@@ -153,7 +153,9 @@ class OfflineQueueNotifier extends Notifier<List<QueuedEntry>> {
           continue;
         }
         try {
-          await repo.postTransaction(e.request);
+          await repo
+              .postTransaction(e.request)
+              .timeout(const Duration(seconds: 20));
           posted++;
           await _save(state.where((QueuedEntry x) => x.id != e.id).toList());
         } catch (err) {

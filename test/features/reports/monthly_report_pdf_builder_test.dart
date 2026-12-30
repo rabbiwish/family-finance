@@ -10,6 +10,7 @@ import 'package:family_finance/core/l10n/app_strings.dart';
 import 'package:family_finance/core/models/accounting_models.dart';
 import 'package:family_finance/core/supabase/supabase_client_provider.dart';
 import 'package:family_finance/core/theme/app_theme.dart';
+import 'package:family_finance/features/offline/stored_copy_notice.dart';
 import 'package:family_finance/features/auth/auth_repository.dart';
 import 'package:family_finance/features/dashboard/dashboard_provider.dart';
 import 'package:family_finance/features/onboarding/onboarding_repository.dart';
@@ -779,7 +780,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: ReportsScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: ReportsScreen()),
+              ),
             ),
           ),
         );
@@ -902,7 +905,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: ReportsScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: ReportsScreen()),
+              ),
             ),
           ),
         );
@@ -1005,14 +1010,16 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: ReportsScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: ReportsScreen()),
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
         expect(
-          find.text(AppStrings.of(AppLocale.bn).offlineBanner),
+          find.byKey(const Key('stored_copy_notice')),
           findsOneWidget,
         );
         expect(find.text('৳১২,৪৫,০০০'), findsWidgets);
@@ -1050,7 +1057,9 @@ void main() {
             ],
             child: MaterialApp(
               theme: AppTheme.lightTheme(),
-              home: const Scaffold(body: ReportsScreen()),
+              home: const StoredCopyNotice(
+                child: Scaffold(body: ReportsScreen()),
+              ),
             ),
           ),
         );

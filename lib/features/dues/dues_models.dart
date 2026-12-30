@@ -128,6 +128,20 @@ class DueContact {
     lastActivityDate: _asDate(j['last_activity_date']),
   );
 
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'relation': relation,
+    'note': note,
+    'due_date': dueDate?.toIso8601String(),
+    'is_archived': isArchived,
+    'receivable_paisa': receivablePaisa,
+    'payable_paisa': payablePaisa,
+    'held_paisa': heldPaisa,
+    'last_activity_date': lastActivityDate?.toIso8601String(),
+  };
+
   final String id;
   final String name;
   final String phone;

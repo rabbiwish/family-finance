@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/cache/stored_copies.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/accounting_models.dart';
 import '../../core/supabase/supabase_client_provider.dart';
@@ -589,9 +590,16 @@ final FutureProvider<DuesSummary> duesProvider = FutureProvider<DuesSummary>((
   if (membership == null) {
     throw StateError('NO_ACTIVE_FAMILY');
   }
+  final DuesRepository repository = ref.watch(duesRepositoryProvider);
   final List<DueContact> contacts = await ref
-      .watch(duesRepositoryProvider)
-      .listContacts(membership.family.id);
+      .read(storedCopiesProvider)
+      .loadList<DueContact>(
+        ref,
+        'copy_dues_${membership.family.id}',
+        fetch: () => repository.listContacts(membership.family.id),
+        encode: (DueContact c) => c.toJson(),
+        decode: DueContact.fromJson,
+      );
   return DuesSummary(contacts);
 }, retry: (int _, Object _) => null);
 

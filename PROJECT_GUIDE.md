@@ -71,7 +71,7 @@ itself when the build changes, because GitHub Pages caches files ~10 minutes and
 old files. Users therefore do not need to delete/re-add the PWA (which would force a new login).
 
 **APK distribution (GitHub Releases + In-App Auto-Updater):** after each APK build, publish an official GitHub Release on `rabbiwish/family-finance` (`gh release create v<version> family-finance-<version>.apk --repo rabbiwish/family-finance --title "Family Finance v<version>" --notes "..."`) instead of uploading to Gofile. Android builds (`v1.1.1+`) automatically check `https://api.github.com/repos/rabbiwish/family-finance/releases/latest`, show an in-app update dialog + `SoftUpdateBanner` + Settings "Check for Updates", download the `.apk` with a live progress bar, and launch Android's native package installer (`FileProvider` + `ACTION_VIEW`).
-Latest built APK: **1.6.4** (build 65), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.4 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.4/family-finance-1.6.4.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
+Latest built APK: **1.6.5** (build 65), GitHub release https://github.com/rabbiwish/family-finance/releases/tag/v1.6.5 (direct APK: https://github.com/rabbiwish/family-finance/releases/download/v1.6.5/family-finance-1.6.5.apk). Play bundle (upload key), older: C:\Users\rokib\.family-finance-keys\family-finance-1.4.8.aab.
 
 **Design-first rule (owner's permanent rule):** Before implementing any new UI or feature prompt, always present **5–6 visual design options** first and wait for the owner's selection before writing implementation code.
 
@@ -1147,3 +1147,10 @@ Template for new entries:
 
 ### 2026-12-30 — Login page shown at every start on Android (#43, planned)
 - Asked: a signed-in user should go straight in, also without internet, and sync later. Found: the session is saved, but the app waits on the login page for the server to return the family. Design written in `PLAN.md` #43; no app code changed.
+
+### 2026-12-30 — Opens at once when signed in, reads without internet (#43, 1.6.5+66)
+- `currentMembershipProvider` returns the family stored on the phone and checks the server behind it. New `/start` page while the family is unknown; `/login` only when signed out; a server error no longer leads to `/setup`.
+- `core/cache/stored_copies.dart` (`StoredCopies.load` / `loadList`): waits 2 s on the first read (12 s later), then shows the copy and refreshes itself when the late answer lands. Used for Home, accounts/members, reports, entries by month, bills, dues, budgets, projects, shopping lists, cards, EMIs and loans. New lists should use it, with a `copy_` key (removed on sign-out).
+- `StoredCopyNotice`: bar above every screen with the time of the oldest copy shown; replaces the banners on Home and Reports. `OfflineSyncGate` checks every 15 s, posts waiting entries, then reloads.
+- New entries and queued entries give up after 20 s and stay in the queue (same client id, so never twice).
+- Checks: 369 app + 5 worker tests; release web build in Chrome with an expired login and a blocked server opens Home, while 1.6.4 stays on the login page. Not run on a real phone.
