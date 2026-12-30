@@ -1144,3 +1144,6 @@ Template for new entries:
 ### 2026-12-29 — Account tabs per person in the entry form (#42), v1.6.4
 **Prompt (summary):** build the tab design; whoever enters should have their own tab open.
 **What was done:** `_AccountSelectorBlock` in `quick_entry_sheet.dart` now has a tab per person and one for joint accounts. Tests: `test/features/transactions/account_tabs_test.dart` (as head and as member). Seen in the demo at 360 px, light and dark; not on a real phone. No server change apart from `app_remote_config`.
+
+### 2026-12-30 — Login page shown at every start on Android (#43, planned)
+- Asked: a signed-in user should go straight in, also without internet, and sync later. Found: the session is saved, but the app waits on the login page for the server to return the family. Design written in `PLAN.md` #43; no app code changed.

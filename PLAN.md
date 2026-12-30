@@ -50,6 +50,7 @@ Status: `planned` → `in progress` → `done (version)`.
 | 40 | 2026-12-28 | **Restore from a backup.** Today's backup file is not a restore format. Needs a complete, versioned file, a preview before anything changes, head of family only, all-or-nothing on the server, no duplicates when run twice, and an automatic backup of the current state first. Large. | done (1.6.2) |
 | 41 | 2026-12-28 | **Bank statement matching.** Pick a statement file (CSV/Excel first, PDF later), match by amount and date, and list what is missing in the app and what is missing at the bank; missing ones can be added after review. Needs a sample statement from the owner's bank, with private details removed. Large. | planned |
 | 42 | 2026-12-29 | **Accounts by person in the entry form.** The account buttons in quick entry are one mixed list; group them per member, with joint accounts in their own group. Applies to every account choice in the form (expense, income, both sides of a transfer). Five designs sent to the owner: sections, tabs, three columns, one sliding row per person, one line that opens a list. | done (1.6.4), design 2: tabs |
+| 43 | 2026-12-30 | **Open straight away when already signed in, and work without internet:** the saved login is there, but the app stays on the login page until the server answers which family the user belongs to. Open at once from the copy on the phone, check in the background, keep copies of the main lists for offline reading, and refresh by itself when the connection is back. See the design below. | planned (waiting for go-ahead) |
 
 ## #4 ধার-দেনা ও আমানত (personal dues and safekeeping) — design
 
@@ -249,3 +250,17 @@ data, tests) → GitHub push → server update (migration applied, app version/l
 - In another tab, a line says which account is still chosen, and its tab has a tick.
 - Members still cannot spend from someone else's account; that tab says why instead of being hidden.
 - With several accounts paying, the list is ordered the same way: own, others, joint.
+
+## Design: open at once and work offline (#43)
+
+**Cause (read in the code, not reproduced on a phone):** the session is stored on the phone and restored at start. The router starts on `/login` and leaves it only when `currentMembershipProvider` has a value; that provider asks the server first and uses the stored `cached_membership` only after the request fails. The login page shows a disabled, spinning Google button meanwhile. An expired token (older than an hour) adds retries of several seconds, and no request has a time limit, so a weak connection can hold the page much longer.
+
+1. **Open from the phone:** signed in + stored family for the same user -> Home at once (app lock still comes first). The server check runs behind it; if the family or role changed, the app follows the server.
+2. **Login page only when signed out:** by the user, or when the server refuses the saved login. While the state is unknown show a plain start screen, never the login form. A server or network error must never lead to the family setup page.
+3. **Time limit** on the start check and the main reads, then use the stored copy.
+4. **Stored copies for reading offline:** Home, accounts/members and reports already have them (only after a failed request); show them first there too. Add the unfiltered transaction list, bills, dues, budgets, cards and loans. Show "last updated" when the data is a stored copy. Clear all copies on sign-out.
+5. **Back online:** send the waiting entries, then refresh the open screens without a tap.
+
+**Needs internet still:** editing or deleting saved entries, lending, split bills, receipts, AI, backups. New expense/income/transfer entries already queue offline (#13).
+
+**Tests:** start with stored family and a server that never answers -> Home; signed out -> login; refused login -> login; other user's stored family is not used; server error -> not setup; sign-out clears copies. Then a real APK in flight mode by the owner.
