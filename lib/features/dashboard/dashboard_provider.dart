@@ -85,10 +85,18 @@ final Provider<DashboardRepository> dashboardRepositoryProvider =
 class SelectedYearMonthNotifier extends Notifier<String> {
   static final RegExp _yearMonthRegex = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
 
+  /// Tracks the last real-world calendar month observed by this session so we
+  /// can automatically advance to the new month when the calendar rolls over
+  /// (e.g. Dec 2026 -> Jan 2027) while NEVER hijacking intentional historical
+  /// browsing within the same calendar month.
+  late String _lastObservedCalendarMonth;
+
   @override
   String build() {
     final DateTime now = DateTime.now();
-    return _format(now.year, now.month);
+    final String ym = _format(now.year, now.month);
+    _lastObservedCalendarMonth = ym;
+    return ym;
   }
 
   void setYearMonth(String yearMonth) {
@@ -101,6 +109,36 @@ class SelectedYearMonthNotifier extends Notifier<String> {
   void previousMonth() => _shiftMonths(-1);
 
   void nextMonth() => _shiftMonths(1);
+
+  /// Jumps directly to the current calendar month (or [now] in tests).
+  void jumpToCurrentMonth({DateTime? now}) {
+    final DateTime target = now ?? DateTime.now();
+    final String nowYm = _format(target.year, target.month);
+    _lastObservedCalendarMonth = nowYm;
+    if (state != nowYm) {
+      state = nowYm;
+    }
+  }
+
+  /// Checks whether the real-world calendar month has rolled over since the
+  /// last check. If it has AND the user was viewing the previous current month,
+  /// advances `state` to the new current month and returns `true`.
+  ///
+  /// Never overrides intentional historical browsing within the same month.
+  bool syncIfCalendarMonthRolledOver({DateTime? now}) {
+    final DateTime target = now ?? DateTime.now();
+    final String nowYm = _format(target.year, target.month);
+    if (nowYm == _lastObservedCalendarMonth) {
+      return false;
+    }
+    final String previousCalendarMonth = _lastObservedCalendarMonth;
+    _lastObservedCalendarMonth = nowYm;
+    if (state == previousCalendarMonth) {
+      state = nowYm;
+      return true;
+    }
+    return false;
+  }
 
   void _shiftMonths(int delta) {
     final List<String> parts = state.split('-');

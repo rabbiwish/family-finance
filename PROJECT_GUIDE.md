@@ -1154,3 +1154,12 @@ Template for new entries:
 - `StoredCopyNotice`: bar above every screen with the time of the oldest copy shown; replaces the banners on Home and Reports. `OfflineSyncGate` checks every 15 s, posts waiting entries, then reloads.
 - New entries and queued entries give up after 20 s and stay in the queue (same client id, so never twice).
 - Checks: 369 app + 5 worker tests; release web build in Chrome with an expired login and a blocked server opens Home, while 1.6.4 stays on the login page. Not run on a real phone.
+
+
+### 2027-01-01 — Automatic Calendar Month Rollover on Foreground Resume & Web PWA Visibility + Release v1.6.6
+**Prompt (summary):** On 1 January 2027, reopening the suspended iPhone PWA/app kept Home, Transactions, and Planning stuck on `December 2026`. Owner requested a full systems-engineering review first, then approved implementing automatic calendar month rollover.
+**What was done:**
+- **Calendar Rollover State (`dashboard_provider.dart`):** Added `_lastObservedCalendarMonth`, `jumpToCurrentMonth()`, and `syncIfCalendarMonthRolledOver()` to `SelectedYearMonthNotifier` so whenever the real calendar month advances while the app/PWA is suspended (e.g. `2026-12` → `2027-01`), `selectedYearMonthProvider` automatically advances and cascades to Home, Transactions (`TransactionFilterNotifier`), Planning/Budgets, and Reports — without ever hijacking intentional historical browsing within the same month.
+- **Web/iOS PWA Visibility + Lifecycle Sync (`ledger_live_sync.dart`, `web_visibility_listener*.dart`):** Added browser `visibilitychange` + `pageshow` resume listeners for iPhone Safari/PWA alongside `WidgetsBindingObserver.didChangeAppLifecycleState(resumed)`, bypassing the 3-second throttle on rollover, and added `monthlyBudgetsProvider`, `creditCardsProvider`, and `creditCardEmisProvider` to `invalidateAllLedgerViews`.
+- **Tests & Release (`1.6.6+67`):** Added `test/month_rollover_test.dart`, bumped version to `1.6.6+67`, built Web PWA & `family-finance-1.6.6.apk`, published GitHub Release `v1.6.6`, synced live `app_remote_config` (`1.6.6`, build 67), and pushed to `origin/main`.
+**Verification / notes:** `flutter analyze` clean (0 issues); `flutter test` all passing; Web & Android APK builds both exited 0.

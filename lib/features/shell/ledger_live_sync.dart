@@ -6,22 +6,29 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client_provider.dart';
 import '../auto_inbox/bank_notification_service.dart';
+import '../credit_cards/credit_card_emi_repository.dart';
+import '../credit_cards/credit_card_repository.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
+import '../planning/planning_repository.dart';
 import '../receipts/receipt_repository.dart';
 import '../recurring/recurring_bill_repository.dart';
 import '../reports/reports_repository.dart';
 import '../transactions/transactions_repository.dart';
+import 'web_visibility_listener.dart';
 
 /// Invalidates every ledger-derived provider so Dashboard, Transactions,
-/// Accounts, and Reports stay synchronized across pull-to-refresh, tab changes,
-/// app resume, and Supabase Realtime updates.
+/// Accounts, Planning, Credit Cards, and Reports stay synchronized across
+/// pull-to-refresh, tab changes, app resume, month rollovers, and Realtime.
 void invalidateAllLedgerViews(WidgetRef ref) {
   ref.invalidate(dashboardSummaryProvider);
   ref.invalidate(familyLedgerMetadataProvider);
   ref.invalidate(transactionsListProvider);
   ref.invalidate(monthlyReportProvider);
   ref.invalidate(periodReportProvider);
+  ref.invalidate(monthlyBudgetsProvider);
+  ref.invalidate(creditCardsProvider);
+  ref.invalidate(creditCardEmisProvider);
   ref.invalidate(recurringBillsProvider);
   ref.invalidate(familyReceiptsProvider);
   ref.invalidate(pendingBankNotificationsProvider);
@@ -47,16 +54,20 @@ class _LedgerLiveSyncHostState extends ConsumerState<LedgerLiveSyncHost>
   RealtimeChannel? _channel;
   Timer? _debounceTimer;
   DateTime _lastResumeRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+  void Function()? _disposeWebResume;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _disposeWebResume = registerWebResumeListener(_handleForegroundResume);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _disposeWebResume?.call();
+    _disposeWebResume = null;
     _teardownChannel();
     super.dispose();
   }
@@ -66,11 +77,25 @@ class _LedgerLiveSyncHostState extends ConsumerState<LedgerLiveSyncHost>
     if (state != AppLifecycleState.resumed || !mounted) {
       return;
     }
+    _handleForegroundResume();
+  }
+
+  void _handleForegroundResume() {
+    if (!mounted) {
+      return;
+    }
+    // Always check for a calendar month rollover (e.g. Dec 2026 -> Jan 2027)
+    // on foreground resume, even in offline/demo mode.
+    final bool rolledOver = ref
+        .read(selectedYearMonthProvider.notifier)
+        .syncIfCalendarMonthRolledOver();
+
     if (ref.read(supabaseClientProvider) == null) {
       return;
     }
     final DateTime now = DateTime.now();
-    if (now.difference(_lastResumeRefresh) < const Duration(seconds: 3)) {
+    if (!rolledOver &&
+        now.difference(_lastResumeRefresh) < const Duration(seconds: 3)) {
       return;
     }
     _lastResumeRefresh = now;

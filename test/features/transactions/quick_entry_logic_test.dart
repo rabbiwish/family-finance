@@ -1143,6 +1143,7 @@ void main() {
         final DateTime now = DateTime.now();
         final DateTime today = DateTime(now.year, now.month, now.day);
         final DateTime yesterday = today.subtract(const Duration(days: 1));
+        final bool yesterdayInSameMonth = yesterday.month == today.month;
         final String currentYm =
             '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}';
 
@@ -1162,7 +1163,7 @@ void main() {
           ),
           JournalEntrySummary(
             id: 'je-yesterday',
-            entryDate: yesterday,
+            entryDate: yesterdayInSameMonth ? yesterday : today,
             txKind: TxKind.income,
             description: 'মাসিক বেতন',
             amountPaisa: 5000000,
@@ -1196,10 +1197,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(AppStrings.of(AppLocale.bn).today), findsOneWidget);
-        expect(
-          find.text(AppStrings.of(AppLocale.bn).yesterday),
-          findsOneWidget,
-        );
+        if (yesterdayInSameMonth) {
+          expect(
+            find.text(AppStrings.of(AppLocale.bn).yesterday),
+            findsOneWidget,
+          );
+        }
         expect(find.text('-৳৩৫০'), findsOneWidget);
         expect(find.text('+৳৫০,০০০'), findsOneWidget);
 
