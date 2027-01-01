@@ -259,21 +259,24 @@ class _InvestmentDetailScreenState
                                       ),
                               icon: const Icon(Icons.add_card_rounded, size: 18),
                               label: Text(tr(s, 'কিস্তি জমা', 'Add installment')),
-                            )
-                          else
-                            OutlinedButton.icon(
-                              key: const Key('add_interest_button'),
-                              onPressed: _busy
-                                  ? null
-                                  : () => showInvestmentPaymentSheet(
-                                        context,
-                                        investment: inv,
-                                        kind: InvestmentPaymentKind.interest,
-                                        accountBalancePaisa: balance,
-                                      ),
-                              icon: const Icon(Icons.payments_outlined, size: 18),
-                              label: Text(tr(s, 'মুনাফা পেয়েছি', 'Add profit')),
                             ),
+                          OutlinedButton.icon(
+                            key: const Key('add_interest_button'),
+                            onPressed: _busy
+                                ? null
+                                : () => showInvestmentPaymentSheet(
+                                      context,
+                                      investment: inv,
+                                      kind: InvestmentPaymentKind.interest,
+                                      accountBalancePaisa: balance,
+                                    ),
+                            icon: const Icon(Icons.payments_outlined, size: 18),
+                            label: Text(
+                              inv.isDps
+                                  ? tr(s, 'মুনাফা যোগ', 'Add interest')
+                                  : tr(s, 'মুনাফা পেয়েছি', 'Add profit'),
+                            ),
+                          ),
                           OutlinedButton.icon(
                             key: const Key('add_maturity_button'),
                             onPressed: _busy

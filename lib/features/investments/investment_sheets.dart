@@ -962,6 +962,24 @@ class InvestmentPaymentSheet extends ConsumerStatefulWidget {
       _InvestmentPaymentSheetState();
 }
 
+/// Computes `(grossPaisa, tdsPaisa)` from an observed net balance gain
+/// (`newBalance - oldBalance`) given the investment's [tdsPercent].
+({int grossPaisa, int tdsPaisa}) grossAndTdsFromNetGain({
+  required int netGainPaisa,
+  required double tdsPercent,
+  required bool backCalculateTds,
+}) {
+  if (netGainPaisa <= 0) {
+    return (grossPaisa: 0, tdsPaisa: 0);
+  }
+  if (!backCalculateTds || tdsPercent <= 0 || tdsPercent >= 100) {
+    return (grossPaisa: netGainPaisa, tdsPaisa: 0);
+  }
+  final int gross = (netGainPaisa / (1.0 - tdsPercent / 100.0)).round();
+  final int tds = gross - netGainPaisa;
+  return (grossPaisa: gross, tdsPaisa: tds < 0 ? 0 : tds);
+}
+
 class _InvestmentPaymentSheetState
     extends ConsumerState<InvestmentPaymentSheet> {
   static const Uuid _uuid = Uuid();
@@ -970,10 +988,17 @@ class _InvestmentPaymentSheetState
   late final TextEditingController _gross;
   late final TextEditingController _tds;
   late final TextEditingController _principal;
+  late final TextEditingController _newBalance;
   late DateTime _date;
   String? _cashAccountId;
+  bool _reinvestIntoAccount = false;
+  bool _useBalanceSyncMode = false;
+  bool _autoBackCalcTds = true;
+  bool _tdsManuallyEdited = false;
   bool _submitting = false;
   String? _error;
+
+  bool get _isInterestKind => widget.kind == InvestmentPaymentKind.interest;
 
   @override
   void initState() {
@@ -986,8 +1011,7 @@ class _InvestmentPaymentSheetState
     int gross = item?.grossPaisa ?? 0;
     int tds = item?.tdsPaisa ?? 0;
     int principal = item?.principalPaisa ?? 0;
-    if (item == null &&
-        widget.kind == InvestmentPaymentKind.installment) {
+    if (item == null && widget.kind == InvestmentPaymentKind.installment) {
       principal = widget.investment.installmentPaisa;
     }
     if (item == null && widget.kind == InvestmentPaymentKind.maturity) {
@@ -995,9 +1019,16 @@ class _InvestmentPaymentSheetState
     }
     _gross = TextEditingController(text: gross > 0 ? plainAmount(gross) : '');
     _tds = TextEditingController(text: tds > 0 ? plainAmount(tds) : '');
-    _principal =
-        TextEditingController(text: principal > 0 ? plainAmount(principal) : '');
+    _principal = TextEditingController(
+      text: principal > 0 ? plainAmount(principal) : '',
+    );
+    _newBalance = TextEditingController();
     _cashAccountId = widget.investment.payoutAccountId;
+    _reinvestIntoAccount =
+        _isInterestKind &&
+        (widget.investment.isDps || widget.investment.payoutAccountId == null);
+    _autoBackCalcTds = widget.investment.tdsPercent > 0;
+    _tdsManuallyEdited = tds > 0;
   }
 
   @override
@@ -1005,36 +1036,105 @@ class _InvestmentPaymentSheetState
     _gross.dispose();
     _tds.dispose();
     _principal.dispose();
+    _newBalance.dispose();
     super.dispose();
   }
 
   int _money(TextEditingController c) =>
       c.text.trim().isEmpty ? 0 : (PaisaFormatter.parseToPaisa(c.text) ?? -1);
 
+  void _onGrossChanged(String _) {
+    if (!_tdsManuallyEdited && widget.investment.tdsPercent > 0) {
+      final int g = _money(_gross);
+      if (g > 0) {
+        final int autoTds = tdsFor(g, widget.investment.tdsPercent);
+        _tds.text = autoTds > 0 ? plainAmount(autoTds) : '';
+      } else {
+        _tds.text = '';
+      }
+    }
+    setState(() {});
+  }
+
+  ({int gross, int tds, int netGain, bool validBalance}) _resolvedInterest() {
+    if (_isInterestKind && _reinvestIntoAccount && _useBalanceSyncMode) {
+      final int targetBal = _money(_newBalance);
+      final int diff = targetBal - widget.accountBalancePaisa;
+      if (targetBal <= 0 || diff <= 0) {
+        return (gross: 0, tds: 0, netGain: diff, validBalance: false);
+      }
+      final ({int grossPaisa, int tdsPaisa}) calc = grossAndTdsFromNetGain(
+        netGainPaisa: diff,
+        tdsPercent: widget.investment.tdsPercent,
+        backCalculateTds: _autoBackCalcTds,
+      );
+      return (
+        gross: calc.grossPaisa,
+        tds: calc.tdsPaisa,
+        netGain: diff,
+        validBalance: true,
+      );
+    }
+    final int g = _money(_gross);
+    final int t = _money(_tds);
+    return (
+      gross: g,
+      tds: t,
+      netGain: (g < 0 || t < 0) ? 0 : g - t,
+      validBalance: true,
+    );
+  }
+
   Future<void> _submit(AppStrings s) async {
     if (_submitting) {
       return;
     }
     final bool isInstallment = widget.kind == InvestmentPaymentKind.installment;
-    final int gross = isInstallment ? 0 : _money(_gross);
-    final int tds = isInstallment ? 0 : _money(_tds);
+    int gross = 0;
+    int tds = 0;
+    if (!isInstallment) {
+      final ({int gross, int tds, int netGain, bool validBalance}) resolved =
+          _resolvedInterest();
+      if (_isInterestKind && _reinvestIntoAccount && _useBalanceSyncMode) {
+        if (!resolved.validBalance) {
+          setState(
+            () => _error = tr(
+              s,
+              'নতুন ব্যালেন্স আগের ব্যালেন্সের চেয়ে বেশি হতে হবে',
+              'New balance must be greater than current balance',
+            ),
+          );
+          return;
+        }
+      }
+      gross = resolved.gross;
+      tds = resolved.tds;
+    }
     final int principal =
         widget.kind == InvestmentPaymentKind.interest ? 0 : _money(_principal);
     if (gross < 0 || tds < 0 || principal < 0) {
-      setState(() => _error = tr(s, 'সঠিক টাকার অঙ্ক লিখুন', 'Enter valid amounts'));
+      setState(
+        () => _error = tr(s, 'সঠিক টাকার অঙ্ক লিখুন', 'Enter valid amounts'),
+      );
       return;
     }
     if (tds > gross) {
-      setState(() => _error = tr(
-            s,
-            'TDS মোট মুনাফার বেশি হতে পারবে না',
-            'TDS cannot exceed gross interest',
-          ));
+      setState(
+        () => _error = tr(
+          s,
+          'TDS মোট মুনাফার বেশি হতে পারবে না',
+          'TDS cannot exceed gross interest',
+        ),
+      );
       return;
     }
-    final String? cash = _cashAccountId;
+    final String? cash = (_isInterestKind && _reinvestIntoAccount)
+        ? widget.investment.accountId
+        : _cashAccountId;
     if (cash == null) {
-      setState(() => _error = tr(s, 'একটি অ্যাকাউন্ট বেছে নিন', 'Choose an account'));
+      setState(
+        () => _error = tr(s, 'একটি অ্যাকাউন্ট বেছে নিন', 'Choose an account'),
+      );
       return;
     }
     setState(() {
@@ -1080,31 +1180,214 @@ class _InvestmentPaymentSheetState
     final FamilyLedgerMetadata? metadata =
         ref.watch(familyLedgerMetadataProvider).value;
     final String symbol = membership?.family.currencySymbol ?? r'$';
-    final List<FamilyAccount> liquid = (metadata?.accounts ?? const <FamilyAccount>[])
-        .where((FamilyAccount a) => a.isLiquid && !a.isArchived && !a.isSystem)
-        .toList();
+    final List<FamilyAccount> liquid =
+        (metadata?.accounts ?? const <FamilyAccount>[])
+            .where(
+              (FamilyAccount a) => a.isLiquid && !a.isArchived && !a.isSystem,
+            )
+            .toList();
 
     final bool isInstallment = widget.kind == InvestmentPaymentKind.installment;
     final bool showInterest = !isInstallment;
     final bool showPrincipal = widget.kind != InvestmentPaymentKind.interest;
-    final int gross = isInstallment ? 0 : _money(_gross);
-    final int tds = isInstallment ? 0 : _money(_tds);
+    final ({int gross, int tds, int netGain, bool validBalance}) resolved =
+        isInstallment
+            ? (gross: 0, tds: 0, netGain: 0, validBalance: true)
+            : _resolvedInterest();
     final int principal = showPrincipal ? _money(_principal) : 0;
     final int net = isInstallment
         ? (principal < 0 ? 0 : principal)
-        : (gross < 0 || tds < 0 ? 0 : gross - tds) + (principal < 0 ? 0 : principal);
+        : (resolved.netGain < 0 ? 0 : resolved.netGain) +
+            (principal < 0 ? 0 : principal);
+
+    String fmt(int paisa) =>
+        PaisaFormatter.format(paisa, symbol: symbol, locale: locale);
 
     final String title = switch (widget.kind) {
-      InvestmentPaymentKind.interest => tr(s, 'মুনাফা পেয়েছি', 'Record profit received'),
-      InvestmentPaymentKind.installment => tr(s, 'কিস্তি জমা দিয়েছি', 'Record installment paid'),
-      InvestmentPaymentKind.maturity => tr(s, 'মেয়াদপূর্তি / আসল ফেরত', 'Maturity / principal returned'),
+      InvestmentPaymentKind.interest => widget.investment.isDps
+          ? tr(s, 'মুনাফা যোগ করুন', 'Add interest')
+          : tr(s, 'মুনাফা পেয়েছি', 'Record profit received'),
+      InvestmentPaymentKind.installment =>
+        tr(s, 'কিস্তি জমা দিয়েছি', 'Record installment paid'),
+      InvestmentPaymentKind.maturity =>
+        tr(s, 'মেয়াদপূর্তি / আসল ফেরত', 'Maturity / principal returned'),
     };
+
+    final TextTheme tt = Theme.of(context).textTheme;
 
     return SheetShell(
       title: '$title — ${widget.investment.name}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (_isInterestKind) ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: InkWell(
+                    key: const Key('interest_dest_reinvest'),
+                    borderRadius: BorderRadius.circular(11),
+                    onTap: _submitting
+                        ? null
+                        : () => setState(() => _reinvestIntoAccount = true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 9,
+                        horizontal: 8,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _reinvestIntoAccount
+                            ? AppColors.tealSoft
+                            : AppColors.cardWhite,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: _reinvestIntoAccount
+                              ? AppColors.indigoStart
+                              : AppColors.borderSubtle,
+                          width: _reinvestIntoAccount ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        tr(
+                          s,
+                          '✓ এই অ্যাকাউন্টেই যোগ',
+                          '✓ Reinvest in account',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: _reinvestIntoAccount
+                              ? AppColors.indigoStart
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    key: const Key('interest_dest_cash'),
+                    borderRadius: BorderRadius.circular(11),
+                    onTap: _submitting
+                        ? null
+                        : () => setState(() {
+                              _reinvestIntoAccount = false;
+                              _useBalanceSyncMode = false;
+                            }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 9,
+                        horizontal: 8,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: !_reinvestIntoAccount
+                            ? AppColors.tealSoft
+                            : AppColors.cardWhite,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: !_reinvestIntoAccount
+                              ? AppColors.indigoStart
+                              : AppColors.borderSubtle,
+                          width: !_reinvestIntoAccount ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        tr(s, 'ব্যাংক / ক্যাশে জমা', 'Payout to bank/cash'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: !_reinvestIntoAccount
+                              ? AppColors.indigoStart
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_reinvestIntoAccount) ...<Widget>[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasTop,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: InkWell(
+                        key: const Key('interest_mode_manual'),
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: _submitting
+                            ? null
+                            : () => setState(() => _useBalanceSyncMode = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: !_useBalanceSyncMode
+                                ? AppColors.cardWhite
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            tr(s, 'সুদ ও TDS লিখুন', 'Interest & TDS'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: !_useBalanceSyncMode
+                                  ? AppColors.indigoStart
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        key: const Key('interest_mode_balance'),
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: _submitting
+                            ? null
+                            : () => setState(() => _useBalanceSyncMode = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _useBalanceSyncMode
+                                ? AppColors.cardWhite
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            tr(s, 'নতুন ব্যালেন্স বসান', 'New Balance'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: _useBalanceSyncMode
+                                  ? AppColors.indigoStart
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+          ],
           OutlinedButton.icon(
             key: const Key('investment_payment_date_button'),
             onPressed: _submitting
@@ -1118,16 +1401,70 @@ class _InvestmentPaymentSheetState
             icon: const Icon(Icons.calendar_today_rounded, size: 16),
             label: Text('${s.dateLabel}: ${formatDate(_date, locale)}'),
           ),
-          if (showInterest) ...<Widget>[
+          if (_isInterestKind &&
+              _reinvestIntoAccount &&
+              _useBalanceSyncMode) ...<Widget>[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('investment_new_balance_input'),
+              controller: _newBalance,
+              onChanged: (_) => setState(() {}),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                suffixIcon: CalculatorButton(
+                  controller: _newBalance,
+                  onApplied: () => setState(() {}),
+                ),
+                labelText: tr(
+                  s,
+                  'ব্যাংকে দেখা বর্তমান ব্যালেন্স (আগের ${fmt(widget.accountBalancePaisa)})',
+                  'Updated bank balance (current ${fmt(widget.accountBalancePaisa)})',
+                ),
+                prefixText: '$symbol ',
+              ),
+            ),
+            if (widget.investment.tdsPercent > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      tr(
+                        s,
+                        'TDS (${PaisaFormatter.toLocalizedDigits(formatPercent(widget.investment.tdsPercent), locale)}%) অটো আলাদা করুন',
+                        'Auto back-calculate ${formatPercent(widget.investment.tdsPercent)}% TDS',
+                      ),
+                      style: tt.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Switch.adaptive(
+                    value: _autoBackCalcTds,
+                    onChanged: _submitting
+                        ? null
+                        : (bool v) => setState(() => _autoBackCalcTds = v),
+                  ),
+                ],
+              ),
+            ],
+          ] else if (showInterest) ...<Widget>[
             const SizedBox(height: 12),
             TextField(
               key: const Key('investment_payment_gross_input'),
               controller: _gross,
-              onChanged: (_) => setState(() {}),
+              onChanged: _onGrossChanged,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                suffixIcon: CalculatorButton(controller: _gross, onApplied: () => setState(() {})),
-                labelText: tr(s, 'মোট মুনাফা (TDS কাটার আগে)', 'Gross profit (before TDS)'),
+                suffixIcon: CalculatorButton(
+                  controller: _gross,
+                  onApplied: () => _onGrossChanged(_gross.text),
+                ),
+                labelText: tr(
+                  s,
+                  'মোট মুনাফা (TDS কাটার আগে)',
+                  'Gross profit (before TDS)',
+                ),
                 prefixText: '$symbol ',
               ),
             ),
@@ -1135,10 +1472,19 @@ class _InvestmentPaymentSheetState
             TextField(
               key: const Key('investment_payment_tds_input'),
               controller: _tds,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                _tdsManuallyEdited = true;
+                setState(() {});
+              },
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                suffixIcon: CalculatorButton(controller: _tds, onApplied: () => setState(() {})),
+                suffixIcon: CalculatorButton(
+                  controller: _tds,
+                  onApplied: () {
+                    _tdsManuallyEdited = true;
+                    setState(() {});
+                  },
+                ),
                 labelText: tr(s, 'কাটা TDS', 'TDS deducted'),
                 prefixText: '$symbol ',
               ),
@@ -1152,7 +1498,10 @@ class _InvestmentPaymentSheetState
               onChanged: (_) => setState(() {}),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                suffixIcon: CalculatorButton(controller: _principal, onApplied: () => setState(() {})),
+                suffixIcon: CalculatorButton(
+                  controller: _principal,
+                  onApplied: () => setState(() {}),
+                ),
                 labelText: isInstallment
                     ? tr(s, 'কিস্তির পরিমাণ', 'Installment amount')
                     : tr(s, 'ফেরত আসা আসল', 'Principal returned'),
@@ -1160,30 +1509,119 @@ class _InvestmentPaymentSheetState
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          AccountDropdown(
-            fieldKey: const Key('investment_payment_account_dropdown'),
-            label: isInstallment
-                ? tr(s, 'যে অ্যাকাউন্ট থেকে গেল', 'Paid from account')
-                : tr(s, 'যে অ্যাকাউন্টে ঢুকল', 'Received into account'),
-            value: _cashAccountId,
-            accounts: liquid,
-            allowNone: false,
-            onChanged: (String? id) => setState(() => _cashAccountId = id),
-          ),
+          if (!(_isInterestKind && _reinvestIntoAccount)) ...<Widget>[
+            const SizedBox(height: 12),
+            AccountDropdown(
+              fieldKey: const Key('investment_payment_account_dropdown'),
+              label: isInstallment
+                  ? tr(s, 'যে অ্যাকাউন্ট থেকে গেল', 'Paid from account')
+                  : tr(s, 'যে অ্যাকাউন্টে ঢুকল', 'Received into account'),
+              value: _cashAccountId,
+              accounts: liquid,
+              allowNone: false,
+              onChanged: (String? id) => setState(() => _cashAccountId = id),
+            ),
+          ],
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.incomeSoft,
+              color: _isInterestKind && _reinvestIntoAccount
+                  ? AppColors.tealSoft
+                  : AppColors.incomeSoft,
               borderRadius: BorderRadius.circular(12),
+              border: _isInterestKind && _reinvestIntoAccount
+                  ? Border.all(
+                      color: AppColors.indigoStart.withValues(alpha: 0.25),
+                    )
+                  : null,
             ),
-            child: Text(
-              '${isInstallment ? tr(s, 'অ্যাকাউন্ট থেকে যাবে', 'Leaves account') : tr(s, 'অ্যাকাউন্টে নিট ঢুকবে', 'Net received')}: '
-              '${PaisaFormatter.format(net, symbol: symbol, locale: locale)}',
-              key: const Key('investment_payment_net_text'),
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
+            child: _isInterestKind && _reinvestIntoAccount
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              tr(s, 'আগের ব্যালেন্স', 'Current balance'),
+                              style: tt.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            fmt(widget.accountBalancePaisa),
+                            style: tt.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              tr(s, 'নিট মুনাফা যোগ', 'Net interest added'),
+                              style: tt.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '+${fmt(net)}',
+                            key: const Key('investment_payment_net_text'),
+                            style: tt.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.incomeGreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (resolved.tds > 0) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr(s, 'মোট সুদ', 'Gross')} ${fmt(resolved.gross)} − TDS ${fmt(resolved.tds)}',
+                          style: tt.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                      Divider(
+                        height: 12,
+                        color: AppColors.indigoStart.withValues(alpha: 0.25),
+                      ),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              tr(s, 'নতুন ব্যালেন্স', 'New balance'),
+                              style: tt.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.indigoStart,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            fmt(widget.accountBalancePaisa + net),
+                            key: const Key(
+                              'investment_reinvest_new_balance_text',
+                            ),
+                            style: tt.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.indigoStart,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : Text(
+                    '${isInstallment ? tr(s, 'অ্যাকাউন্ট থেকে যাবে', 'Leaves account') : tr(s, 'অ্যাকাউন্টে নিট ঢুকবে', 'Net received')}: '
+                    '${fmt(net)}',
+                    key: const Key('investment_payment_net_text'),
+                    style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
           ),
           if (_error != null) ...<Widget>[
             const SizedBox(height: 12),
