@@ -11,6 +11,7 @@ import '../../core/money/paisa_formatter.dart';
 import '../../core/supabase/supabase_client_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/grouped_category_picker.dart';
+import '../assets/account_card_colors.dart';
 import '../dashboard/dashboard_provider.dart';
 import '../onboarding/onboarding_repository.dart';
 import '../planning/planning_repository.dart';
@@ -58,8 +59,26 @@ class _DailyCashReconciliationScreenState
   late DateTime _entryDate;
 
   String? _selectedCashAccountId;
+  String? _selectedOwnerTab;
   String? _attributedMemberId;
   bool _initializedDefaults = false;
+
+  static const String _jointTabKey = '__joint__';
+
+  String _formatBalanceForInput(int paisa) {
+    if (paisa % 100 == 0) {
+      return (paisa ~/ 100).toString();
+    }
+    return (paisa / 100.0).toStringAsFixed(2);
+  }
+
+  void _applyOpeningFromAccount(FamilyAccount? account) {
+    if (account == null) return;
+    final String formatted = _formatBalanceForInput(account.balancePaisa);
+    if (_openingController.text != formatted) {
+      _openingController.text = formatted;
+    }
+  }
 
   final List<ReconciliationDraftItem> _items = <ReconciliationDraftItem>[];
   final Set<String> _postedClientTxIds = <String>{};
@@ -96,19 +115,79 @@ class _DailyCashReconciliationScreenState
     if (!_initializedDefaults) {
       _initializedDefaults = true;
       _attributedMemberId = me.id;
-      _selectedCashAccountId = pickDefaultCashAccount(liquidAccounts, me)?.id;
+      final FamilyAccount? initial = pickDefaultCashAccount(liquidAccounts, me);
+      _selectedCashAccountId = initial?.id;
+      _selectedOwnerTab = initial != null
+          ? (initial.ownerMemberId ?? _jointTabKey)
+          : me.id;
+      _applyOpeningFromAccount(initial);
       return;
     }
 
     if (_selectedCashAccountId == null ||
         !liquidAccounts.any((FamilyAccount a) => a.id == _selectedCashAccountId)) {
-      _selectedCashAccountId = pickDefaultCashAccount(liquidAccounts, me)?.id;
+      final FamilyAccount? fallback = pickDefaultCashAccount(liquidAccounts, me);
+      _selectedCashAccountId = fallback?.id;
+      _selectedOwnerTab = fallback != null
+          ? (fallback.ownerMemberId ?? _jointTabKey)
+          : me.id;
+      _applyOpeningFromAccount(fallback);
     }
 
     if (_attributedMemberId == null ||
         !metadata.members.any((FamilyMember m) => m.id == _attributedMemberId)) {
       _attributedMemberId = me.id;
     }
+  }
+
+  void _handleSelectAccount(
+    FamilyAccount account,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    setState(() {
+      _selectedCashAccountId = account.id;
+      _selectedOwnerTab = account.ownerMemberId ?? _jointTabKey;
+      _applyOpeningFromAccount(account);
+      if (me.isHead &&
+          account.ownerMemberId != null &&
+          metadata.members.any(
+            (FamilyMember m) => m.id == account.ownerMemberId && m.isActive,
+          )) {
+        _attributedMemberId = account.ownerMemberId;
+      }
+    });
+  }
+
+  void _handleSelectOwnerTab(
+    String tabKey,
+    List<FamilyAccount> liquidAccounts,
+    FamilyLedgerMetadata metadata,
+    FamilyMember me,
+  ) {
+    final List<FamilyAccount> tabAccounts = sortAccountsBankMfsCash(
+      liquidAccounts
+          .where(
+            (FamilyAccount a) => (a.ownerMemberId ?? _jointTabKey) == tabKey,
+          )
+          .toList(),
+    );
+    setState(() {
+      _selectedOwnerTab = tabKey;
+      if (tabAccounts.isNotEmpty &&
+          !tabAccounts.any((FamilyAccount a) => a.id == _selectedCashAccountId)) {
+        final FamilyAccount nextAcc = tabAccounts.first;
+        _selectedCashAccountId = nextAcc.id;
+        _applyOpeningFromAccount(nextAcc);
+        if (me.isHead &&
+            nextAcc.ownerMemberId != null &&
+            metadata.members.any(
+              (FamilyMember m) => m.id == nextAcc.ownerMemberId && m.isActive,
+            )) {
+          _attributedMemberId = nextAcc.ownerMemberId;
+        }
+      }
+    });
   }
 
   Future<void> _pickDate(
@@ -419,12 +498,22 @@ class _DailyCashReconciliationScreenState
                   hasInvalidClosing: hasInvalidClosing,
                   existingCountOnDate: existingCountOnDate,
                   members: metadata.members,
+                  currentMemberId: me.id,
                   isHead: me.isHead,
+                  selectedOwnerTab: _selectedOwnerTab ?? _jointTabKey,
                   attributedMemberId: _attributedMemberId,
+                  onSelectOwnerTab: batchLocked
+                      ? null
+                      : (String tabKey) => _handleSelectOwnerTab(
+                            tabKey,
+                            liquidAccounts,
+                            metadata,
+                            me,
+                          ),
                   onSelectAccount: batchLocked
                       ? null
-                      : (String id) =>
-                          setState(() => _selectedCashAccountId = id),
+                      : (FamilyAccount acc) =>
+                          _handleSelectAccount(acc, metadata, me),
                   onPickDate: () =>
                       _pickDate(strings, metadata.maxLockedMonthEnd),
                   onChangedMember: batchLocked
@@ -528,8 +617,11 @@ class _Step1SetupCard extends StatelessWidget {
     required this.hasInvalidClosing,
     required this.existingCountOnDate,
     required this.members,
+    required this.currentMemberId,
     required this.isHead,
+    required this.selectedOwnerTab,
     required this.attributedMemberId,
+    required this.onSelectOwnerTab,
     required this.onSelectAccount,
     required this.onPickDate,
     required this.onChangedMember,
@@ -549,11 +641,53 @@ class _Step1SetupCard extends StatelessWidget {
   final bool hasInvalidClosing;
   final int existingCountOnDate;
   final List<FamilyMember> members;
+  final String currentMemberId;
   final bool isHead;
+  final String selectedOwnerTab;
   final String? attributedMemberId;
-  final ValueChanged<String>? onSelectAccount;
+  final ValueChanged<String>? onSelectOwnerTab;
+  final ValueChanged<FamilyAccount>? onSelectAccount;
   final VoidCallback onPickDate;
   final ValueChanged<String?>? onChangedMember;
+
+  static const String _jointTabKey = '__joint__';
+
+  List<({String key, String name})> _buildOwnerTabs() {
+    final bool bn = locale == AppLocale.bn;
+    final Set<String> used = <String>{
+      for (final FamilyAccount a in liquidAccounts)
+        a.ownerMemberId ?? _jointTabKey,
+    };
+    final List<({String key, String name})> tabs = <({String key, String name})>[];
+    if (used.contains(currentMemberId)) {
+      final FamilyMember? self = members
+          .where((FamilyMember m) => m.id == currentMemberId)
+          .firstOrNull;
+      tabs.add((
+        key: currentMemberId,
+        name: self?.displayName ?? (bn ? 'আমার' : 'Mine'),
+      ));
+    }
+    for (final FamilyMember m in members) {
+      if (m.id != currentMemberId && used.contains(m.id)) {
+        tabs.add((key: m.id, name: m.displayName));
+      }
+    }
+    for (final String id in used) {
+      if (id != _jointTabKey && !tabs.any((t) => t.key == id)) {
+        final String fallback = liquidAccounts
+                .where((FamilyAccount a) => a.ownerMemberId == id)
+                .firstOrNull
+                ?.ownerDisplayName ??
+            (bn ? 'অন্য সদস্য' : 'Other');
+        tabs.add((key: id, name: fallback));
+      }
+    }
+    if (used.contains(_jointTabKey)) {
+      tabs.add((key: _jointTabKey, name: bn ? 'যৌথ' : 'Joint'));
+    }
+    return tabs;
+  }
 
   IconData _iconForLiquidSubtype(AccountSubtype subtype) {
     switch (subtype) {
@@ -663,69 +797,225 @@ class _Step1SetupCard extends StatelessWidget {
           if (liquidAccounts.isEmpty)
             PlanningInlineErrorBanner(message: strings.reconcileNoLiquidAccounts)
           else ...<Widget>[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: liquidAccounts.map((FamilyAccount acc) {
-                final bool selected = acc.id == selectedAccount?.id;
-                final String balance = PaisaFormatter.format(
-                  acc.balancePaisa,
-                  symbol: symbol,
-                  locale: locale,
-                );
-                return InkWell(
-                  key: Key('reconcile_account_${acc.id}'),
-                  borderRadius: BorderRadius.circular(999),
-                  onTap:
-                      onSelectAccount == null ? null : () => onSelectAccount!(acc.id),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.brandFill
-                          : AppColors.surfaceMuted,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.indigoStart
-                            : AppColors.borderSubtle,
+            Builder(
+              builder: (BuildContext context) {
+                final List<({String key, String name})> ownerTabs =
+                    _buildOwnerTabs();
+                final String activeTab = ownerTabs.any(
+                  (t) => t.key == selectedOwnerTab,
+                )
+                    ? selectedOwnerTab
+                    : (ownerTabs.firstOrNull?.key ?? _jointTabKey);
+                final List<FamilyAccount> shown = ownerTabs.length < 2
+                    ? sortAccountsBankMfsCash(liquidAccounts)
+                    : sortAccountsBankMfsCash(
+                        liquidAccounts
+                            .where(
+                              (FamilyAccount a) =>
+                                  (a.ownerMemberId ?? _jointTabKey) == activeTab,
+                            )
+                            .toList(),
+                      );
+
+                Widget buildOwnerPill(({String key, String name}) t) {
+                  final bool isOn = t.key == activeTab;
+                  return InkWell(
+                    key: Key('reconcile_owner_tab_${t.key}'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: onSelectOwnerTab == null
+                        ? null
+                        : () => onSelectOwnerTab!(t.key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isOn ? AppColors.brandFill : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        t.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppText.label,
+                          fontWeight: isOn ? FontWeight.w700 : FontWeight.w500,
+                          color: isOn ? Colors.white : AppColors.textSecondary,
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          _iconForLiquidSubtype(acc.subtype),
-                          size: 14,
-                          color:
-                              selected ? Colors.white : AppColors.indigoStart,
+                  );
+                }
+
+                Widget buildAccountCard(FamilyAccount acc) {
+                  final bool selected = acc.id == selectedAccount?.id;
+                  final Color accent = resolveAccountCardColor(acc);
+                  final String balance = PaisaFormatter.format(
+                    acc.balancePaisa,
+                    symbol: symbol,
+                    locale: locale,
+                  );
+                  return InkWell(
+                    key: Key('reconcile_account_${acc.id}'),
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: onSelectAccount == null
+                        ? null
+                        : () => onSelectAccount!(acc),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? accent
+                            : accent.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? accent
+                              : accent.withValues(alpha: 0.35),
+                          width: selected ? 1.5 : 1,
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            '${acc.name} · $balance',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppText.label,
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Container(
+                            width: 4,
+                            height: 28,
+                            decoration: BoxDecoration(
                               color: selected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
+                                  ? Colors.white.withValues(alpha: 0.85)
+                                  : accent,
+                              borderRadius: BorderRadius.circular(999),
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  acc.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: AppText.label,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      _iconForLiquidSubtype(acc.subtype),
+                                      size: 12,
+                                      color: selected
+                                          ? Colors.white.withValues(alpha: 0.9)
+                                          : accent,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        balance,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: AppText.small,
+                                          fontWeight: FontWeight.w700,
+                                          color: selected
+                                              ? Colors.white
+                                              : accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (selected) ...<Widget>[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
+                  );
+                }
+
+                final List<Widget> gridRows = <Widget>[];
+                for (int i = 0; i < shown.length; i += 2) {
+                  final FamilyAccount left = shown[i];
+                  final FamilyAccount? right =
+                      i + 1 < shown.length ? shown[i + 1] : null;
+                  gridRows.add(
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: i + 2 < shown.length ? 8 : 0,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(child: buildAccountCard(left)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: right != null
+                                ? buildAccountCard(right)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (ownerTabs.length > 1) ...<Widget>[
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
+                        child: ownerTabs.length <= 3
+                            ? Row(
+                                children: <Widget>[
+                                  for (final ({String key, String name}) t
+                                      in ownerTabs)
+                                    Expanded(child: buildOwnerPill(t)),
+                                ],
+                              )
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: <Widget>[
+                                    for (final ({String key, String name}) t
+                                        in ownerTabs)
+                                      buildOwnerPill(t),
+                                  ],
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    ...gridRows,
+                  ],
                 );
-              }).toList(),
+              },
             ),
             if (selectedAccount != null) ...<Widget>[
               const SizedBox(height: 6),
